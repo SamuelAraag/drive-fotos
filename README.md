@@ -53,6 +53,7 @@ src/github.js    leitura e gravação via API do GitHub
 src/foto.js      id, miniatura e registro de cada foto
 src/armazem.js   o que fica guardado no aparelho, para abrir sem esperar a rede
 src/ui.js        telas
+src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 ```
 
 ## Estado
@@ -64,6 +65,10 @@ Para apagar mais de uma foto, toque em **Selecionar** acima da grade, marque as 
 em **Apagar** na barra inferior. No celular, também dá para manter o dedo sobre uma foto para
 iniciar a seleção. A caixa ao lado do título de cada dia marca ou desmarca todas as fotos
 daquele dia. A remoção exige confirmação e grava todas as exclusões em um único commit.
+
+No computador, as setas andam pela grade e pela foto aberta, e a tecla ? mostra todos os
+atalhos. Favoritar e baixar pedem Shift (Shift+F e Shift+D) para não disparar sem querer. Na
+primeira vez, um tutorial curto mostra os principais.
 
 As fotos apagadas deixam de aparecer no app, mas continuam no histórico do repositório e
 ocupam espaço. A seleção em massa não oferece uma opção para marcar o acervo inteiro.

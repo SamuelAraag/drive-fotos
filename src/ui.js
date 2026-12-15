@@ -1,4 +1,5 @@
 import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
+import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
 import { VERSAO_ATUAL } from './novidades.dados.js';
@@ -482,7 +483,7 @@ function marcarFavoritaNoQuadro(quadro, foto, favorita) {
   if (botao) {
     botao.setAttribute('aria-pressed', String(favorita));
     botao.setAttribute('aria-label', favorita ? 'Tirar das favoritas' : 'Favoritar');
-    botao.title = favorita ? 'Tirar das favoritas' : 'Favoritar';
+    botao.title = favorita ? 'Tirar das favoritas (Shift+F)' : 'Favoritar (Shift+F)';
     botao.replaceChildren(coracao(favorita));
   }
   quadro.querySelector('.grade__botao').setAttribute('aria-label', `${descricaoDaFoto(foto)}${favorita ? ', favorita' : ''}`);
@@ -515,10 +516,12 @@ function desenharGrupo(grupo) {
     quadro.dataset.id = foto.id;
     const botao = el('button', 'grade__botao');
     botao.type = 'button';
+    botao.tabIndex = -1;
     botao.setAttribute('aria-label', descricaoDaFoto(foto));
     if (selecao.ativa) botao.setAttribute('aria-pressed', String(selecao.ids.has(foto.id)));
     const favoritar = el('button', 'grade__favoritar');
     favoritar.type = 'button';
+    favoritar.tabIndex = -1;
     quadro.append(botao, favoritar);
     marcarFavoritaNoQuadro(quadro, foto, ehFavoritaNaGrade(foto));
     quadro.classList.toggle('grade__quadro--selecionado', selecao.ids.has(foto.id));
@@ -550,6 +553,17 @@ function desenharLeva(quantas) {
   desenhadas += nestaLeva;
   $('grade').append(...secoes);
   vigiarFimDaGrade();
+  garantirParadaNaGrade();
+}
+
+function desenharMais() {
+  if (gruposPorDesenhar.length === 0) return false;
+  desenharLeva(LEVA);
+  return true;
+}
+
+function desenharTudo() {
+  if (gruposPorDesenhar.length > 0) desenharLeva(Infinity);
 }
 
 function desenharAte(id) {
@@ -696,9 +710,10 @@ export function marcarFavoritaNoVisor(favorita, { avisar = false } = {}) {
   const botao = $('visor-favoritar');
   if (!botao) return;
   botao.setAttribute('aria-pressed', String(favorita));
-  botao.title = favorita ? 'Tirar das favoritas' : 'Favoritar';
+  botao.title = favorita ? 'Tirar das favoritas (Shift+F)' : 'Favoritar (Shift+F)';
   botao.querySelector('.visor__rotulo').textContent = favorita ? 'Tirar das favoritas' : 'Favoritar';
   if (!avisar) return;
+  avisarTutorial('favoritar');
   const icone = botao.querySelector('.coracao');
   icone.classList.remove('pulsa');
   void icone.getBoundingClientRect();
@@ -772,6 +787,7 @@ export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { a
   gruposPorDesenhar = [...grupos];
   desenharLeva(Math.max(PRIMEIRA_LEVA, jaDesenhadas));
   deslizarDe(posicoes);
+  if (total > 0) agendarTutorial();
 }
 
 export function atualizarSelecao(ativa, ids, total, todasFavoritas = false) {
@@ -1102,6 +1118,7 @@ export async function abrirVisor(foto, dados) {
   if (!visor.open) {
     visor.showModal();
     aplicarPainel();
+    avisarTutorial('abrir');
   }
   const previaPronta = renderVisor(foto, dados);
   const partes = [$('visor-foto'), $('visor-ambiente'), ...cromo()];
@@ -1122,6 +1139,7 @@ export async function abrirVisor(foto, dados) {
 }
 
 export function passouParaAFoto(id) {
+  avisarTutorial('passar');
   if (foraDaGrade != null) tirarDaGrade(id);
   const desloca = sentidoDaPassagem * 32;
   sentidoDaPassagem = 0;
@@ -1388,6 +1406,54 @@ function ligarAcoesDaFoto(acoes) {
   }
 }
 
+const PASSO_DA_FOTO_AMPLIADA = 120;
+
+function centroDoPalco() {
+  const palco = $('visor-palco').getBoundingClientRect();
+  return { x: palco.left + palco.width / 2, y: palco.top + palco.height / 2 };
+}
+
+function passarPeloTeclado(acoes, sentido, ate = false) {
+  sentidoDaPassagem = sentido;
+  acoes.passarFoto(sentido, { ate });
+}
+
+function teclaNoVisor(evento, acoes) {
+  if (typeof evento.key !== 'string' || evento.defaultPrevented || evento.metaKey || evento.ctrlKey || evento.altKey) return;
+  if (evento.target.closest('input, textarea')) return;
+  if (evento.target.closest('button') && (evento.key === 'Enter' || evento.key === ' ')) return;
+  const ampliada = zoom.escala > 1;
+  const mover = (dx, dy) => definirZoom(zoom.escala, zoom.x + dx, zoom.y + dy, true);
+  const letra = evento.key.length === 1 ? evento.key.toLowerCase() : evento.key;
+  const comShift = { f: () => $('visor-favoritar')?.click(), d: () => $('visor-baixar').click() };
+  if (letra in comShift) {
+    if (!evento.shiftKey) return;
+    evento.preventDefault();
+    comShift[letra]();
+    return;
+  }
+  const acoesDaTecla = {
+    Escape: () => (ampliada ? alternarZoom(centroDoPalco()) : fecharComEfeito()),
+    ArrowLeft: () => (ampliada ? mover(PASSO_DA_FOTO_AMPLIADA, 0) : passarPeloTeclado(acoes, -1)),
+    ArrowRight: () => (ampliada ? mover(-PASSO_DA_FOTO_AMPLIADA, 0) : passarPeloTeclado(acoes, 1)),
+    ArrowUp: () => ampliada && mover(0, PASSO_DA_FOTO_AMPLIADA),
+    ArrowDown: () => ampliada && mover(0, -PASSO_DA_FOTO_AMPLIADA),
+    Home: () => passarPeloTeclado(acoes, -1, true),
+    End: () => passarPeloTeclado(acoes, 1, true),
+    c: () => $('visor-link').click(),
+    r: () => $('visor-renomear').click(),
+    F2: () => $('visor-renomear').click(),
+    Delete: () => $('visor-apagar').click(),
+    Backspace: () => $('visor-apagar').click(),
+    i: alternarPainel,
+    z: () => alternarZoom(centroDoPalco()),
+    '?': abrirAjuda,
+  };
+  if (!(letra in acoesDaTecla)) return;
+  evento.preventDefault();
+  acoesDaTecla[letra]();
+}
+
 function ligarVisor(acoes) {
   ligarAcoesDaFoto(acoes);
   const visor = $('visor');
@@ -1476,12 +1542,14 @@ function ligarVisor(acoes) {
     noVisor = null;
     acoes.fotoFechada();
     abertoPelaFaixa = false;
+    avisarTutorial('fechar');
   });
   visor.addEventListener('keydown', (evento) => {
-    if (evento.target.closest('input, textarea')) return;
-    if (evento.key === 'ArrowLeft') acoes.passarFoto(-1);
-    if (evento.key === 'ArrowRight') acoes.passarFoto(1);
-    if (evento.key === 'i' || evento.key === 'I') alternarPainel();
+    try {
+      teclaNoVisor(evento, acoes);
+    } catch (erro) {
+      console.error(erro);
+    }
   });
 
   $('visor-palco').addEventListener('click', (evento) => {
@@ -1602,7 +1670,6 @@ function resumoDaFila(itens, { enviando, pausadaAte }) {
 
 const TITULO_DA_ZONA = $('zona-titulo').textContent;
 const ehMac = /Mac|iPhone|iPad/.test(navigator.platform);
-const temTeclado = window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 const DETALHE_DA_ZONA = temTeclado
   ? `Clique para escolher, arraste ou cole com ${ehMac ? 'Cmd' : 'Ctrl'}+V`
   : $('zona-detalhe').textContent;
@@ -2289,6 +2356,13 @@ function ligarIrAoInicio() {
 }
 
 export function ligarEventos(acoes) {
+  ligarAtalhos({
+    desenharMais,
+    desenharTudo,
+    estaEmSelecao: acoes.estaEmSelecao,
+    alternarFavorita: acoes.alternarFavorita,
+    podeEnviar: acoes.podeEnviar,
+  });
   ligarIrAoInicio();
   ligarMenuMais();
   const entrada = $('zona-entrada');

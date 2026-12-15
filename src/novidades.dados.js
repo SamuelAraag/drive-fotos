@@ -1,5 +1,16 @@
 export const NOVIDADES = [
   {
+    versao: '1.21.0',
+    quando: '2026-12-15T18:00',
+    titulo: 'Atalhos de teclado no computador',
+    mudancas: [
+      'Na grade, as setas andam entre as fotos e Enter abre a foto em destaque. Home e End vão para a primeira e a última foto, e PgUp e PgDn andam uma tela.',
+      'Com a foto aberta, Shift+F favorita, Shift+D baixa, C copia o link, R renomeia, Delete pede para apagar e Z amplia. Com a foto ampliada, as setas movem a imagem.',
+      'U abre a escolha de fotos para enviar, e ? mostra a lista com todos os atalhos. A lista também está no menu Mais.',
+      'Na primeira vez no computador, um tutorial curto mostra os atalhos principais. Dá para pular, e ele volta pelo botão Ver o tutorial, na lista.',
+    ],
+  },
+  {
     versao: '1.20.0',
     quando: '2026-10-31T10:00',
     titulo: 'Agora dá para colar uma foto',
