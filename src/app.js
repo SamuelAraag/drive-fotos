@@ -342,11 +342,11 @@ function abrirFoto(id, { lista = null } = {}) {
   mostrarAberta({ abrindo: true });
 }
 
-function passarFoto(sentido) {
+function passarFoto(sentido, { ate = false } = {}) {
   if (aberta == null) return;
   const lista = listaDoVisor();
-  const vizinha = lista[lista.findIndex((item) => item.id === aberta) + sentido];
-  if (!vizinha) return;
+  const vizinha = ate ? (sentido < 0 ? lista[0] : lista.at(-1)) : lista[lista.findIndex((item) => item.id === aberta) + sentido];
+  if (!vizinha || vizinha.id === aberta) return;
   aberta = vizinha.id;
   history.replaceState(history.state, '', enderecoDaFoto(aberta));
   ui.passouParaAFoto(vizinha.id);

@@ -40,6 +40,7 @@
       <a class="botao botao--fantasma mais__item" href="backup.html">Backup de uma pasta</a>
       <a class="botao botao--fantasma mais__item" id="mais-sem-data" href="#sem-data" hidden>Fotos sem data <span class="mais__detalhe" id="mais-sem-data-quantas"></span></a>
       <a class="botao botao--fantasma mais__item" href="novidades.html">Novidades <span class="mais__detalhe">versão <span id="mais-versao"></span></span></a>
+      <button type="button" class="botao botao--fantasma mais__item" id="mais-atalhos" hidden>Atalhos de teclado <kbd class="tecla tecla--pequena">?</kbd></button>
       <div class="mais__divisor" role="separator"></div>
       <button type="button" class="botao botao--fantasma mais__item" id="sair">Sair</button>
     </div>
@@ -112,7 +113,7 @@
     <section class="tela" id="tela-principal" hidden>
       <h2 class="so-leitor" tabindex="-1">Suas fotos</h2>
       <div class="envio">
-        <button type="button" class="zona" id="zona">
+        <button type="button" class="zona" id="zona" aria-keyshortcuts="U">
           <svg class="zona__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
           <span class="zona__titulo" id="zona-titulo">Enviar fotos</span>
           <span class="zona__detalhe" id="zona-detalhe">Toque para escolher ou arraste as fotos para cá</span>
@@ -201,9 +202,9 @@
     <div class="visor__topo" id="visor-topo">
       <p class="visor__legenda"><span id="visor-legenda"></span><span class="texto-suave texto-pequeno" id="visor-posicao"></span></p>
       <div class="visor__acoes">
-        <button type="button" class="botao botao--fantasma visor__info" id="visor-info" aria-pressed="false" aria-controls="visor-painel">Informações</button>
+        <button type="button" class="botao botao--fantasma visor__info" id="visor-info" aria-pressed="false" aria-controls="visor-painel" title="Informações (I)" aria-keyshortcuts="I">Informações</button>
         <button type="button" class="botao botao--fantasma visor__zoom" id="visor-zoom" aria-pressed="false">Ampliar</button>
-        <button type="button" class="botao botao--fantasma" id="visor-fechar">Fechar</button>
+        <button type="button" class="botao botao--fantasma" id="visor-fechar" title="Fechar (Esc)" aria-keyshortcuts="Escape">Fechar</button>
       </div>
     </div>
     <div class="visor__corpo">
@@ -217,10 +218,10 @@
           <p id="visor-erro-texto"></p>
           <button type="button" class="botao botao--primario" id="visor-tentar">Tentar de novo</button>
         </div>
-        <button type="button" class="botao visor__seta visor__seta--anterior" id="visor-anterior" aria-label="Foto anterior">
+        <button type="button" class="botao visor__seta visor__seta--anterior" id="visor-anterior" aria-label="Foto anterior" title="Foto anterior (←)" aria-keyshortcuts="ArrowLeft">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
         </button>
-        <button type="button" class="botao visor__seta visor__seta--proxima" id="visor-proxima" aria-label="Próxima foto">
+        <button type="button" class="botao visor__seta visor__seta--proxima" id="visor-proxima" aria-label="Próxima foto" title="Próxima foto (→)" aria-keyshortcuts="ArrowRight">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
       </div>
@@ -242,12 +243,12 @@
     <div class="visor__rodape" id="visor-rodape">
       <p class="campo__erro" id="visor-aviso" role="alert" hidden></p>
       <div class="visor__botoes">
-        <button type="button" class="botao botao--fantasma visor__acao visor__acao--favorita" id="visor-favoritar" aria-pressed="false" title="Favoritar"><svg class="visor__icone coracao" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg><span class="visor__rotulo">Favoritar</span></button>
-        <button type="button" class="botao botao--fantasma visor__acao" id="visor-baixar" title="Baixar"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span class="visor__rotulo">Baixar</span></button>
-        <button type="button" class="botao botao--fantasma visor__acao" id="visor-link" title="Copiar link"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg><span class="visor__rotulo">Copiar link</span></button>
-        <button type="button" class="botao botao--fantasma visor__acao" id="visor-renomear" title="Renomear"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17v3zM13.5 8.5l3 3"/></svg><span class="visor__rotulo">Renomear</span></button>
+        <button type="button" class="botao botao--fantasma visor__acao visor__acao--favorita" id="visor-favoritar" aria-pressed="false" title="Favoritar (Shift+F)" aria-keyshortcuts="Shift+F"><svg class="visor__icone coracao" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg><span class="visor__rotulo">Favoritar</span></button>
+        <button type="button" class="botao botao--fantasma visor__acao" id="visor-baixar" title="Baixar (Shift+D)" aria-keyshortcuts="Shift+D"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m0 0l-4.5-4.5M12 15l4.5-4.5M5 19.5h14"/></svg><span class="visor__rotulo">Baixar</span></button>
+        <button type="button" class="botao botao--fantasma visor__acao" id="visor-link" title="Copiar link (C)" aria-keyshortcuts="C"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/></svg><span class="visor__rotulo">Copiar link</span></button>
+        <button type="button" class="botao botao--fantasma visor__acao" id="visor-renomear" title="Renomear (R)" aria-keyshortcuts="R F2"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L18.5 9.5a2.1 2.1 0 00-3-3L5 17v3zM13.5 8.5l3 3"/></svg><span class="visor__rotulo">Renomear</span></button>
         <span class="visor__divisor" aria-hidden="true"></span>
-        <button type="button" class="botao botao--fantasma visor__acao visor__acao--apagar" id="visor-apagar" title="Apagar"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5"/></svg><span class="visor__rotulo">Apagar</span></button>
+        <button type="button" class="botao botao--fantasma visor__acao visor__acao--apagar" id="visor-apagar" title="Apagar (Delete)" aria-keyshortcuts="Delete Backspace"><svg class="visor__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10 11v5M14 11v5"/></svg><span class="visor__rotulo">Apagar</span></button>
       </div>
     </div>
   </dialog>
@@ -324,6 +325,33 @@
       </div>
     </form>
   </dialog>
+
+  <dialog class="dialogo ajuda" id="ajuda" aria-labelledby="ajuda-titulo">
+    <form method="dialog">
+      <h2 class="tela__titulo" id="ajuda-titulo">Atalhos de teclado</h2>
+      <p class="texto-suave texto-pequeno">Valem fora dos campos de texto.</p>
+      <div class="ajuda__grupos" id="ajuda-grupos"></div>
+      <div class="dialogo__acoes">
+        <button type="submit" class="botao botao--primario" autofocus>Fechar</button>
+        <button type="button" class="botao botao--secundario" id="ajuda-tutorial">Ver o tutorial</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div class="atalho tutorial" id="tutorial" role="region" aria-label="Tutorial de atalhos" hidden>
+    <div class="tutorial__cabeca">
+      <span class="tutorial__etapa" id="tutorial-etapa"></span>
+      <button type="button" class="botao botao--fantasma" id="tutorial-pular">Pular</button>
+    </div>
+    <span class="tutorial__trilho" aria-hidden="true"><span class="tutorial__cheio" id="tutorial-cheio"></span></span>
+    <div class="tutorial__corpo" id="tutorial-corpo">
+      <span class="tutorial__teclas" id="tutorial-teclas"></span>
+      <p class="tutorial__texto" id="tutorial-texto" aria-live="polite"></p>
+    </div>
+    <div class="tutorial__acoes" id="tutorial-acoes" hidden>
+      <button type="button" class="botao botao--primario" id="tutorial-concluir">Fechar</button>
+    </div>
+  </div>
 
   <dialog class="dialogo" id="confirmar-sair" aria-labelledby="confirmar-sair-titulo">
     <form method="dialog">
