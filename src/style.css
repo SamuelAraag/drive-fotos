@@ -2419,7 +2419,8 @@ body.modo-selecao .dia__selecao {
   height: 18px;
 }
 
-.favoritas__quantas {
+.favoritas__quantas,
+.tela__quantas {
   color: var(--texto-suave);
   font-weight: 400;
 }

@@ -6,7 +6,7 @@ export const NOVIDADES = [
     mudancas: [
       'O aviso com o número de fotos sem data saiu da tela inicial. Ele aparecia alguns segundos depois de abrir e empurrava a grade para baixo.',
       'Ao abrir, o app não lê mais os dados de cada foto para fazer essa conta.',
-      'Fotos sem data fica sempre no menu Mais. As fotos e a quantidade de cada dia aparecem quando você abre essa tela.',
+      'Fotos sem data fica sempre no menu Mais, sem número. Ao abrir essa tela, o total de fotos sem data aparece ao lado do título, depois que a leitura termina.',
     ],
   },
   {

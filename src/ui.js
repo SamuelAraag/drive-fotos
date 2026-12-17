@@ -1993,6 +1993,7 @@ export function renderSemData(grupos, { lendo, incompleta }, baixar) {
   $('pendentes-lendo').hidden = !lendo;
   $('pendentes-vazia').hidden = lendo || total > 0;
   $('sem-data-explica').hidden = total === 0;
+  $('sem-data-quantas').textContent = lendo || total === 0 ? '' : total.toLocaleString('pt-BR');
   if (incompleta) erroNasPendentes('Não deu para ler os dados de todas as fotos, então a lista pode estar incompleta. Recarregue a página para tentar de novo.');
   $('pendentes').replaceChildren(
     ...grupos.map(({ chave, titulo, fotos }) => {
