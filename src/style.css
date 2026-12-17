@@ -989,6 +989,13 @@ body:has(#tela-carregando:not([hidden])) .rodape {
   gap: var(--e2);
 }
 
+@media (pointer: coarse) {
+  .backup__acoes--origem {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}
+
 .backup__titulo {
   font-size: var(--fonte-titulo);
   font-weight: 600;

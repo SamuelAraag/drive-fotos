@@ -114,6 +114,8 @@ function botaoDePasta() {
   const temFototeca = matchMedia('(pointer: coarse)').matches;
   $('backup-escolher-fototeca').hidden = !temFototeca;
   $('backup-dica-fototeca').hidden = !temFototeca;
+  $('backup-formatos-celular').hidden = !temFototeca;
+  $('backup-formatos').hidden = temFototeca;
   $('backup-escolher-pasta').classList.toggle('botao--primario', !temFototeca);
   $('backup-escolher-pasta').classList.toggle('botao--secundario', temFototeca);
   $('backup-escolher-pasta').hidden = !suportaPasta;
