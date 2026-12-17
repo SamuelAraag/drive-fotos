@@ -883,7 +883,6 @@ function render() {
     { ehFavorita },
   );
   renderFaixaDeFavoritas();
-  ui.linkDasPendentes(pendentes().length);
   ui.mostrarTela('principal');
 }
 
@@ -1013,7 +1012,7 @@ async function carregar() {
 
     if (guardadas && fotos !== guardadas) return;
     armazem.guardarFotos(novas);
-    aquecerNomes();
+    aquecerIndice();
     if (guardadas && mesmaLista(novas, guardadas)) {
       abrirFotoDoEndereco({ ultimaChance: true });
       return;
@@ -1051,7 +1050,7 @@ async function relerLista() {
   fotos = novas;
   armazem.guardarFotos(fotos);
   render();
-  aquecerNomes();
+  aquecerIndice();
 
   if (aberta != null && !fotos.some((item) => item.id === aberta)) ui.fecharVisor();
   return true;
@@ -1118,7 +1117,7 @@ async function entrar(token) {
     render();
     ui.focarTela('principal');
     abrirFotoDoEndereco({ ultimaChance: true });
-    aquecerNomes();
+    aquecerIndice();
     bombear();
   } catch (erro) {
     if (anterior) github.salvarToken(anterior);
@@ -1242,13 +1241,9 @@ function lerNomes({ limite = Infinity } = {}) {
   return lendoNomes;
 }
 
-function aquecerNomes() {
-  const avisar = () => !naTelaSemData() && fotos && ui.linkDasPendentes(pendentes().length);
+function aquecerIndice() {
   setTimeout(() => {
-    carregarIndice()
-      .then(avisar)
-      .then(() => !navigator.connection?.saveData && lerNomes().then(avisar))
-      .catch(() => {});
+    carregarIndice().catch(() => {});
   }, 3000);
 }
 

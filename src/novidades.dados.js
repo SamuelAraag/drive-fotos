@@ -1,5 +1,15 @@
 export const NOVIDADES = [
   {
+    versao: '1.21.1',
+    quando: '2026-12-17T10:00',
+    titulo: 'A tela inicial não conta mais as fotos sem data',
+    mudancas: [
+      'O aviso com o número de fotos sem data saiu da tela inicial. Ele aparecia alguns segundos depois de abrir e empurrava a grade para baixo.',
+      'Ao abrir, o app não lê mais os dados de cada foto para fazer essa conta.',
+      'Fotos sem data fica sempre no menu Mais. As fotos e a quantidade de cada dia aparecem quando você abre essa tela.',
+    ],
+  },
+  {
     versao: '1.21.0',
     quando: '2026-12-15T18:00',
     titulo: 'Atalhos de teclado no computador',

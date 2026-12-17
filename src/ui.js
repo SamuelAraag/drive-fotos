@@ -1921,19 +1921,6 @@ export function perguntarDatas(linhas, totalDaLeva) {
   });
 }
 
-export function linkDasPendentes(quantas) {
-  const link = $('principal-pendentes');
-  link.hidden = quantas === 0;
-  if ($('mais-sem-data')) {
-    $('mais-sem-data').hidden = quantas === 0;
-    $('mais-sem-data-quantas').textContent = quantas.toLocaleString('pt-BR');
-  }
-  link.replaceChildren(
-    quantas === 1 ? '1 foto está sem data. ' : `${quantas.toLocaleString('pt-BR')} fotos estão sem data. `,
-    el('strong', null, 'Acertar as datas'),
-  );
-}
-
 const camposDasPendentes = () => [...$('pendentes').querySelectorAll('input[data-id]')];
 
 function decisaoDoItem(item) {
