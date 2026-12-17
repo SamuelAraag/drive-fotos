@@ -111,8 +111,15 @@ function mostrarPagina() {
 
 function botaoDePasta() {
   const suportaPasta = Boolean(window.showDirectoryPicker || 'webkitdirectory' in $('backup-entrada-pasta'));
+  const temFototeca = matchMedia('(pointer: coarse)').matches;
+  $('backup-escolher-fototeca').hidden = !temFototeca;
+  $('backup-dica-fototeca').hidden = !temFototeca;
+  $('backup-formatos-celular').hidden = !temFototeca;
+  $('backup-formatos').hidden = temFototeca;
+  $('backup-escolher-pasta').classList.toggle('botao--primario', !temFototeca);
+  $('backup-escolher-pasta').classList.toggle('botao--secundario', temFototeca);
   $('backup-escolher-pasta').hidden = !suportaPasta;
-  $('backup-limite-navegador').hidden = suportaPasta;
+  $('backup-limite-navegador').hidden = suportaPasta || temFototeca;
 }
 
 function definirEtapa(etapa) {
@@ -929,6 +936,12 @@ $('backup-escolher-pasta').addEventListener('click', async () => {
   }
 });
 $('backup-escolher-arquivos').addEventListener('click', () => $('backup-entrada-arquivos').click());
+$('backup-escolher-fototeca').addEventListener('click', () => $('backup-entrada-fototeca').click());
+$('backup-entrada-fototeca').addEventListener('change', () => {
+  const arquivos = [...$('backup-entrada-fototeca').files].map((arquivo) => ({ arquivo, caminho: arquivo.name }));
+  if (arquivos.length) preparar(arquivos, 'Fotos da Fototeca');
+  $('backup-entrada-fototeca').value = '';
+});
 $('backup-entrada-pasta').addEventListener('change', () => {
   const arquivos = [...$('backup-entrada-pasta').files].map((arquivo) => ({
     arquivo,

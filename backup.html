@@ -17,12 +17,12 @@
 
   <main class="pagina backup-pagina">
     <section class="backup-pagina__cabeca">
-      <h1 class="tela__titulo">Backup do computador</h1>
-      <p class="texto-suave">Envie imagens do computador enquanto esta aba estiver aberta.</p>
+      <h1 class="tela__titulo">Backup do acervo</h1>
+      <p class="texto-suave">Envie imagens do computador ou do celular enquanto esta aba estiver aberta.</p>
     </section>
 
     <section class="aviso" id="backup-interrompido" hidden role="status">
-      Um backup anterior foi interrompido. Escolha a mesma pasta de novo: o que já foi enviado não sobe outra vez.
+      Um backup anterior foi interrompido. Escolha a mesma pasta ou as mesmas fotos de novo: o que já foi enviado não sobe outra vez.
     </section>
 
     <section class="backup" id="backup-login" hidden>
@@ -40,14 +40,18 @@
       <p class="campo__erro" id="backup-erro" role="alert" hidden></p>
       <div class="backup__escolha" id="backup-escolha">
         <h2 class="backup__titulo">Selecione uma origem</h2>
-        <div class="backup__acoes">
+        <div class="backup__acoes backup__acoes--origem">
+          <button type="button" class="botao botao--primario" id="backup-escolher-fototeca" hidden>Escolher da Fototeca</button>
           <button type="button" class="botao botao--primario" id="backup-escolher-pasta">Escolher pasta</button>
           <button type="button" class="botao botao--secundario" id="backup-escolher-arquivos">Escolher arquivos</button>
         </div>
+        <input type="file" id="backup-entrada-fototeca" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" multiple hidden>
         <input type="file" id="backup-entrada-pasta" multiple webkitdirectory hidden>
         <input type="file" id="backup-entrada-arquivos" multiple hidden>
         <p class="texto-suave texto-pequeno" id="backup-limite-navegador" hidden>Este navegador não permite escolher pastas. Escolha várias imagens pelo seletor de arquivos.</p>
-        <p class="texto-suave texto-pequeno">Pastas incluem as subpastas. Entram JPEG, PNG, WebP, GIF, AVIF e BMP. HEIC, TIFF, RAW, imagens acima de 25 MB, vídeos e outros arquivos ficam de fora. A pasta original não será alterada.</p>
+        <p class="texto-suave texto-pequeno" id="backup-dica-fototeca" hidden>Na Fototeca, marque várias fotos arrastando o dedo. O iPhone converte para JPEG. Com muitas fotos, envie um mês por vez.</p>
+        <p class="texto-suave texto-pequeno" id="backup-formatos-celular" hidden>Em pasta e arquivos, HEIC, RAW, vídeos e imagens acima de 25 MB ficam de fora.</p>
+        <p class="texto-suave texto-pequeno" id="backup-formatos">Pastas incluem as subpastas. Entram JPEG, PNG, WebP, GIF, AVIF e BMP. HEIC, TIFF, RAW, imagens acima de 25 MB, vídeos e outros arquivos ficam de fora. A pasta original não será alterada.</p>
       </div>
 
       <div class="backup__resumo" id="backup-resumo" hidden>
