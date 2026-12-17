@@ -1,5 +1,15 @@
 export const NOVIDADES = [
   {
+    versao: '1.22.0',
+    quando: '2026-12-17T11:00',
+    titulo: 'Backup pela Fototeca do celular',
+    mudancas: [
+      'No celular, a página de backup tem o botão Escolher da Fototeca. Ele abre a Fototeca e aceita várias fotos de uma vez.',
+      'O iPhone converte as fotos para JPEG antes de enviar, como no envio da tela inicial.',
+      'As fotos passam pelo mesmo resumo do backup de uma pasta, com a conferência de repetidas e a retomada se o envio parar.',
+    ],
+  },
+  {
     versao: '1.21.1',
     quando: '2026-12-17T10:00',
     titulo: 'A tela inicial não conta mais as fotos sem data',
