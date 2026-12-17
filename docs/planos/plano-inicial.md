@@ -784,40 +784,6 @@ com cem fotos e a validação da permissão persistente da pasta nos navegadores
   amostra validada quanto a data, nome e orientação. A base oficial só recebe a migração
   depois de confirmados espaço suficiente e cópia de segurança independente.
 
-### Épico 18: Enviar as fotos do dia
-
-Pedido em 2026-10-12: "tirei fotos hoje, e no fim do dia quero enviar todas".
-
-- **O limite que manda no desenho:** um site não lê a galeria sozinho. Alguém precisa
-  escolher os arquivos. O épico encurta esse caminho o máximo que o navegador deixa.
-- **Botão "Enviar as fotos de hoje",** junto da zona de envio. Abre o seletor de fotos, que
-  no celular já começa pelas mais recentes. A pessoa marca sem conferir uma a uma, pode
-  marcar a mais.
-- **O app separa as de hoje.** Da seleção, só passam as fotos com data de hoje, pela mesma
-  leitura do Épico 8. As de outros dias ficam de fora, sem pergunta.
-- **O que já subiu não sobe de novo,** pela comparação do Épico 7, sem abrir o diálogo de
-  repetidas.
-- **Resumo antes de enviar:** "14 escolhidas: 9 de hoje para enviar, 3 de hoje já
-  guardadas, 2 de outros dias". Um botão, "Enviar 9 fotos". Com nada a enviar, o resumo
-  diz que o dia já está guardado.
-- **"Hoje" é o dia do aparelho.** Antes das 4 da manhã, o botão oferece também o dia
-  anterior, para quem envia depois da meia-noite.
-- **Foto sem data** (print, imagem de mensagem) não entra no filtro. O resumo conta quantas
-  ficaram de fora e oferece "Enviar também".
-- **Estado do dia na grade:** depois do envio, o título de hoje mostra a hora do último
-  envio do dia.
-- **Em aberto, a parte de rotina:**
-  - Lembrete no fim do dia. Notificação com o app fechado pede um servidor, que o projeto
-    não tem. A alternativa é um lembrete do próprio celular, com o link do app.
-  - Um atalho do sistema que junte as fotos de hoje e entregue ao app. A confirmar em que
-    celular isso funciona, porque depende de o sistema deixar compartilhar para um site
-    instalado. Liga com a decisão "iPhone ou Android" de `../requisitos.md`.
-  - No computador, escolher uma pasta uma vez e o app ler dela as fotos de hoje. A
-    confirmar em quais navegadores.
-- **Pronto quando:** num dia com fotos novas, um toque no botão, a seleção das recentes e
-  um toque em "Enviar" guardam todas as de hoje; repetir o mesmo caminho logo depois não
-  envia nenhuma; e uma foto de ontem escolhida junto fica de fora.
-
 ### Épico 19: Listagem do repositório acima de 7 MB
 
 Pedido em 2026-10-12, no meio da migração do acervo. É o gap G19 da análise de gaps, que
@@ -1336,13 +1302,11 @@ fotos ou de o app parar de funcionar bem:
 4. [x] Corrigir a data por foto isolada, unitária. Feito no Épico 25.
    - [x] A tela deve carregar as imagens como é feito na tela de listagem principal.
 5. [x] Criar botão de ir para o início. Feito no Épico 23.
-6. [ ] Botão ou rotina para enviar as fotos do dia. Bem específico. Épico 18.
-   - [ ] Tirei fotos hoje, e no fim do dia quero enviar todas.
-7. [x] Rodar a análise de gaps. Feito no Épico 13.
-8. Retirado da lista em 2026-10-13: Revisar todos os arquivos. Épico 14.
-9. [ ] Documentar as usabilidades. Épico 16.
-10. [x] Reformulação do layout. Feito no Épico 28, publicado na versão 1.13.0.
-11. [ ] UX no celular: zoom, arrastar para fechar e proporções. Épico 29.
+6. [x] Rodar a análise de gaps. Feito no Épico 13.
+7. Retirado da lista em 2026-10-13: Revisar todos os arquivos. Épico 14.
+8. [ ] Documentar as usabilidades. Épico 16.
+9. [x] Reformulação do layout. Feito no Épico 28, publicado na versão 1.13.0.
+10. [ ] UX no celular: zoom, arrastar para fechar e proporções. Épico 29.
 
 ## Linha do tempo
 
@@ -1368,7 +1332,6 @@ Durações estimadas, em dias de trabalho focado. Uma branch por etapa.
 | 15 | Remoção dos comentários | 0,5 dia | 14 |
 | 16 | Documentação das usabilidades | 0,5 dia | 15 |
 | 17 | Migração do acervo | 3 dias, fora o tempo de envio | 13 |
-| 18 | Enviar as fotos do dia | 1 dia | 7 e 8 |
 | 19 | Listagem do repositório acima de 7 MB | 0,5 dia a etapa 1, 1 dia a etapa 2 | Nada |
 | 20 | Índice das fotos por ano | 1 dia | 17 e 19 |
 | 21 | Grade no celular | 0,5 dia | 17 |
