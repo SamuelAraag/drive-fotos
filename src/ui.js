@@ -1921,19 +1921,6 @@ export function perguntarDatas(linhas, totalDaLeva) {
   });
 }
 
-export function linkDasPendentes(quantas) {
-  const link = $('principal-pendentes');
-  link.hidden = quantas === 0;
-  if ($('mais-sem-data')) {
-    $('mais-sem-data').hidden = quantas === 0;
-    $('mais-sem-data-quantas').textContent = quantas.toLocaleString('pt-BR');
-  }
-  link.replaceChildren(
-    quantas === 1 ? '1 foto está sem data. ' : `${quantas.toLocaleString('pt-BR')} fotos estão sem data. `,
-    el('strong', null, 'Acertar as datas'),
-  );
-}
-
 const camposDasPendentes = () => [...$('pendentes').querySelectorAll('input[data-id]')];
 
 function decisaoDoItem(item) {
@@ -2006,6 +1993,7 @@ export function renderSemData(grupos, { lendo, incompleta }, baixar) {
   $('pendentes-lendo').hidden = !lendo;
   $('pendentes-vazia').hidden = lendo || total > 0;
   $('sem-data-explica').hidden = total === 0;
+  $('sem-data-quantas').textContent = lendo || total === 0 ? '' : total.toLocaleString('pt-BR');
   if (incompleta) erroNasPendentes('Não deu para ler os dados de todas as fotos, então a lista pode estar incompleta. Recarregue a página para tentar de novo.');
   $('pendentes').replaceChildren(
     ...grupos.map(({ chave, titulo, fotos }) => {

@@ -883,7 +883,6 @@ function render() {
     { ehFavorita },
   );
   renderFaixaDeFavoritas();
-  ui.linkDasPendentes(pendentes().length);
   ui.mostrarTela('principal');
 }
 
@@ -1013,7 +1012,7 @@ async function carregar() {
 
     if (guardadas && fotos !== guardadas) return;
     armazem.guardarFotos(novas);
-    aquecerNomes();
+    aquecerIndice();
     if (guardadas && mesmaLista(novas, guardadas)) {
       abrirFotoDoEndereco({ ultimaChance: true });
       return;
@@ -1051,7 +1050,7 @@ async function relerLista() {
   fotos = novas;
   armazem.guardarFotos(fotos);
   render();
-  aquecerNomes();
+  aquecerIndice();
 
   if (aberta != null && !fotos.some((item) => item.id === aberta)) ui.fecharVisor();
   return true;
@@ -1118,7 +1117,7 @@ async function entrar(token) {
     render();
     ui.focarTela('principal');
     abrirFotoDoEndereco({ ultimaChance: true });
-    aquecerNomes();
+    aquecerIndice();
     bombear();
   } catch (erro) {
     if (anterior) github.salvarToken(anterior);
@@ -1213,17 +1212,14 @@ function enfileirar(entradas) {
   bombear();
 }
 
-const MAX_REGISTROS_NA_HORA = 80;
-
 const MAX_REGISTROS_POR_ABERTURA = 200;
 const LEITORES_DE_REGISTRO = 2;
 let lendoNomes = null;
 let registrosLidosNaAbertura = 0;
 
-function lerNomes({ limite = Infinity } = {}) {
+function lerNomes() {
   const faltam = (fotos ?? []).filter((item) => item.registro && dadosDe(item) === undefined);
   if (faltam.length === 0) return Promise.resolve(true);
-  if (faltam.length > limite) return Promise.resolve(false);
   lendoNomes ??= (async () => {
     const cota = faltam.slice(0, Math.max(0, MAX_REGISTROS_POR_ABERTURA - registrosLidosNaAbertura));
     let proximo = 0;
@@ -1242,13 +1238,9 @@ function lerNomes({ limite = Infinity } = {}) {
   return lendoNomes;
 }
 
-function aquecerNomes() {
-  const avisar = () => !naTelaSemData() && fotos && ui.linkDasPendentes(pendentes().length);
+function aquecerIndice() {
   setTimeout(() => {
-    carregarIndice()
-      .then(avisar)
-      .then(() => !navigator.connection?.saveData && lerNomes().then(avisar))
-      .catch(() => {});
+    carregarIndice().catch(() => {});
   }, 3000);
 }
 
@@ -1267,7 +1259,7 @@ function nomesGuardados() {
 
 async function separarRepetidas(arquivos) {
   await carregarIndice();
-  await lerNomes({ limite: MAX_REGISTROS_NA_HORA });
+  await lerNomes();
   const porConteudo = new Map();
   const porNome = new Map();
   for (const item of fotos ?? []) if (!porConteudo.has(item.sha)) porConteudo.set(item.sha, { foto: item });

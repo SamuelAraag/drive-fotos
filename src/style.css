@@ -205,20 +205,6 @@ h2:focus {
   text-decoration: none;
 }
 
-.aviso--link {
-  display: block;
-  color: var(--texto);
-  text-decoration: none;
-}
-
-.aviso--link:hover {
-  border-color: var(--azul);
-}
-
-.aviso--link strong {
-  color: var(--azul);
-}
-
 .tela__cabeca {
   display: flex;
   flex-direction: column;
@@ -2433,7 +2419,8 @@ body.modo-selecao .dia__selecao {
   height: 18px;
 }
 
-.favoritas__quantas {
+.favoritas__quantas,
+.tela__quantas {
   color: var(--texto-suave);
   font-weight: 400;
 }

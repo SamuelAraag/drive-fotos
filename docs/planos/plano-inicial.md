@@ -943,7 +943,7 @@ Pedido em 2026-10-12, a partir da análise de gaps refeita com o acervo grande.
   - A tela "Fotos sem data" desenha todas as fotos de uma vez. Com 2.000 delas, pede
     carregar só o que está na tela. Épico 14.
 - **Pronto quando:** abrir o app num aparelho sem nada guardado custa uma leitura por ano,
-  e não uma por foto; o aviso de fotos sem data aparece sem abrir registro; e cada gravação
+  e não uma por foto; a tela Fotos sem data conta as fotos sem abrir registro; e cada gravação
   do app deixa o índice do ano igual ao que está no repositório.
 
 ### Épico 21: Grade no celular
@@ -984,8 +984,8 @@ Pedido em 2026-10-12 e feito no mesmo dia.
   linha do "Selecionar", o título do dia e o primeiro quadro ficam exatamente no mesmo
   lugar e com o mesmo tamanho no esqueleto e na tela real. Uma animação rodando.
 - **Não verificado:** em tela de celular. As colunas vêm das mesmas regras da grade.
-- **Limite:** os avisos que só aparecem com a lista em mãos (espaço usado, fotos sem data)
-  empurram a grade para baixo quando existem.
+- **Limite:** o aviso que só aparece com a lista em mãos (espaço usado) empurra a grade para
+  baixo quando existe. O aviso de fotos sem data saiu da tela inicial na versão 1.21.1.
 
 - **Onde:** na tela inicial, quando o app abre pela primeira vez num aparelho e ainda não
   tem a lista de fotos guardada, e sempre que a lista estiver carregando. Hoje aparece um
