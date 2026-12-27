@@ -3461,6 +3461,12 @@ body.modo-selecao .dia__selecao {
 .quem__sugestoes {
   --linha: 60px;
   height: calc(var(--linhas, 1) * var(--linha));
+  overflow: hidden;
+  transition: height var(--rapido);
+}
+
+.quem__sugestoes--vazia {
+  height: calc(var(--fonte-pequena) * 1.5);
 }
 
 .quem__sugestoes[hidden],
@@ -3470,7 +3476,7 @@ body.modo-selecao .dia__selecao {
 
 .quem__lista {
   height: 100%;
-  margin: 0 calc(var(--e2) * -1);
+  margin: 0;
   padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -3482,6 +3488,7 @@ body.modo-selecao .dia__selecao {
   align-items: center;
   justify-content: space-between;
   gap: var(--e3);
+  box-sizing: border-box;
   height: var(--linha);
   padding: var(--e1) var(--e2);
   border-radius: var(--raio);
@@ -3535,7 +3542,8 @@ body.modo-selecao .dia__selecao {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .quem__opcao {
+  .quem__opcao,
+  .quem__sugestoes {
     transition: none;
   }
 }

@@ -700,6 +700,14 @@ function desenharSugestoes(busca) {
   $('quem-nome').setAttribute('aria-expanded', String(sugeridas.length > 0));
   if (antes.size > 0) for (const item of $('quem-lista').children) if (!antes.has(item.dataset.sugerida)) animar(item, [{ opacity: 0 }, { opacity: 1 }], 180, 'ease');
   marcarSugestao();
+  $('quem-sugestoes').hidden = sugeridas.length === 0 && ($('quem-ninguem').hidden || podeSugerir().length === 0);
+  $('quem-sugestoes').style.setProperty('--linhas', Math.min(sugeridas.length, 3));
+  $('quem-sugestoes').classList.toggle('quem__sugestoes--vazia', sugeridas.length === 0);
+}
+
+function prenderNoAlto(dialogo) {
+  dialogo.style.marginTop = '';
+  dialogo.style.marginTop = `${dialogo.offsetTop}px`;
 }
 
 function marcarSugestao() {
@@ -775,12 +783,11 @@ function abrirNome() {
   erroNoCampo('quem-nome', '');
   erroNoCampo('quem-ano', '');
   conferirNome();
-  const quantas = podeSugerir().length;
-  $('quem-sugestoes').hidden = quantas === 0;
-  $('quem-sugestoes').style.setProperty('--linhas', Math.min(quantas, 3));
   sugeridas = [];
   desenharSugestoes('');
+  $('quem').style.marginTop = '';
   abrirDialogo($('quem'));
+  prenderNoAlto($('quem'));
 }
 
 const parDe = (fica, sai) => ({ tipo: 'juntar', a: fica.id, b: sai.id, rosto_a: fica.capa?.rosto, rosto_b: sai.capa?.rosto });
@@ -946,6 +953,7 @@ function ligarTela() {
     await mudar([{ tipo: 'ocultar', rostos }], 'Rosto escondido.');
   })));
   $('quem-nome').addEventListener('input', protegido(digitouNome));
+  addEventListener('resize', protegido(() => ($('quem').style.marginTop = '')));
   $('quem-nome').addEventListener('keydown', protegido(andarNasSugestoes));
   $('quem-lista').addEventListener('mousedown', protegido((evento) => evento.preventDefault()));
   $('quem-lista').addEventListener('click', protegido((evento) => {
