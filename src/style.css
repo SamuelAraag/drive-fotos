@@ -2818,3 +2818,449 @@ body.modo-selecao .dia__selecao {
     transition: none;
   }
 }
+
+.pessoas__parte {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--e4);
+}
+
+.pessoas__parte[hidden] {
+  display: none;
+}
+
+.pessoas__parte > .voltar {
+  justify-self: start;
+}
+
+.pessoas__cabeca {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  width: 100%;
+  min-height: 44px;
+}
+
+.pessoas__cabeca .botao {
+  text-decoration: none;
+}
+
+.pessoas__grade {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: var(--e1);
+}
+
+.pessoas__avulsas summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.pessoas__avulsas[open] .mais__seta {
+  transform: rotate(180deg);
+}
+
+.pessoas__avulsas .pessoas__grade {
+  margin-top: var(--e3);
+}
+
+.pessoas__avulsas > .botao {
+  display: block;
+  margin: var(--e4) 0 0 auto;
+}
+
+.pessoas__avulsas > .botao[hidden] {
+  display: none;
+}
+
+.leitura {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--e3) var(--e4);
+  padding: var(--e4);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+
+.leitura[hidden] {
+  display: none;
+}
+
+.leitura__textos {
+  font-variant-numeric: tabular-nums;
+}
+
+.leitura__textos p:first-child {
+  font-weight: 600;
+}
+
+.leitura__textos p:empty {
+  display: none;
+}
+
+.leitura__barra,
+.leitura .campo__erro {
+  grid-column: 1 / -1;
+  width: 100%;
+}
+
+.leitura__barra {
+  height: var(--e2);
+  border: 0;
+  border-radius: var(--raio-pilula);
+  overflow: hidden;
+  background: var(--trilho);
+  appearance: none;
+}
+
+.leitura__barra::-webkit-progress-bar {
+  background: var(--trilho);
+}
+
+.leitura__barra::-webkit-progress-value {
+  border-radius: var(--raio-pilula);
+  background: var(--azul);
+  transition: inline-size var(--medio);
+}
+
+.leitura__barra::-moz-progress-bar {
+  border-radius: var(--raio-pilula);
+  background: var(--azul);
+}
+
+.pessoa-cartao {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  background: var(--trilho);
+  color: var(--texto);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.pessoa-cartao:focus-visible {
+  outline-offset: -3px;
+  outline-width: 3px;
+}
+
+.pessoa-cartao img {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
+  transition: transform var(--medio);
+}
+
+.pessoa-cartao__nome {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  padding: var(--e6) var(--e2) var(--e2);
+  overflow: hidden;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--fundo) 85%, transparent));
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.duvida {
+  display: grid;
+  gap: var(--e4);
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: var(--e5) var(--e4);
+  border-radius: var(--raio);
+  background: var(--superficie);
+}
+
+.duvida__topo {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--e3);
+}
+
+.duvida__par {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 200px));
+  justify-content: center;
+  gap: var(--e4) var(--e6);
+}
+
+.duvida__par[hidden],
+.duvida__acoes[hidden],
+.duvida > p:empty {
+  display: none;
+}
+
+.duvida__capa {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: var(--raio);
+  background: var(--trilho);
+}
+
+.duvida__outros {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: var(--e1);
+  margin: var(--e1) 0 var(--e2);
+}
+
+.duvida__outros img {
+  width: 100%;
+  height: auto;
+  border-radius: var(--e2);
+  background: var(--trilho);
+}
+
+.duvida__nome,
+.opcao__nome {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.duvida__acoes,
+.pessoa__acoes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--e2);
+}
+
+.pessoa__topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--e4);
+}
+
+.pessoa__capa,
+.pessoa__capa img {
+  display: block;
+  width: 112px;
+  height: 112px;
+  border-radius: var(--raio);
+  background: var(--trilho);
+  object-fit: cover;
+}
+
+.pessoa__texto {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.pessoa__anos {
+  display: grid;
+  gap: var(--e5);
+  margin-top: var(--e3);
+}
+
+.pessoa__ano {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--e2);
+  margin-bottom: var(--e2);
+  font-size: var(--fonte-base);
+}
+
+.pessoa__ano span {
+  font-weight: 400;
+}
+
+.rostinhos,
+.opcoes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: var(--e2);
+}
+
+.rostinho {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--raio);
+  overflow: hidden;
+  background: var(--trilho);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.rostinho img {
+  display: block;
+  width: 100%;
+  height: auto;
+  transition: transform var(--medio);
+}
+
+.rostinho__capa {
+  position: absolute;
+  bottom: var(--e1);
+  left: var(--e1);
+  padding: 0 var(--e2);
+  border-radius: var(--raio-pilula);
+  background: var(--fundo);
+  font-size: var(--fonte-pequena);
+}
+
+.dialogo--largo {
+  width: min(100% - var(--e5), 640px);
+}
+
+.dialogo--largo form {
+  max-height: calc(100dvh - var(--e6) - var(--e5) * 2);
+}
+
+.opcoes {
+  flex: 1 1 auto;
+  min-height: 120px;
+  margin: calc(var(--e2) * -1);
+  padding: var(--e2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.opcao {
+  position: relative;
+  display: grid;
+  align-content: start;
+  border-radius: var(--raio);
+  cursor: pointer;
+}
+
+.opcao img {
+  width: 100%;
+  height: auto;
+  outline: 3px solid transparent;
+  border-radius: var(--raio);
+  background: var(--trilho);
+  transition: transform var(--rapido), outline-color var(--rapido);
+}
+
+.opcao:has(:checked) img {
+  outline-color: var(--azul);
+  transform: scale(0.94);
+}
+
+.opcao:has(:checked)::after {
+  position: absolute;
+  top: var(--e2);
+  left: var(--e2);
+  padding: 0 var(--e2);
+  border-radius: var(--raio-pilula);
+  background: var(--azul);
+  color: var(--fundo);
+  font-size: var(--fonte-pequena);
+  font-weight: 600;
+  content: 'Marcado';
+}
+
+.opcao:has(:focus-visible) {
+  outline: 2px solid var(--foco);
+  outline-offset: 2px;
+}
+
+.campo--ano {
+  max-width: 120px;
+}
+
+#escolha-erro:empty,
+#quem-igual:empty {
+  display: none;
+}
+
+.recado {
+  position: fixed;
+  right: var(--margem);
+  bottom: calc(var(--e4) + env(safe-area-inset-bottom));
+  left: var(--margem);
+  z-index: 5;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.recado__corpo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e3);
+  min-height: 52px;
+  padding: var(--e1) var(--e1) var(--e1) var(--e4);
+  border: 1px solid var(--trilho);
+  border-radius: var(--raio);
+  background: var(--superficie);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--fundo) 60%, transparent);
+  pointer-events: auto;
+}
+
+.recado__corpo[hidden] {
+  display: none;
+}
+
+.recado__corpo .botao {
+  color: var(--foco);
+  font-weight: 600;
+}
+
+.recado__corpo:has(.botao[hidden]) {
+  padding-right: var(--e4);
+}
+
+@media (hover: hover) {
+  .pessoa-cartao:hover img,
+  .rostinho:hover img {
+    transform: scale(1.03);
+  }
+}
+
+@media (max-width: 560px) {
+  .pessoas__grade {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .leitura {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .duvida__par {
+    gap: var(--e3);
+  }
+
+  .duvida__acoes,
+  .pessoa__acoes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+
+  .duvida__acoes .botao--primario,
+  .pessoa__acoes .botao--primario {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pessoa-cartao img,
+  .rostinho img,
+  .opcao img,
+  .leitura__barra::-webkit-progress-value {
+    transition: none;
+  }
+}

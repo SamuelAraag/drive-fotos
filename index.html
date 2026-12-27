@@ -37,6 +37,7 @@
 
   <nav class="mais" id="mais" popover aria-label="Mais opções">
     <div class="mais__lista">
+      <a class="botao botao--fantasma mais__item" href="#pessoas">Pessoas</a>
       <a class="botao botao--fantasma mais__item" href="backup.html">Backup de uma pasta</a>
       <a class="botao botao--fantasma mais__item" id="mais-sem-data" href="#sem-data">Fotos sem data</a>
       <a class="botao botao--fantasma mais__item" href="novidades.html">Novidades <span class="mais__detalhe">versão <span id="mais-versao"></span></span></a>
@@ -110,6 +111,89 @@
       <div class="pendentes" id="pendentes"></div>
     </section>
 
+    <section class="tela" id="tela-pessoas" hidden>
+      <div class="pessoas__parte" id="pessoas-lista" hidden>
+        <div class="tela__cabeca">
+          <a class="botao botao--secundario voltar" href="#">
+            <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+            Voltar para as fotos
+          </a>
+          <div class="pessoas__cabeca">
+            <h2 class="tela__titulo" id="pessoas-titulo" tabindex="-1">Pessoas <span class="tela__quantas" id="pessoas-quantas"></span></h2>
+            <a class="botao botao--fantasma" id="pessoas-ver-duvidas" href="#pessoas/duvidas" hidden></a>
+          </div>
+        </div>
+        <div class="leitura" id="pessoas-analise">
+          <div class="leitura__textos">
+            <p id="pessoas-analise-texto"></p>
+            <p class="texto-suave texto-pequeno" id="pessoas-analise-detalhe"></p>
+          </div>
+          <button type="button" class="botao botao--primario" id="pessoas-analise-botao"></button>
+          <progress class="leitura__barra" id="pessoas-analise-barra" max="1" aria-labelledby="pessoas-analise-texto" hidden></progress>
+          <p class="campo__erro" id="pessoas-analise-erro" role="alert" hidden></p>
+        </div>
+        <p class="so-leitor" id="pessoas-analise-status" role="status"></p>
+        <div class="tela tela--centro" id="pessoas-lendo">
+          <div class="girador" aria-hidden="true"></div>
+          <p role="status">Abrindo as pessoas...</p>
+        </div>
+        <div class="tela tela--centro" id="pessoas-vazia" hidden>
+          <p class="tela__titulo" id="pessoas-vazia-titulo"></p>
+          <p class="texto-suave" id="pessoas-vazia-texto"></p>
+          <button type="button" class="botao botao--secundario" id="pessoas-de-novo" hidden>Tentar de novo</button>
+        </div>
+        <p class="texto-suave" id="pessoas-dica" hidden>Toque em uma pessoa para dar um nome.</p>
+        <ul class="pessoas__grade" id="pessoas-grade"></ul>
+        <details class="pessoas__avulsas" id="pessoas-avulsas" hidden>
+          <summary><span id="pessoas-avulsas-titulo"></span><svg class="mais__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+          <ul class="pessoas__grade" id="pessoas-avulsas-grade"></ul>
+          <button type="button" class="botao botao--secundario" id="pessoas-avulsas-mais">Mostrar mais</button>
+        </details>
+      </div>
+
+      <div class="pessoas__parte" id="pessoas-duvidas" hidden>
+        <a class="botao botao--secundario voltar" href="#pessoas">
+          <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Pessoas
+        </a>
+        <section class="duvida" aria-labelledby="duvida-titulo">
+          <div class="duvida__topo">
+            <h2 class="tela__titulo" id="duvida-titulo" tabindex="-1">É a mesma pessoa?</h2>
+            <p class="texto-suave texto-pequeno" id="duvida-conta" role="status"></p>
+          </div>
+          <div class="duvida__par" id="duvida-par"></div>
+          <p class="texto-suave texto-pequeno" id="duvida-nota"></p>
+          <div class="duvida__acoes" id="duvida-acoes">
+            <button type="button" class="botao botao--fantasma" data-resposta="pular">Não sei</button>
+            <button type="button" class="botao botao--secundario" data-resposta="diferentes">Pessoas diferentes</button>
+            <button type="button" class="botao botao--primario" data-resposta="mesma">Mesma pessoa</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="pessoas__parte" id="pessoas-uma" hidden>
+        <a class="botao botao--secundario voltar" href="#pessoas">
+          <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          Pessoas
+        </a>
+        <div class="pessoa__topo">
+          <span class="pessoa__capa" id="pessoa-capa"></span>
+          <div class="pessoa__texto">
+            <h2 class="tela__titulo" id="pessoa-nome" tabindex="-1"></h2>
+            <p class="texto-suave" id="pessoa-detalhe"></p>
+          </div>
+          <div class="pessoa__acoes">
+            <button type="button" class="botao botao--fantasma" id="pessoa-esconder">Não é uma pessoa</button>
+            <button type="button" class="botao botao--secundario" id="pessoa-separar">Separar rostos</button>
+            <button type="button" class="botao botao--secundario" id="pessoa-juntar">Juntar com outra</button>
+            <button type="button" class="botao botao--secundario" id="pessoa-trocar-capa">Trocar capa</button>
+            <button type="button" class="botao botao--primario" id="pessoa-editar">Dar nome</button>
+          </div>
+        </div>
+        <div class="pessoa__anos" id="pessoa-anos"></div>
+      </div>
+    </section>
+
     <section class="tela" id="tela-principal" hidden>
       <h2 class="so-leitor" tabindex="-1">Suas fotos</h2>
       <div class="envio">
@@ -163,6 +247,40 @@
       </div>
     </div>
   </div>
+
+  <div class="recado" role="status"><div class="recado__corpo" id="recado-corpo" hidden><span id="recado-texto"></span><button type="button" class="botao botao--fantasma" id="recado-desfazer">Desfazer</button></div></div>
+
+  <dialog class="dialogo" id="quem" aria-labelledby="quem-titulo">
+    <form id="quem-form" novalidate>
+      <h2 class="tela__titulo" id="quem-titulo">Quem é?</h2>
+      <label class="campo__rotulo" for="quem-nome">Nome ou apelido</label>
+      <input class="campo" id="quem-nome" list="quem-lista" autocomplete="off" enterkeyhint="done" maxlength="80" aria-describedby="quem-nome-erro quem-igual">
+      <datalist id="quem-lista"></datalist>
+      <p class="campo__erro" id="quem-nome-erro" hidden></p>
+      <p class="texto-suave texto-pequeno" id="quem-igual" role="status"></p>
+      <label class="campo__rotulo" for="quem-ano">Ano de nascimento (opcional)</label>
+      <input class="campo campo--ano" id="quem-ano" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="quem-ano-ajuda quem-ano-erro">
+      <p class="texto-suave texto-pequeno" id="quem-ano-ajuda">Serve para mostrar a idade em cada ano.</p>
+      <p class="campo__erro" id="quem-ano-erro" hidden></p>
+      <div class="dialogo__acoes">
+        <button type="submit" class="botao botao--primario" id="quem-salvar">Salvar</button>
+        <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog class="dialogo dialogo--largo" id="escolha" aria-labelledby="escolha-titulo">
+    <form id="escolha-form">
+      <h2 class="tela__titulo" id="escolha-titulo" tabindex="-1"></h2>
+      <p class="texto-suave" id="escolha-ajuda"></p>
+      <ul class="opcoes" id="escolha-lista"></ul>
+      <p class="campo__erro" id="escolha-erro" role="alert"></p>
+      <div class="dialogo__acoes">
+        <button type="submit" class="botao botao--primario" id="escolha-salvar"></button>
+        <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
 
   <footer class="rodape">
     <span class="texto-suave texto-pequeno">Drive Fotos · versão <span id="versao"></span></span>
@@ -356,6 +474,7 @@
     <form method="dialog">
       <h2 class="tela__titulo" id="confirmar-sair-titulo">Sair e apagar o token?</h2>
       <p class="texto-suave">O token e as fotos guardadas somem deste navegador, e o GitHub não mostra o token de novo. Se você não tiver ele guardado, vai precisar gerar outro para entrar.</p>
+      <p class="texto-suave">Os nomes que você deu em Pessoas também somem, porque ainda ficam só neste navegador. Já estamos trabalhando para guardar tudo junto das fotos.</p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--perigo" value="sair">Sair e apagar o token</button>
         <button type="submit" class="botao botao--secundario" value="cancelar" autofocus>Cancelar</button>

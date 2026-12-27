@@ -54,6 +54,16 @@ src/foto.js      id, miniatura e registro de cada foto
 src/armazem.js   o que fica guardado no aparelho, para abrir sem esperar a rede
 src/ui.js        telas
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
+
+src/tela-pessoas.js            tela Pessoas
+src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
+src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
+src/pessoas-arquivos.js        formato dos arquivos de pessoas
+src/rostos-guardados.js        rostos guardados no navegador
+src/analise-de-rostos.js       fila da análise, com pausa e espera
+src/leitor-de-rostos.js        conversa com o trabalhador
+src/trabalhador-de-rostos.js   acha e descreve os rostos, fora da tela
+src/rosto.js                   contas da detecção e da comparação
 ```
 
 ## Estado

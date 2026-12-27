@@ -1,5 +1,18 @@
 export const NOVIDADES = [
   {
+    versao: '1.23.0',
+    quando: '2026-12-27T20:00',
+    titulo: 'Pessoas',
+    mudancas: [
+      'O menu Mais tem a tela Pessoas. Ela reúne as fotos em que a mesma pessoa aparece.',
+      'Analisar agora procura os rostos nas fotos. A leitura acontece no navegador, dá para pausar, e ela continua de onde parou.',
+      'Quem ainda não tem nome aparece como Pessoa 1, Pessoa 2 e assim por diante. Ao escrever um nome que já existe, o app completa e junta as duas.',
+      'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa.',
+      'Em cada pessoa dá para trocar a capa, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
+      'Os nomes ficam só neste navegador por enquanto. Já estamos trabalhando para guardar junto das fotos.',
+    ],
+  },
+  {
     versao: '1.22.0',
     quando: '2026-12-17T11:00',
     titulo: 'Backup pela Fototeca do celular',

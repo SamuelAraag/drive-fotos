@@ -6,7 +6,7 @@ import { VERSAO_ATUAL } from './novidades.dados.js';
 
 const $ = (id) => document.getElementById(id);
 
-const TELAS = ['carregando', 'erro', 'principal', 'sem-data'];
+const TELAS = ['carregando', 'erro', 'principal', 'sem-data', 'pessoas'];
 const FIM_PUXAR = 64;
 const TELAS_ATE_O_BOTAO_DE_INICIO = 2;
 const TELAS_COM_ROLAGEM_SUAVE = 5;
@@ -122,6 +122,10 @@ function ligarPuxar(aoSoltar, podePuxarAgora) {
     inicio = null;
     if (!recarregando) definir(0);
   });
+}
+
+export function usarMiniaturas(baixar) {
+  baixarAtual = baixar;
 }
 
 export function focarTela(nome) {
@@ -972,7 +976,10 @@ function trocarAmbiente(url) {
 
 let abertoPelaFaixa = false;
 
-const quadroDoVisor = (id) => (abertoPelaFaixa && $('favoritas-faixa')?.querySelector(`[data-id="${id}"]`)) || quadroDe(id);
+const quadroDoVisor = (id) => {
+  if (!$('tela-pessoas').hidden) return $('tela-pessoas').querySelector(`[data-foto="${id}"]`);
+  return (abertoPelaFaixa && $('favoritas-faixa')?.querySelector(`[data-id="${id}"]`)) || quadroDe(id);
+};
 
 function tirarDaGrade(id) {
   devolverParaAGrade();

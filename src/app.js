@@ -2,6 +2,8 @@ import * as armazem from './armazem.js';
 import * as foto from './foto.js';
 import * as github from './github.js';
 import * as indices from './indice.js';
+import * as leitor from './leitor-de-rostos.js';
+import * as pessoas from './tela-pessoas.js';
 import * as ui from './ui.js';
 
 const MAX_DOWNLOADS = 6;
@@ -326,7 +328,8 @@ function abrirFotoDoEndereco({ ultimaChance = false } = {}) {
   listaAberta = null;
   history.replaceState(history.state, '', enderecoDaFoto(null));
   if (!existe || naTelaSemData()) return;
-  abrirFoto(id, { lista });
+  if (pessoas.naRota()) pessoas.abrir().then(() => abrirFoto(id));
+  else abrirFoto(id, { lista });
 }
 
 function abrirFoto(id, { lista = null } = {}) {
@@ -334,6 +337,7 @@ function abrirFoto(id, { lista = null } = {}) {
   listaAberta = lista === 'favoritas' ? 'favoritas' : null;
   if (lista === 'favoritas') navegacao = favoritasEmOrdem().map((item) => item.id);
   else if (naTelaDeFavoritas()) navegacao = fotos.filter(ehFavorita).map((item) => item.id);
+  else if (pessoas.naRota()) navegacao = pessoas.fotosNaTela();
   else navegacao = null;
   if (navegacao && !navegacao.includes(id)) navegacao = null;
   aberta = id;
@@ -577,6 +581,8 @@ function removerFotosDaLista(removidas) {
   const emUso = new Set(fotos.flatMap((item) => [item.sha, item.miniatura, item.registro]));
   const shasRemovidos = new Set(removidas.flatMap((item) => [item.sha, item.miniatura, item.registro]));
   armazem.apagar([...shasRemovidos].filter((sha) => sha && !emUso.has(sha)));
+  pessoas.atualizarFotos(fotos);
+  pessoas.tirarFotos([...new Set(removidas.map((item) => item.sha))].filter((sha) => !emUso.has(sha))).catch((erro) => console.error(erro));
   for (const sha of new Set(removidas.map((item) => item.sha))) {
     const guardada = originais.get(sha);
     if (!guardada || emUso.has(sha)) continue;
@@ -867,6 +873,13 @@ function gruposDePendentes() {
 
 function render() {
   if (!fotos) return;
+  pessoas.atualizarFotos(fotos);
+  if (pessoas.naRota()) {
+    ui.usarMiniaturas(baixarMiniatura);
+    ui.mostrarTela('pessoas');
+    pessoas.abrir();
+    return;
+  }
   if (naTelaSemData()) {
     ui.renderSemData(gruposDePendentes(), { lendo: lendoPendentes, incompleta: pendentesIncompletas }, baixarMiniatura);
     ui.mostrarTela('sem-data');
@@ -903,8 +916,10 @@ function aplicarRota() {
   if (naTelaDeFavoritas() && modoSelecao) limparSelecao();
   if (naTelaDeFavoritas() || location.hash === '') scrollTo({ top: 0 });
   if (naTelaSemData() && modoSelecao) limparSelecao();
+  if (pessoas.naRota() && modoSelecao) limparSelecao();
   if (naTelaSemData()) abrirSemData();
   else render();
+  if (!pessoas.naRota()) pessoas.desenhar();
 }
 
 async function datar(mudancas) {
@@ -1115,7 +1130,7 @@ async function entrar(token) {
     armazem.pedirPermanencia();
     ui.fecharLogin();
     render();
-    ui.focarTela('principal');
+    if (!pessoas.naRota()) ui.focarTela('principal');
     abrirFotoDoEndereco({ ultimaChance: true });
     aquecerIndice();
     bombear();
@@ -1148,6 +1163,7 @@ function sair() {
   esquecerMiniaturas();
   esquecerOriginais();
   armazem.limpar();
+  pessoas.sair().catch((erro) => console.error(erro));
   ui.mostrarTela(null);
   ui.abrirLogin();
 }
@@ -1576,7 +1592,7 @@ ui.ligarEventos({
   arquivos: adicionarArquivos,
   tentarDeNovo,
   limparFila: dispensarFalhas,
-  podeEnviar: () => Boolean(fotos && github.lerToken()) && !modoSelecao && !ui.visorAberto() && conferindoLevas === 0 && !naTelaSemData(),
+  podeEnviar: () => Boolean(fotos && github.lerToken()) && !modoSelecao && !ui.visorAberto() && conferindoLevas === 0 && !naTelaSemData() && !pessoas.naRota(),
   abrirFoto,
   passarFoto,
   recarregarFoto: () => mostrarAberta(),
@@ -1599,6 +1615,24 @@ ui.ligarEventos({
   alternarFavorita,
   alternarFavoritaAberta,
   favoritarSelecao,
+});
+
+async function baixarParaLeitura(item) {
+  const sha = item.miniatura ?? item.sha;
+  return (await armazem.ler(sha)) ?? github.lerBlob(sha);
+}
+
+pessoas.ligar({
+  lerArvore: github.lerArvore,
+  lerTexto: async (sha) => (await github.lerBlob(sha)).text(),
+  gravar: github.gravar,
+  fotosDa: montarFotos,
+  cota: () => github.cota,
+  baixar: baixarParaLeitura,
+  recortar: async ({ foto: { sha, miniatura }, caixa }) => leitor.recortar(await baixarParaLeitura({ sha, miniatura }), caixa),
+  tokenVenceu,
+  visorAberto: ui.visorAberto,
+  abrirFoto,
 });
 
 window.addEventListener('beforeunload', (evento) => {

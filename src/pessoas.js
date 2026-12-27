@@ -1,0 +1,268 @@
+import { agrupar, juncoes, normalizar, semelhanca } from './rosto.js';
+
+const ANOS_DO_PERIODO = 4;
+const ANOS_DE_DISTANCIA = 4;
+const MINIMA_DO_GRUPO = 0.42;
+const MINIMA_DA_DUVIDA = 0.45;
+const MINIMA_AUTOMATICA = 0.6;
+const MINIMA_ENTRE_IDADES = 0.35;
+const LIMITE_DE_IDADES = 3;
+const ROSTOS_POR_VEZ = 300;
+const MAXIMO_DE_SOLTOS = 200;
+
+export const novoId = () => `p-${[...crypto.getRandomValues(new Uint8Array(4))].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+
+export const estadoVazio = () => ({ versao: 1, ultimo_numero: 0, pessoas: [], ocultos: [] });
+
+export const nomeDe = (pessoa) => pessoa.nome ?? (pessoa.numero ? `Pessoa ${pessoa.numero}` : 'Pessoa sem nome');
+
+export const rostosDe = (pessoa, porId) => Object.keys(pessoa.rostos).map((id) => porId.get(id)).filter(Boolean);
+
+export const anoDo = (rosto) => (rosto.foto.dia ? Number(rosto.foto.dia.slice(0, 4)) : null);
+
+export const mesmoNome = (a, b) => a.trim().localeCompare(b.trim(), 'pt-BR', { sensitivity: 'base' }) === 0;
+
+const novaPessoa = (id, rostos, diferenteDe = []) => ({ id, numero: null, nome: null, nascimento: null, capa: null, rostos, diferente_de: diferenteDe });
+
+export function melhorCapa(rostos) {
+  const dentro = ({ x, y, largura, altura, foto }) => {
+    const folga = Math.max(largura, altura) * 0.3;
+    return x > folga && y > folga && x + largura + folga < foto.largura && y + altura + folga < foto.altura;
+  };
+  const valor = (rosto) => Math.min(rosto.largura, rosto.altura, 160) * rosto.certeza ** 4 * (dentro(rosto) ? 1 : 0.4);
+  let melhor = null;
+  for (const rosto of rostos) if (!melhor || valor(rosto) > valor(melhor)) melhor = rosto;
+  return melhor?.id ?? null;
+}
+
+function centro(rostos) {
+  const soma = new Float32Array(rostos[0].vetor.length);
+  for (const { vetor } of rostos) for (let i = 0; i < soma.length; i++) soma[i] += vetor[i];
+  return normalizar(soma);
+}
+
+export function periodos(rostos) {
+  const emOrdem = [...rostos].sort((a, b) => (anoDo(a) ?? 9999) - (anoDo(b) ?? 9999));
+  const grupos = [];
+  for (const rosto of emOrdem) {
+    const ano = anoDo(rosto);
+    const ultimo = grupos.at(-1);
+    if (ultimo && (ano === null ? ultimo.inicio === null : ultimo.inicio !== null && ano - ultimo.inicio < ANOS_DO_PERIODO)) {
+      ultimo.rostos.push(rosto);
+      ultimo.fim = ano;
+    } else grupos.push({ inicio: ano, fim: ano, rostos: [rosto] });
+  }
+  return grupos.map(({ inicio, fim, rostos: doGrupo }) => ({ inicio, fim, centro: centro(doGrupo) }));
+}
+
+const perfis = new WeakMap();
+
+function montarPerfil(rostos) {
+  return { rostos, periodos: periodos(rostos), fotos: new Set(rostos.map((rosto) => rosto.foto.sha)) };
+}
+
+export function perfilDe(pessoa, porId) {
+  const guardado = perfis.get(pessoa);
+  if (guardado?.porId === porId && guardado.quantos === porId.size) return guardado;
+  const rostos = rostosDe(pessoa, porId);
+  const perfil = { ...montarPerfil(rostos), porId, quantos: porId.size };
+  perfis.set(pessoa, perfil);
+  return perfil;
+}
+
+const mudou = (pessoa) => perfis.delete(pessoa);
+
+function acertar(estado, pessoa, porId) {
+  mudou(pessoa);
+  const { rostos, fotos } = perfilDe(pessoa, porId);
+  if (!pessoa.capa?.escolhida || !pessoa.rostos[pessoa.capa.rosto]) pessoa.capa = { rosto: melhorCapa(rostos), escolhida: false };
+  if (!pessoa.numero && fotos.size > 1) pessoa.numero = ++estado.ultimo_numero;
+}
+
+function distanciaEmAnos(a, b) {
+  if (a.inicio === null || b.inicio === null) return 0;
+  return Math.max(0, a.inicio - b.fim, b.inicio - a.fim);
+}
+
+export function comparar(periodosA, periodosB) {
+  let nota = -1;
+  let menor = Infinity;
+  for (const a of periodosA) {
+    for (const b of periodosB) {
+      nota = Math.max(nota, semelhanca(a.centro, b.centro));
+      menor = Math.min(menor, distanciaEmAnos(a, b));
+    }
+  }
+  return { nota, separados: menor >= ANOS_DE_DISTANCIA };
+}
+
+export function mesmaFoto(a, b) {
+  const [poucas, muitas] = a.fotos.size < b.fotos.size ? [a.fotos, b.fotos] : [b.fotos, a.fotos];
+  for (const sha of poucas) if (muitas.has(sha)) return true;
+  return false;
+}
+
+function soltarAvulsos(estado, porId, intocaveis, ano) {
+  const citados = new Set(estado.pessoas.flatMap((pessoa) => pessoa.diferente_de));
+  const distancia = (pessoa) => Math.abs((anoDo(porId.get(Object.keys(pessoa.rostos)[0])) ?? ano) - ano);
+  return estado.pessoas
+    .filter((pessoa) => {
+      const ids = Object.keys(pessoa.rostos);
+      return !pessoa.nome && ids.length === 1 && pessoa.rostos[ids[0]] === 'sugerido' && porId.has(ids[0]) && pessoa.diferente_de.length === 0 && !citados.has(pessoa.id) && !intocaveis.has(pessoa.id);
+    })
+    .sort((a, b) => distancia(a) - distancia(b))
+    .slice(0, MAXIMO_DE_SOLTOS);
+}
+
+function incluirParte(estado, parte, porId, intocaveis) {
+  const soltos = soltarAvulsos(estado, porId, intocaveis, anoDo(parte[0]) ?? new Date().getFullYear());
+  const donoDe = new Map(soltos.map((pessoa) => [Object.keys(pessoa.rostos)[0], pessoa]));
+  const reserva = new Set(soltos);
+  const existentes = estado.pessoas.filter((pessoa) => !reserva.has(pessoa) && perfilDe(pessoa, porId).rostos.length > 0);
+  estado.pessoas = estado.pessoas.filter((pessoa) => !reserva.has(pessoa));
+  const todos = [...soltos.map((pessoa) => porId.get(Object.keys(pessoa.rostos)[0])), ...parte];
+  const passos = juncoes(todos.map((rosto) => rosto.vetor), todos.map((rosto) => rosto.foto.sha));
+  for (const { membros } of agrupar(todos.length, passos, MINIMA_DO_GRUPO)) {
+    const grupo = membros.map((i) => todos[i]);
+    const perfil = montarPerfil(grupo);
+    let destino = null;
+    let melhor = MINIMA_AUTOMATICA;
+    for (const pessoa of existentes) {
+      const outro = perfilDe(pessoa, porId);
+      const { nota } = comparar(outro.periodos, perfil.periodos);
+      if (nota >= melhor && !mesmaFoto(outro, perfil)) {
+        melhor = nota;
+        destino = pessoa;
+      }
+    }
+    const sugeridos = Object.fromEntries(grupo.map((rosto) => [rosto.id, 'sugerido']));
+    if (destino) Object.assign(destino.rostos, sugeridos);
+    else {
+      destino = novaPessoa(grupo.map((rosto) => donoDe.get(rosto.id)?.id).find(Boolean) ?? novoId(), sugeridos);
+      estado.pessoas.push(destino);
+    }
+    acertar(estado, destino, porId);
+  }
+}
+
+export function incluirNovos(estado, porId, intocaveis = new Set()) {
+  const conhecidos = new Set([...estado.ocultos, ...estado.pessoas.flatMap((pessoa) => Object.keys(pessoa.rostos))]);
+  const novos = [...porId.values()].filter((rosto) => !conhecidos.has(rosto.id)).sort((a, b) => (a.foto.dia < b.foto.dia ? 1 : a.foto.dia > b.foto.dia ? -1 : a.id < b.id ? -1 : 1));
+  for (let i = 0; i < novos.length; i += ROSTOS_POR_VEZ) incluirParte(estado, novos.slice(i, i + ROSTOS_POR_VEZ), porId, intocaveis);
+  return novos.length > 0;
+}
+
+export function perguntas(estado, porId) {
+  const itens = estado.pessoas.map((pessoa) => ({ pessoa, perfil: perfilDe(pessoa, porId) })).filter((item) => item.perfil.rostos.length > 0);
+  const forte = ({ pessoa, perfil }) => Boolean(pessoa.nome) || perfil.rostos.length > 1;
+  const fortes = itens.filter(forte);
+  const fracos = itens.filter((item) => !forte(item));
+  const achadas = [];
+  const conferir = (a, b) => {
+    if (a.pessoa.nome && b.pessoa.nome) return;
+    const { nota, separados } = comparar(a.perfil.periodos, b.perfil.periodos);
+    if (nota < (separados ? MINIMA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) return;
+    if (a.pessoa.diferente_de.includes(b.pessoa.id) || b.pessoa.diferente_de.includes(a.pessoa.id)) return;
+    if (mesmaFoto(a.perfil, b.perfil)) return;
+    const [maior, menor] = b.pessoa.nome || (!a.pessoa.nome && b.perfil.rostos.length > a.perfil.rostos.length) ? [b, a] : [a, b];
+    achadas.push({ a: maior.pessoa.id, b: menor.pessoa.id, nota, idades: separados });
+  };
+  fortes.forEach((a, i) => {
+    for (let j = i + 1; j < fortes.length; j++) conferir(a, fortes[j]);
+    for (const b of fracos) conferir(a, b);
+  });
+  achadas.sort((x, y) => y.nota - x.nota);
+  const quantas = new Map();
+  return achadas.filter((pergunta) => {
+    if (!pergunta.idades) return true;
+    const vezes = quantas.get(pergunta.b) ?? 0;
+    quantas.set(pergunta.b, vezes + 1);
+    return vezes < LIMITE_DE_IDADES;
+  });
+}
+
+const acharPessoa = (estado, id, rosto) => estado.pessoas.find((pessoa) => pessoa.id === id) ?? (rosto ? estado.pessoas.find((pessoa) => pessoa.rostos[rosto]) : null) ?? null;
+
+const confirmar = (pessoa) => {
+  for (const id of Object.keys(pessoa.rostos)) pessoa.rostos[id] = 'confirmado';
+};
+
+const MUDANCAS = {
+  juntar(estado, { a, b, rosto_a: rostoA, rosto_b: rostoB }, porId) {
+    const fica = acharPessoa(estado, a, rostoA);
+    const sai = acharPessoa(estado, b, rostoB);
+    if (!fica || !sai || fica === sai) return;
+    fica.nome ??= sai.nome;
+    fica.nascimento ??= sai.nascimento;
+    fica.numero ??= sai.numero;
+    if (!fica.capa?.escolhida && sai.capa?.escolhida) fica.capa = sai.capa;
+    Object.assign(fica.rostos, sai.rostos);
+    confirmar(fica);
+    fica.diferente_de = [...new Set([...fica.diferente_de, ...sai.diferente_de])].filter((id) => id !== fica.id && id !== sai.id);
+    estado.pessoas = estado.pessoas.filter((pessoa) => pessoa !== sai);
+    for (const pessoa of estado.pessoas) {
+      if (pessoa !== fica && pessoa.diferente_de.includes(sai.id)) pessoa.diferente_de = [...new Set(pessoa.diferente_de.map((id) => (id === sai.id ? fica.id : id)))];
+    }
+    acertar(estado, fica, porId);
+  },
+  diferentes(estado, { a, b, rosto_a: rostoA, rosto_b: rostoB }) {
+    const uma = acharPessoa(estado, a, rostoA);
+    const outra = acharPessoa(estado, b, rostoB);
+    if (uma && outra && uma !== outra && !uma.diferente_de.includes(outra.id)) uma.diferente_de.push(outra.id);
+  },
+  separar(estado, { pessoa: id, rostos, nova: idDaNova }, porId) {
+    const tirados = new Set(rostos);
+    const origem = acharPessoa(estado, id, rostos[0]);
+    if (estado.pessoas.some((pessoa) => pessoa.id === idDaNova)) return;
+    for (const pessoa of estado.pessoas) {
+      const saem = Object.keys(pessoa.rostos).filter((rosto) => tirados.has(rosto));
+      for (const rosto of saem) delete pessoa.rostos[rosto];
+      if (saem.length > 0) acertar(estado, pessoa, porId);
+    }
+    estado.pessoas = estado.pessoas.filter((pessoa) => Object.keys(pessoa.rostos).length > 0);
+    const nova = novaPessoa(idDaNova, Object.fromEntries(rostos.map((rosto) => [rosto, 'confirmado'])), origem ? [origem.id] : []);
+    estado.pessoas.push(nova);
+    acertar(estado, nova, porId);
+  },
+  nomear(estado, { pessoa: id, rosto, nome, nascimento }) {
+    const pessoa = acharPessoa(estado, id, rosto);
+    if (!pessoa) return;
+    pessoa.nome = nome;
+    pessoa.nascimento = nascimento;
+    confirmar(pessoa);
+  },
+  capa(estado, { pessoa: id, rosto }) {
+    const pessoa = acharPessoa(estado, id, rosto);
+    if (pessoa?.rostos[rosto]) pessoa.capa = { rosto, escolhida: true };
+  },
+  ocultar(estado, { rostos }, porId) {
+    const fora = new Set(rostos);
+    estado.ocultos = [...new Set([...estado.ocultos, ...rostos])];
+    tirarRostos(estado, (id) => fora.has(id), porId, { tambemOcultos: false });
+  },
+};
+
+export function tirarRostos(estado, sai, porId, { tambemOcultos = true } = {}) {
+  let quantos = 0;
+  for (const pessoa of estado.pessoas) {
+    const saem = Object.keys(pessoa.rostos).filter(sai);
+    if (saem.length === 0) continue;
+    quantos += saem.length;
+    for (const id of saem) delete pessoa.rostos[id];
+    acertar(estado, pessoa, porId);
+  }
+  if (tambemOcultos) {
+    const antes = estado.ocultos.length;
+    estado.ocultos = estado.ocultos.filter((id) => !sai(id));
+    quantos += antes - estado.ocultos.length;
+  }
+  if (quantos === 0) return false;
+  estado.pessoas = estado.pessoas.filter((pessoa) => Object.keys(pessoa.rostos).length > 0);
+  const ficam = new Set(estado.pessoas.map((pessoa) => pessoa.id));
+  for (const pessoa of estado.pessoas) pessoa.diferente_de = pessoa.diferente_de.filter((id) => ficam.has(id));
+  return true;
+}
+
+export function aplicar(estado, mudanca, porId) {
+  MUDANCAS[mudanca.tipo]?.(estado, mudanca, porId);
+}

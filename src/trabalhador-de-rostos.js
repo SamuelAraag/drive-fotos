@@ -1,0 +1,195 @@
+import { LADO, LADO_DO_RECORTE, alinhamento, entradaDaAssinatura, entradaDoDetector, lerDeteccoes, normalizar } from './rosto.js';
+
+const CERTEZA_MINIMA = 0.7;
+const MENOR_ROSTO = 36;
+const LADO_MENOR_DA_FOTO = 400;
+const LADO_DA_AMOSTRA = 192;
+const FOLGA = 0.18;
+const NOME_DO_CACHE = 'drive-fotos-leitor-de-rostos-v1';
+const MOTOR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist';
+const MODELOS = 'https://huggingface.co/opencv';
+
+const PECAS = {
+  motor: {
+    endereco: `${MOTOR}/ort.wasm.min.mjs`,
+    tipo: 'text/javascript',
+    tamanho: 53725,
+    resumo: 'c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234',
+  },
+  ponte: {
+    endereco: `${MOTOR}/ort-wasm-simd-threaded.mjs`,
+    tipo: 'text/javascript',
+    tamanho: 24738,
+    resumo: '30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3',
+  },
+  nucleo: {
+    endereco: `${MOTOR}/ort-wasm-simd-threaded.wasm`,
+    tipo: 'application/wasm',
+    tamanho: 14848852,
+    resumo: '4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d',
+  },
+  detector: {
+    endereco: `${MODELOS}/face_detection_yunet/resolve/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310/face_detection_yunet_2023mar.onnx`,
+    tipo: 'application/octet-stream',
+    tamanho: 232589,
+    resumo: '8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4',
+  },
+  assinador: {
+    endereco: `${MODELOS}/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx`,
+    tipo: 'application/octet-stream',
+    tamanho: 38696353,
+    resumo: '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79',
+  },
+};
+
+const PESO_TOTAL = Object.values(PECAS).reduce((soma, peca) => soma + peca.tamanho, 0);
+
+let tela = null;
+let contexto = null;
+let contextoDoRosto = null;
+let leitor = null;
+
+async function resumoDe(bytes) {
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+async function buscar(peca, aoBaixar) {
+  const resposta = await fetch(peca.endereco, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+  if (!resposta.ok) throw new Error(`leitor: ${resposta.status}`);
+  const partes = [];
+  const fluxo = resposta.body.getReader();
+  for (;;) {
+    const { done, value } = await fluxo.read();
+    if (done) break;
+    partes.push(value);
+    aoBaixar(value.length);
+  }
+  return new Blob(partes).arrayBuffer();
+}
+
+async function obterPeca(peca, aoBaixar) {
+  const gaveta = await caches.open(NOME_DO_CACHE).catch(() => null);
+  const guardada = await gaveta?.match(peca.endereco).catch(() => null);
+  if (guardada) {
+    const bytes = await guardada.arrayBuffer();
+    if ((await resumoDe(bytes)) === peca.resumo) {
+      aoBaixar(peca.tamanho);
+      return bytes;
+    }
+    await gaveta.delete(peca.endereco);
+  }
+  const bytes = await buscar(peca, aoBaixar);
+  if ((await resumoDe(bytes)) !== peca.resumo) throw new Error('leitor: arquivo diferente do esperado');
+  await gaveta?.put(peca.endereco, new Response(bytes)).catch(() => {});
+  return bytes;
+}
+
+async function montarLeitor(avisar) {
+  let baixado = 0;
+  const aoBaixar = (quanto) => {
+    baixado += quanto;
+    avisar(Math.min(1, baixado / PESO_TOTAL));
+  };
+  const nomes = Object.keys(PECAS);
+  const bytes = await Promise.all(nomes.map((nome) => obterPeca(PECAS[nome], aoBaixar)));
+  const de = Object.fromEntries(nomes.map((nome, i) => [nome, bytes[i]]));
+  const endereco = (nome) => URL.createObjectURL(new Blob([de[nome]], { type: PECAS[nome].tipo }));
+  const ort = await import(endereco('motor'));
+  ort.env.logLevel = 'error';
+  ort.env.wasm.numThreads = 1;
+  ort.env.wasm.wasmPaths = { mjs: endereco('ponte'), wasm: endereco('nucleo') };
+  const opcoes = { executionProviders: ['wasm'], logSeverityLevel: 3 };
+  const detector = await ort.InferenceSession.create(new Uint8Array(de.detector), opcoes);
+  const assinador = await ort.InferenceSession.create(new Uint8Array(de.assinador), opcoes);
+  tela = new OffscreenCanvas(LADO, LADO);
+  contexto = tela.getContext('2d', { willReadFrequently: true });
+  contextoDoRosto = new OffscreenCanvas(LADO_DO_RECORTE, LADO_DO_RECORTE).getContext('2d', { willReadFrequently: true });
+  return { ort, detector, assinador };
+}
+
+function preparar(avisar = () => {}) {
+  leitor ??= montarLeitor(avisar).catch((erro) => {
+    leitor = null;
+    throw erro;
+  });
+  return leitor;
+}
+
+async function recortar(imagem, { x, y, largura, altura }) {
+  const lado = Math.min(Math.max(largura, altura) * (1 + FOLGA * 2), imagem.width, imagem.height);
+  const caber = (inicio, total) => Math.max(0, Math.min(inicio, total - lado));
+  const recorte = new OffscreenCanvas(LADO_DA_AMOSTRA, LADO_DA_AMOSTRA);
+  const pincel = recorte.getContext('2d');
+  pincel.imageSmoothingQuality = 'high';
+  pincel.drawImage(imagem, caber(x + largura / 2 - lado / 2, imagem.width), caber(y + altura / 2 - lado / 2, imagem.height), lado, lado, 0, 0, LADO_DA_AMOSTRA, LADO_DA_AMOSTRA);
+  return recorte.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+}
+
+async function abrirImagem(arquivo) {
+  const imagem = await createImageBitmap(arquivo);
+  const escala = LADO_MENOR_DA_FOTO / Math.min(imagem.width, imagem.height);
+  if (escala >= 1) return imagem;
+  const menor = await createImageBitmap(imagem, {
+    resizeWidth: Math.round(imagem.width * escala),
+    resizeHeight: Math.round(imagem.height * escala),
+    resizeQuality: 'high',
+  });
+  imagem.close();
+  return menor;
+}
+
+async function ler(arquivo) {
+  const { ort, detector, assinador } = await preparar();
+  const imagem = await abrirImagem(arquivo);
+  try {
+    const escala = LADO / Math.max(imagem.width, imagem.height);
+    contexto.imageSmoothingQuality = 'high';
+    contexto.fillRect(0, 0, LADO, LADO);
+    contexto.drawImage(imagem, 0, 0, imagem.width * escala, imagem.height * escala);
+    const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
+    const saidas = await detector.run({ [detector.inputNames[0]]: new ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
+    const rostos = [];
+    for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_MINIMA)) {
+      if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) continue;
+      contextoDoRosto.setTransform(1, 0, 0, 1, 0, 0);
+      contextoDoRosto.fillRect(0, 0, LADO_DO_RECORTE, LADO_DO_RECORTE);
+      contextoDoRosto.setTransform(...alinhamento(rosto.pontos));
+      contextoDoRosto.imageSmoothingQuality = 'high';
+      contextoDoRosto.drawImage(imagem, 0, 0);
+      const recorte = contextoDoRosto.getImageData(0, 0, LADO_DO_RECORTE, LADO_DO_RECORTE).data;
+      const saida = await assinador.run({
+        [assinador.inputNames[0]]: new ort.Tensor('float32', entradaDaAssinatura(recorte), [1, 3, LADO_DO_RECORTE, LADO_DO_RECORTE]),
+      });
+      rostos.push({
+        caixa: [rosto.x / imagem.width, rosto.y / imagem.height, rosto.largura / imagem.width, rosto.altura / imagem.height],
+        certeza: rosto.certeza,
+        vetor: normalizar(saida[assinador.outputNames[0]].data),
+        amostra: await recortar(imagem, rosto),
+      });
+    }
+    return { largura: imagem.width, altura: imagem.height, rostos };
+  } finally {
+    imagem.close();
+  }
+}
+
+async function recortarDe(arquivo, [x, y, largura, altura]) {
+  const imagem = await createImageBitmap(arquivo);
+  try {
+    return await recortar(imagem, { x: x * imagem.width, y: y * imagem.height, largura: largura * imagem.width, altura: altura * imagem.height });
+  } finally {
+    imagem.close();
+  }
+}
+
+self.addEventListener('message', async ({ data }) => {
+  try {
+    let resultado = null;
+    if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
+    else if (data.tipo === 'ler') resultado = await ler(data.arquivo);
+    else resultado = await recortarDe(data.arquivo, data.caixa);
+    self.postMessage({ n: data.n, pronto: true, resultado });
+  } catch (erro) {
+    self.postMessage({ n: data.n, erro: String(erro?.message ?? erro) });
+  }
+});

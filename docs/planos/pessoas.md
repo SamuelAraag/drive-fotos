@@ -1,0 +1,42 @@
+# Pessoas
+
+Reconhece rostos no navegador e reúne as fotos de cada pessoa. Tarefa: #56.
+
+## Como funciona
+
+1. A análise lê a miniatura de cada foto, da mais nova para a mais antiga. O detector é o YuNet
+   e o descritor é o SFace, os dois rodando no ONNX Runtime Web dentro de um worker.
+2. O motor e os modelos (54 MB) são baixados na primeira análise, em versões fixas. Cada
+   arquivo só é usado se o SHA-256 bater com o que está no código.
+3. Rostos com menos de 36 px na miniatura ficam de fora.
+4. Os rostos novos são agrupados e comparados com as pessoas que já existem, por períodos de
+   quatro anos. Dois rostos da mesma foto nunca viram a mesma pessoa.
+5. Quando a semelhança não basta para juntar, a tela pergunta.
+
+A API do GitHub aceita 5.000 pedidos por hora, e cada miniatura é um pedido. A análise guarda
+500 para o resto do app e espera a hora virar.
+
+## Dados
+
+Os rostos são ligados ao SHA da foto. Mudar a data ou o nome da foto não desfaz a ligação.
+
+| Arquivo | Conteúdo |
+|---|---|
+| `pessoas/resumo.json` | nome, capa e total de fotos de cada pessoa |
+| `pessoas/pessoas.json` | pessoas, rostos confirmados e sugeridos, rostos escondidos |
+| `pessoas/rostos/AAAA.json` | posição dos rostos em cada foto analisada |
+| `pessoas/vetores/AAAA.json` | descrição numérica de cada rosto |
+
+Só os arquivos que mudaram entram no commit. Durante a análise é um commit a cada 500 fotos, e
+nas edições é um commit 5 segundos depois da última mudança. Se outro aparelho gravou antes, o
+app lê a versão dele e reaplica as mudanças locais por cima.
+
+A gravação no repositório está desligada em `src/acervo-de-pessoas.js`, na constante
+`GRAVA_NO_REPOSITORIO`. Enquanto isso, tudo fica no navegador, e Sair apaga.
+
+## Falta
+
+1. Confirmar e ligar a gravação, primeiro na branch `testes` do repositório de dados.
+2. Testar em um celular de verdade.
+3. Avaliar domínio próprio.
+4. Mostrar pessoas na tela inicial, quando houver nomes.
