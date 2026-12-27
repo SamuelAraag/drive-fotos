@@ -3223,6 +3223,73 @@ body.modo-selecao .dia__selecao {
   padding-right: var(--e4);
 }
 
+.visor__pessoas[hidden] {
+  display: none;
+}
+
+.na-foto__lista {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+}
+
+.visor__pessoas .visor__subtitulo {
+  margin-bottom: var(--e2);
+}
+
+.visor__pessoas--faixa {
+  align-self: stretch;
+  margin: 0 calc(var(--margem) * -1);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.visor__pessoas--faixa .na-foto__lista {
+  flex-wrap: nowrap;
+  width: max-content;
+  margin: 0 auto;
+  padding: var(--e1) var(--margem);
+}
+
+.na-foto {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  max-width: 100%;
+  min-height: 44px;
+  padding: var(--e1) var(--e3) var(--e1) var(--e1);
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: var(--trilho);
+  color: var(--texto);
+  font: inherit;
+  font-size: var(--fonte-pequena);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.na-foto img {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--fundo);
+  object-fit: cover;
+}
+
+.na-foto__nome {
+  overflow: hidden;
+  max-width: 200px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (min-width: 900px) {
+  .visor__pessoas--faixa {
+    display: none;
+  }
+}
+
 @media (hover: hover) {
   .pessoa-cartao:hover img,
   .rostinho:hover img {

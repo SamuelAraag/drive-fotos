@@ -342,6 +342,37 @@ function desenharPessoa(pessoa) {
   );
 }
 
+let fotoNoVisor = null;
+
+export async function mostrarNaFoto(foto) {
+  fotoNoVisor = foto;
+  const lugares = ['painel-pessoas', 'visor-pessoas'];
+  const mostrar = (pessoas) => {
+    for (const lugar of lugares) {
+      $(`${lugar}-lista`).replaceChildren(...pessoas.map(etiquetaDa));
+      $(lugar).hidden = pessoas.length === 0;
+    }
+  };
+  let pessoas = [];
+  try {
+    pessoas = await acervo.pessoasDaFoto(foto.sha);
+  } catch (erro) {
+    console.error(erro);
+  }
+  if (fotoNoVisor === foto) mostrar(pessoas);
+}
+
+function etiquetaDa(pessoa) {
+  const item = criar('li');
+  const botao = criar('button', 'na-foto');
+  botao.type = 'button';
+  botao.dataset.pessoa = pessoa.id;
+  botao.title = `Ver as fotos de ${nomeDe(pessoa)}`;
+  botao.append(imagemDa(pessoa), criar('span', 'na-foto__nome', nomeDe(pessoa)));
+  item.append(botao);
+  return item;
+}
+
 export function fotosNaTela() {
   const pessoa = pessoaAberta();
   return pessoa ? [...new Set(rostosEmOrdem(pessoa).map((rosto) => rosto.foto.id))] : null;
@@ -707,6 +738,12 @@ function ligarTela() {
     const botao = evento.target.closest('[data-abrir]');
     if (botao) deps.abrirFoto(botao.dataset.abrir);
   }));
+  for (const id of ['painel-pessoas', 'visor-pessoas']) {
+    $(id).addEventListener('click', protegido((evento) => {
+      const botao = evento.target.closest('[data-pessoa]');
+      if (botao) deps.sairDaFotoPara(`${ROTA}/${botao.dataset.pessoa}`);
+    }));
+  }
   for (const id of ['quem', 'escolha']) {
     const dialogo = $(id);
     dialogo.addEventListener('cancel', protegido(async (evento) => {
@@ -751,7 +788,7 @@ export async function sair() {
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
   for (const id of ['quem', 'escolha']) if ($(id).open) $(id).close();
-  for (const id of ['pessoas-grade', 'pessoas-avulsas-grade', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
+  for (const id of ['pessoas-grade', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
   await acervo.limpar();

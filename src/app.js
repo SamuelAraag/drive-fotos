@@ -286,6 +286,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
   if (abrindo) ui.abrirVisor(item, dados);
   else ui.renderVisor(item, dados);
   ui.marcarFavoritaNoVisor(ehFavorita(item));
+  pessoas.mostrarNaFoto(item);
   lerRegistro(item).then((registro) => ui.dadosDoRegistro(item.id, registro));
   try {
     const url = await baixarOriginal(item);
@@ -1622,7 +1623,18 @@ async function baixarParaLeitura(item) {
   return (await armazem.ler(sha)) ?? github.lerBlob(sha);
 }
 
+function sairDaFotoPara(rota) {
+  const comHistorico = Boolean(history.state?.visor);
+  const ir = () => {
+    if (location.hash !== rota) location.hash = rota;
+  };
+  if (comHistorico) window.addEventListener('popstate', () => setTimeout(ir), { once: true });
+  ui.fecharVisor();
+  if (!comHistorico) ir();
+}
+
 pessoas.ligar({
+  sairDaFotoPara,
   lerArvore: github.lerArvore,
   lerTexto: async (sha) => (await github.lerBlob(sha)).text(),
   gravar: github.gravar,

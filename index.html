@@ -345,6 +345,10 @@
       <aside class="visor__painel" id="visor-painel" aria-label="Informações da foto" hidden>
         <p class="texto-suave texto-pequeno" id="painel-tipo"></p>
         <h2 class="visor__nome" id="painel-nome"></h2>
+        <div class="visor__pessoas" id="painel-pessoas" hidden>
+          <h3 class="visor__subtitulo">Pessoas nesta foto</h3>
+          <ul class="na-foto__lista" id="painel-pessoas-lista"></ul>
+        </div>
         <dl class="visor__dados" id="painel-dados"></dl>
         <div class="visor__analise" id="painel-analise" hidden>
           <h3 class="visor__subtitulo">Paleta dominante</h3>
@@ -358,6 +362,9 @@
       <span id="visor-confirmacao-texto"></span>
     </p>
     <div class="visor__rodape" id="visor-rodape">
+      <div class="visor__pessoas visor__pessoas--faixa" id="visor-pessoas" role="group" aria-label="Pessoas nesta foto" hidden>
+        <ul class="na-foto__lista" id="visor-pessoas-lista"></ul>
+      </div>
       <p class="campo__erro" id="visor-aviso" role="alert" hidden></p>
       <div class="visor__botoes">
         <button type="button" class="botao botao--fantasma visor__acao visor__acao--favorita" id="visor-favoritar" aria-pressed="false" title="Favoritar (Shift+F)" aria-keyshortcuts="Shift+F"><svg class="visor__icone coracao" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg><span class="visor__rotulo">Favoritar</span></button>

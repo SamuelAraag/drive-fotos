@@ -17,6 +17,8 @@ let porId = new Map();
 let registro = registroVazio();
 let anterior = null;
 let preparo = null;
+let leituraDoRegistro = null;
+let porFoto = null;
 let relogio = null;
 let gravando = null;
 let lidasSemGravar = 0;
@@ -65,15 +67,50 @@ export function atualizarFotos(lista) {
   return true;
 }
 
-const guardar = () => guardados.guardarEstado(CHAVE, registro);
+function guardar() {
+  porFoto = null;
+  return guardados.guardarEstado(CHAVE, registro);
+}
+
+function lerRegistro() {
+  leituraDoRegistro ??= (async () => {
+    const minha = vez;
+    const guardado = await guardados.lerEstado(CHAVE);
+    if (minha !== vez || !guardado) return;
+    registro = { ...registroVazio(), ...guardado };
+    porFoto = null;
+  })().catch((erro) => {
+    leituraDoRegistro = null;
+    throw erro;
+  });
+  return leituraDoRegistro;
+}
+
+function indexarPorFoto() {
+  const indice = new Map();
+  for (const pessoa of registro.estado.pessoas) {
+    for (const id of Object.keys(pessoa.rostos)) {
+      const foto = fotoDoRosto(id);
+      if (!indice.has(foto)) indice.set(foto, new Set());
+      indice.get(foto).add(pessoa);
+    }
+  }
+  return indice;
+}
+
+export async function pessoasDaFoto(sha) {
+  await lerRegistro();
+  porFoto ??= indexarPorFoto();
+  const peso = (pessoa) => (pessoa.nome ? 0 : (pessoa.numero ?? Infinity));
+  return [...(porFoto.get(sha.slice(0, 12)) ?? [])].sort((a, b) => (peso(a) === peso(b) ? logica.nomeDe(a).localeCompare(logica.nomeDe(b), 'pt-BR') : peso(a) - peso(b)));
+}
 
 export function preparar() {
   preparo ??= (async () => {
     const minha = vez;
-    const [lidas, guardado] = await Promise.all([guardados.lerLeituras(), guardados.lerEstado(CHAVE)]);
+    const [lidas] = await Promise.all([guardados.lerLeituras(), lerRegistro()]);
     if (minha !== vez) return;
     for (const leitura of lidas) if (!leituras.has(leitura.sha)) leituras.set(leitura.sha, leitura);
-    if (guardado) registro = { ...registroVazio(), ...guardado };
     refazerRostos();
   })().catch((erro) => {
     preparo = null;
@@ -253,6 +290,8 @@ export async function limpar() {
   registro = registroVazio();
   anterior = null;
   preparo = null;
+  leituraDoRegistro = null;
+  porFoto = null;
   lidasSemGravar = 0;
   await guardados.limpar();
 }

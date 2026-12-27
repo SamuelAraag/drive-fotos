@@ -9,6 +9,7 @@ export const NOVIDADES = [
       'Quem ainda não tem nome aparece como Pessoa 1, Pessoa 2 e assim por diante. Ao escrever um nome que já existe, o app completa e junta as duas.',
       'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa.',
       'Em cada pessoa dá para trocar a capa, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
+      'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa.',
       'Os nomes ficam só neste navegador por enquanto. Já estamos trabalhando para guardar junto das fotos.',
     ],
   },
