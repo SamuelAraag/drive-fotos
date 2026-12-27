@@ -44,13 +44,49 @@ function incluirRostos({ sha, tamanho, rostos: lidos }) {
   const daFoto = { sha, id: foto.id, dia: foto.dia, miniatura: foto.miniatura, largura, altura };
   for (const { id, caixa, certeza, vetor } of lidos) {
     const [x, y, l, a] = caixa;
-    porId.set(id, { id, caixa, certeza, vetor: textoParaVetor(vetor), x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
+    porId.set(id, { id, caixa, certeza, vetorEmTexto: vetor, vetor: textoParaVetor(vetor), x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
   }
+}
+
+const CERTEZA_DO_MARCADO = 0.6;
+
+function incluirMarcado(id, { foto: sha, tamanho, caixa, vetor }) {
+  const foto = fotoDe.get(sha);
+  if (!foto) return;
+  const [largura, altura] = tamanho;
+  const [x, y, l, a] = caixa;
+  porId.set(id, {
+    id,
+    caixa,
+    certeza: CERTEZA_DO_MARCADO,
+    marcado: true,
+    vetor: vetor ? textoParaVetor(vetor) : null,
+    receberVetor(texto) {
+      this.vetor = textoParaVetor(texto);
+    },
+    x: x * largura,
+    y: y * altura,
+    largura: l * largura,
+    altura: a * altura,
+    foto: { sha, id: foto.id, dia: foto.dia, miniatura: foto.miniatura, largura, altura },
+  });
+}
+
+function acertarMarcados() {
+  const marcados = registro.estado.marcados ?? {};
+  for (const [id, rosto] of porId) if (rosto.marcado && !marcados[id]) porId.delete(id);
+  for (const [id, marca] of Object.entries(marcados)) if (!porId.has(id)) incluirMarcado(id, marca);
 }
 
 function refazerRostos() {
   porId = new Map();
   for (const leitura of leituras.values()) incluirRostos(leitura);
+  acertarMarcados();
+}
+
+function aplicar(mudanca) {
+  if (mudanca.tipo === 'marcar') incluirMarcado(mudanca.rosto, { ...mudanca, vetor: null });
+  logica.aplicar(registro.estado, mudanca, porId);
 }
 
 function mapaDas(lista) {
@@ -134,7 +170,8 @@ async function puxar(arvore, minha = vez) {
     registro.estado = lido.estado;
     registro.pessoasLidas = lido.pessoas;
     anterior = null;
-    for (const mudanca of registro.pendentes) logica.aplicar(registro.estado, mudanca, porId);
+    acertarMarcados();
+    for (const mudanca of registro.pendentes) aplicar(mudanca);
   }
   if (!lido.estado && lido.leituras.length === 0) return false;
   logica.incluirNovos(registro.estado, porId);
@@ -183,7 +220,7 @@ export async function agruparNovos(intocaveis, { fim = false } = {}) {
 
 export async function mudar(...mudancas) {
   const copia = { estado: JSON.stringify(registro.estado), quantas: registro.pendentes.length };
-  for (const mudanca of mudancas) logica.aplicar(registro.estado, mudanca, porId);
+  for (const mudanca of mudancas) aplicar(mudanca);
   registro.pendentes.push(...mudancas);
   registro.sujo = true;
   anterior = copia;
@@ -191,11 +228,24 @@ export async function mudar(...mudancas) {
   agendar();
 }
 
+export async function completar(mudanca) {
+  if (!registro.estado.marcados?.[mudanca.rosto]) return;
+  aplicar(mudanca);
+  registro.pendentes.push(mudanca);
+  registro.sujo = true;
+  await guardar();
+  agendar();
+}
+
+export const rostosDaFoto = (sha) => [...porId.values()].filter((rosto) => rosto.foto.sha === sha);
+export const guardarRecorte = guardados.guardarRecorte;
+
 export async function desfazer() {
   if (!anterior) return;
   registro.estado = JSON.parse(anterior.estado);
   registro.pendentes.length = Math.min(registro.pendentes.length, anterior.quantas);
   anterior = null;
+  acertarMarcados();
   logica.incluirNovos(registro.estado, porId);
   registro.sujo = true;
   await guardar();
@@ -205,16 +255,18 @@ export async function desfazer() {
 export async function tirarFotos(shas) {
   await preparar();
   const saem = shas.map((sha) => leituras.get(sha)).filter(Boolean);
-  if (saem.length === 0) return;
+  const marcados = Object.entries(registro.estado.marcados ?? {}).filter(([, marca]) => shas.includes(marca.foto));
+  if (saem.length + marcados.length === 0) return;
+  for (const [id] of marcados) porId.delete(id);
   for (const { sha, rostos: lidos } of saem) {
     leituras.delete(sha);
     for (const { id } of lidos) porId.delete(id);
   }
-  const fora = new Set(saem.map(({ sha }) => sha.slice(0, 12)));
+  const fora = new Set(shas.map((sha) => sha.slice(0, 12)));
   logica.tirarRostos(registro.estado, (id) => fora.has(fotoDoRosto(id)), porId);
   anterior = null;
   registro.sujo = true;
-  await guardados.tirar(saem);
+  await guardados.tirar([...saem, ...marcados.map(([id, { foto }]) => ({ sha: foto, rostos: [{ id }] }))]);
   await guardar();
   agendar();
 }

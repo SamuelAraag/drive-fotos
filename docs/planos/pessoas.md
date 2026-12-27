@@ -16,6 +16,15 @@ Reconhece rostos no navegador e reúne as fotos de cada pessoa. Tarefa: #56.
 A API do GitHub aceita 5.000 pedidos por hora, e cada miniatura é um pedido. A análise guarda
 500 para o resto do app e espera a hora virar.
 
+## Rosto marcado à mão
+
+Na foto aberta, o botão de mais abre um quadro para marcar um rosto que o app não achou e dizer
+quem é. O app procura o rosto de novo só dentro do quadro, na foto original. Se achar, guarda o
+vetor, e o rosto passa a ajudar a reconhecer a pessoa. Se não achar, o rosto fica na pessoa sem
+vetor e não entra nas comparações. Isso só roda se o leitor já estiver baixado no navegador.
+A marca fica em `pessoas/pessoas.json`, em `marcados`. Se a análise achar o mesmo rosto depois,
+vale a marca.
+
 ## Dados
 
 Os rostos são ligados ao SHA da foto. Mudar a data ou o nome da foto não desfaz a ligação.

@@ -248,25 +248,52 @@
     </div>
   </div>
 
-  <div class="recado" role="status"><div class="recado__corpo" id="recado-corpo" hidden><span id="recado-texto"></span><button type="button" class="botao botao--fantasma" id="recado-desfazer">Desfazer</button></div></div>
+  <div class="recado" id="recado" role="status"><div class="recado__corpo" id="recado-corpo" hidden><span id="recado-texto"></span><button type="button" class="botao botao--fantasma" id="recado-desfazer">Desfazer</button></div></div>
 
   <dialog class="dialogo" id="quem" aria-labelledby="quem-titulo">
     <form id="quem-form" novalidate>
       <h2 class="tela__titulo" id="quem-titulo">Quem é?</h2>
+      <canvas class="quem__rosto" id="quem-rosto" width="176" height="176" role="img" aria-label="Rosto marcado" hidden></canvas>
       <label class="campo__rotulo" for="quem-nome">Nome ou apelido</label>
       <input class="campo" id="quem-nome" list="quem-lista" autocomplete="off" enterkeyhint="done" maxlength="80" aria-describedby="quem-nome-erro quem-igual">
       <datalist id="quem-lista"></datalist>
       <p class="campo__erro" id="quem-nome-erro" hidden></p>
       <p class="texto-suave texto-pequeno" id="quem-igual" role="status"></p>
-      <label class="campo__rotulo" for="quem-ano">Ano de nascimento (opcional)</label>
-      <input class="campo campo--ano" id="quem-ano" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="quem-ano-ajuda quem-ano-erro">
-      <p class="texto-suave texto-pequeno" id="quem-ano-ajuda">Serve para mostrar a idade em cada ano.</p>
-      <p class="campo__erro" id="quem-ano-erro" hidden></p>
+      <div class="quem__ano" id="quem-do-ano">
+        <label class="campo__rotulo" for="quem-ano">Ano de nascimento (opcional)</label>
+        <input class="campo campo--ano" id="quem-ano" inputmode="numeric" autocomplete="off" maxlength="4" aria-describedby="quem-ano-ajuda quem-ano-erro">
+        <p class="texto-suave texto-pequeno" id="quem-ano-ajuda">Serve para mostrar a idade em cada ano.</p>
+        <p class="campo__erro" id="quem-ano-erro" hidden></p>
+      </div>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--primario" id="quem-salvar">Salvar</button>
         <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="dialogo marcar" id="marcar" aria-labelledby="marcar-titulo" aria-describedby="marcar-ajuda">
+    <h2 class="tela__titulo" id="marcar-titulo" tabindex="-1">Marque o rosto</h2>
+    <p class="texto-suave" id="marcar-ajuda">Toque ou clique no rosto e ajuste o tamanho do quadro.</p>
+    <div class="marcar__area">
+      <div class="girador" id="marcar-lendo" role="status" aria-label="Carregando a foto"></div>
+      <div class="marcar__palco" id="marcar-palco" hidden>
+        <img id="marcar-imagem" alt="Foto para marcar o rosto" draggable="false">
+        <span class="marcar__quadro" id="marcar-quadro" tabindex="0" role="application" aria-label="Quadro do rosto. As setas movem, mais e menos mudam o tamanho."></span>
+      </div>
+    </div>
+    <p class="campo__erro" id="marcar-erro" role="alert"></p>
+    <div class="marcar__ajuste">
+      <canvas class="marcar__lupa" id="marcar-lupa" width="176" height="176" aria-hidden="true"></canvas>
+      <div class="marcar__tamanho">
+        <label class="campo__rotulo" for="marcar-tamanho">Tamanho do quadro</label>
+        <input type="range" id="marcar-tamanho" min="0.174" max="1" step="0.005">
+      </div>
+    </div>
+    <div class="dialogo__acoes">
+      <button type="button" class="botao botao--primario" id="marcar-continuar">Continuar</button>
+      <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
+    </div>
   </dialog>
 
   <dialog class="dialogo dialogo--largo" id="escolha" aria-labelledby="escolha-titulo">
@@ -345,7 +372,7 @@
       <aside class="visor__painel" id="visor-painel" aria-label="Informações da foto" hidden>
         <p class="texto-suave texto-pequeno" id="painel-tipo"></p>
         <h2 class="visor__nome" id="painel-nome"></h2>
-        <div class="visor__pessoas" id="painel-pessoas" hidden>
+        <div class="visor__pessoas" id="painel-pessoas">
           <h3 class="visor__subtitulo">Pessoas nesta foto</h3>
           <ul class="na-foto__lista" id="painel-pessoas-lista"></ul>
         </div>
@@ -362,7 +389,7 @@
       <span id="visor-confirmacao-texto"></span>
     </p>
     <div class="visor__rodape" id="visor-rodape">
-      <div class="visor__pessoas visor__pessoas--faixa" id="visor-pessoas" role="group" aria-label="Pessoas nesta foto" hidden>
+      <div class="visor__pessoas visor__pessoas--faixa" id="visor-pessoas" role="group" aria-label="Pessoas nesta foto">
         <ul class="na-foto__lista" id="visor-pessoas-lista"></ul>
       </div>
       <p class="campo__erro" id="visor-aviso" role="alert" hidden></p>

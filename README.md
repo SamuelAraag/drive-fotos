@@ -56,6 +56,7 @@ src/ui.js        telas
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 
 src/tela-pessoas.js            tela Pessoas
+src/marcar-rosto.js            quadro para marcar um rosto na foto
 src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
 src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
 src/pessoas-arquivos.js        formato dos arquivos de pessoas

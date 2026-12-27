@@ -7,12 +7,13 @@ const MINIMA_DA_DUVIDA = 0.45;
 const MINIMA_AUTOMATICA = 0.6;
 const MINIMA_ENTRE_IDADES = 0.35;
 const LIMITE_DE_IDADES = 3;
+const MESMO_ROSTO = 0.35;
 const ROSTOS_POR_VEZ = 300;
 const MAXIMO_DE_SOLTOS = 200;
 
 export const novoId = () => `p-${[...crypto.getRandomValues(new Uint8Array(4))].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 
-export const estadoVazio = () => ({ versao: 1, ultimo_numero: 0, pessoas: [], ocultos: [] });
+export const estadoVazio = () => ({ versao: 1, ultimo_numero: 0, pessoas: [], ocultos: [], marcados: {} });
 
 export const nomeDe = (pessoa) => pessoa.nome ?? (pessoa.numero ? `Pessoa ${pessoa.numero}` : 'Pessoa sem nome');
 
@@ -42,7 +43,7 @@ function centro(rostos) {
 }
 
 export function periodos(rostos) {
-  const emOrdem = [...rostos].sort((a, b) => (anoDo(a) ?? 9999) - (anoDo(b) ?? 9999));
+  const emOrdem = rostos.filter((rosto) => rosto.vetor).sort((a, b) => (anoDo(a) ?? 9999) - (anoDo(b) ?? 9999));
   const grupos = [];
   for (const rosto of emOrdem) {
     const ano = anoDo(rosto);
@@ -145,11 +146,43 @@ function incluirParte(estado, parte, porId, intocaveis) {
   }
 }
 
+export function sobreposicao([ax, ay, al, aa], [bx, by, bl, ba]) {
+  const comum = Math.max(0, Math.min(ax + al, bx + bl) - Math.max(ax, bx)) * Math.max(0, Math.min(ay + aa, by + ba) - Math.max(ay, by));
+  return comum / (al * aa + bl * ba - comum);
+}
+
+export const mesmoLugar = (a, b) => sobreposicao(a, b) >= MESMO_ROSTO;
+
+function reconhecerMarcados(estado, novos, porId) {
+  const porFoto = new Map();
+  for (const [id, marca] of Object.entries(estado.marcados ?? {})) {
+    if (!porFoto.has(marca.foto)) porFoto.set(marca.foto, []);
+    porFoto.get(marca.foto).push([id, marca]);
+  }
+  if (porFoto.size === 0) return novos;
+  return novos.filter((rosto) => {
+    const achado = porFoto.get(rosto.foto.sha)?.find(([, marca]) => mesmoLugar(marca.caixa, rosto.caixa));
+    if (!achado) return true;
+    const [id, marca] = achado;
+    if (!marca.vetor) darVetor(estado, id, rosto.vetorEmTexto, porId);
+    estado.ocultos.push(rosto.id);
+    return false;
+  });
+}
+
+function darVetor(estado, id, vetor, porId) {
+  estado.marcados[id].vetor = vetor;
+  const dono = estado.pessoas.find((pessoa) => pessoa.rostos[id]);
+  if (dono) mudou(dono);
+  porId.get(id)?.receberVetor(vetor);
+}
+
 export function incluirNovos(estado, porId, intocaveis = new Set()) {
   const conhecidos = new Set([...estado.ocultos, ...estado.pessoas.flatMap((pessoa) => Object.keys(pessoa.rostos))]);
-  const novos = [...porId.values()].filter((rosto) => !conhecidos.has(rosto.id)).sort((a, b) => (a.foto.dia < b.foto.dia ? 1 : a.foto.dia > b.foto.dia ? -1 : a.id < b.id ? -1 : 1));
+  const achados = [...porId.values()].filter((rosto) => rosto.vetor && !conhecidos.has(rosto.id));
+  const novos = reconhecerMarcados(estado, achados, porId).sort((a, b) => (a.foto.dia < b.foto.dia ? 1 : a.foto.dia > b.foto.dia ? -1 : a.id < b.id ? -1 : 1));
   for (let i = 0; i < novos.length; i += ROSTOS_POR_VEZ) incluirParte(estado, novos.slice(i, i + ROSTOS_POR_VEZ), porId, intocaveis);
-  return novos.length > 0;
+  return achados.length > 0;
 }
 
 export function perguntas(estado, porId) {
@@ -231,6 +264,21 @@ const MUDANCAS = {
     pessoa.nascimento = nascimento;
     confirmar(pessoa);
   },
+  marcar(estado, { rosto, foto, tamanho, caixa, pessoa: id, nome, referencia }, porId) {
+    estado.marcados ??= {};
+    estado.marcados[rosto] = { foto, tamanho, caixa, vetor: null };
+    let pessoa = acharPessoa(estado, id, referencia);
+    if (!pessoa) {
+      pessoa = novaPessoa(id, {});
+      pessoa.nome = nome;
+      estado.pessoas.push(pessoa);
+    }
+    pessoa.rostos[rosto] = 'confirmado';
+    acertar(estado, pessoa, porId);
+  },
+  vetor(estado, { rosto, vetor }, porId) {
+    if (estado.marcados?.[rosto]) darVetor(estado, rosto, vetor, porId);
+  },
   capa(estado, { pessoa: id, rosto }) {
     const pessoa = acharPessoa(estado, id, rosto);
     if (pessoa?.rostos[rosto]) pessoa.capa = { rosto, escolhida: true };
@@ -255,6 +303,7 @@ export function tirarRostos(estado, sai, porId, { tambemOcultos = true } = {}) {
     const antes = estado.ocultos.length;
     estado.ocultos = estado.ocultos.filter((id) => !sai(id));
     quantos += antes - estado.ocultos.length;
+    for (const id of Object.keys(estado.marcados ?? {})) if (sai(id)) delete estado.marcados[id];
   }
   if (quantos === 0) return false;
   estado.pessoas = estado.pessoas.filter((pessoa) => Object.keys(pessoa.rostos).length > 0);

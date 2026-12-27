@@ -10,6 +10,7 @@ export const NOVIDADES = [
       'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa.',
       'Em cada pessoa dá para trocar a capa, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
       'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa.',
+      'Se o app não achou um rosto, o botão de mais na foto aberta deixa marcar esse rosto e dizer quem é.',
       'Os nomes ficam só neste navegador por enquanto. Já estamos trabalhando para guardar junto das fotos.',
     ],
   },

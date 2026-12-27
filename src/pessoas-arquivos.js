@@ -73,6 +73,7 @@ export function montarArquivos({ leituras, estado, porId, fotos }) {
         return { ...pessoa, confirmados: com('confirmado'), sugeridos: com('sugerido') };
       }),
       ocultos: [...estado.ocultos].sort(),
+      marcados: Object.fromEntries(Object.entries(estado.marcados ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))),
     }),
   });
   const resumo = pessoas
@@ -95,6 +96,7 @@ function lerPessoas(dados) {
       rostos: Object.fromEntries([...confirmados.map((id) => [id, 'confirmado']), ...sugeridos.map((id) => [id, 'sugerido'])]),
     })),
     ocultos: dados.ocultos ?? [],
+    marcados: dados.marcados ?? {},
   };
 }
 

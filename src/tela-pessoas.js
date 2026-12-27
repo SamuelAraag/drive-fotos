@@ -1,6 +1,8 @@
 import * as acervo from './acervo-de-pessoas.js';
 import * as analise from './analise-de-rostos.js';
 import * as logica from './pessoas.js';
+import * as marcador from './marcar-rosto.js';
+import { vetorParaTexto } from './pessoas-arquivos.js';
 
 const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
@@ -121,11 +123,14 @@ async function mudar(mudancas, texto) {
   await acervo.mudar(...mudancas);
   perguntas = null;
   desenhar();
+  atualizarNaFoto();
   avisar(texto);
 }
 
 function avisar(texto, { desfazer = true } = {}) {
   clearTimeout(relogio);
+  const casa = $('visor').open ? $('visor') : document.body;
+  if ($('recado').parentElement !== casa) casa.append($('recado'));
   const jaAberto = !$('recado-corpo').hidden;
   $('recado-texto').textContent = texto;
   $('recado-desfazer').hidden = !desfazer;
@@ -343,14 +348,14 @@ function desenharPessoa(pessoa) {
 }
 
 let fotoNoVisor = null;
+let marcando = null;
 
 export async function mostrarNaFoto(foto) {
   fotoNoVisor = foto;
   const lugares = ['painel-pessoas', 'visor-pessoas'];
   const mostrar = (pessoas) => {
     for (const lugar of lugares) {
-      $(`${lugar}-lista`).replaceChildren(...pessoas.map(etiquetaDa));
-      $(lugar).hidden = pessoas.length === 0;
+      $(`${lugar}-lista`).replaceChildren(...pessoas.map(etiquetaDa), botaoDeAdicionar(pessoas.length === 0));
     }
   };
   let pessoas = [];
@@ -360,6 +365,104 @@ export async function mostrarNaFoto(foto) {
     console.error(erro);
   }
   if (fotoNoVisor === foto) mostrar(pessoas);
+}
+
+function atualizarNaFoto() {
+  if (fotoNoVisor && deps.visorAberto()) mostrarNaFoto(fotoNoVisor);
+}
+
+export function fotoFechou() {
+  fotoNoVisor = null;
+  marcando = null;
+  for (const id of ['marcar', 'quem']) if ($(id).open) $(id).close();
+  if ($('recado').parentElement !== document.body) document.body.append($('recado'));
+}
+
+function botaoDeAdicionar(comTexto) {
+  const item = criar('li', 'na-foto__mais');
+  const botao = criar('button', 'na-foto na-foto--adicionar');
+  botao.type = 'button';
+  botao.dataset.adicionar = '';
+  const sinal = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  sinal.setAttribute('viewBox', '0 0 24 24');
+  sinal.setAttribute('aria-hidden', 'true');
+  const traco = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  traco.setAttribute('d', 'M12 5v14M5 12h14');
+  sinal.append(traco);
+  botao.append(sinal);
+  if (comTexto) botao.append(criar('span', null, 'Adicionar pessoa'));
+  else {
+    botao.setAttribute('aria-label', 'Adicionar pessoa');
+    botao.title = 'Adicionar pessoa';
+  }
+  item.append(botao);
+  return item;
+}
+
+async function abrirMarcacao() {
+  const foto = fotoNoVisor;
+  if (!foto) return;
+  const vez = { foto };
+  marcando = vez;
+  $('marcar-erro').textContent = '';
+  $('marcar-continuar').disabled = true;
+  abrirDialogo($('marcar'));
+  $('marcar-titulo').focus({ preventScroll: true });
+  const vale = () => marcando === vez && $('marcar').open;
+  try {
+    const preparo = acervo.preparar();
+    await marcador.carregar(foto.miniatura ? deps.enderecoDaMiniatura(foto.miniatura) : null, deps.enderecoDoOriginal(foto), vale);
+    await preparo;
+    if (vale()) $('marcar-continuar').disabled = false;
+  } catch (erro) {
+    console.error(erro);
+    if (!vale()) return;
+    $('marcar-lendo').hidden = true;
+    $('marcar-erro').textContent = 'Não deu para abrir a foto. Feche e tente de novo.';
+  }
+}
+
+async function continuarMarcacao() {
+  const { foto } = marcando;
+  const feita = marcador.marca();
+  if (!feita) return;
+  const repetido = acervo.rostosDaFoto(foto.sha).find((rosto) => logica.mesmoLugar(rosto.caixa, feita.caixa));
+  const dona = repetido && acervo.estado().pessoas.find((pessoa) => pessoa.rostos[repetido.id]);
+  if (dona) {
+    $('marcar-erro').textContent = `Este rosto já está em ${nomeDe(dona)}. Para mudar, abra ${nomeDe(dona)} e use Separar rostos.`;
+    return;
+  }
+  const rosto = `${foto.sha.slice(0, 12)}-m${logica.novoId().slice(2)}`;
+  Object.assign(marcando, feita, { rosto });
+  const previa = $('quem-rosto').getContext('2d');
+  previa.drawImage(marcador.lupa(), 0, 0);
+  await fecharDialogo($('marcar'), { mantem: true });
+  abrirNome();
+}
+
+const jaNaFoto = (pessoa) => acervo.rostosDaFoto(marcando.foto.sha).some((rosto) => pessoa.rostos[rosto.id]);
+
+async function salvarMarcado(nome) {
+  const { foto, caixa, tamanho, rosto } = marcando;
+  const existente = pessoaDeMesmoNome();
+  if (existente && jaNaFoto(existente)) {
+    erroNoCampo('quem-nome', `${nomeDe(existente)} já está nesta foto.`);
+    $('quem-nome').focus();
+    return;
+  }
+  await fecharDialogo($('quem'));
+  await mudar(
+    [{ tipo: 'marcar', rosto, foto: foto.sha, tamanho, caixa, pessoa: existente?.id ?? logica.novoId(), referencia: existente?.capa?.rosto, nome }],
+    `${existente ? nomeDe(existente) : nome} entrou nesta foto.`,
+  );
+  descreverMarcado(foto, rosto, caixa).catch((erro) => console.error(erro));
+}
+
+async function descreverMarcado(foto, rosto, caixa) {
+  const vetor = await deps.descrever(await deps.original(foto), caixa);
+  if (!vetor) return;
+  await acervo.completar({ tipo: 'vetor', rosto, vetor: vetorParaTexto(vetor) });
+  perguntas = null;
 }
 
 function etiquetaDa(pessoa) {
@@ -502,19 +605,24 @@ function abrirDialogo(dialogo) {
   animar(dialogo, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 260);
 }
 
-async function fecharDialogo(dialogo) {
+async function fecharDialogo(dialogo, { mantem = false } = {}) {
   if (!dialogo.open || dialogo.dataset.fechando) return;
+  if (dialogo.id === 'marcar' && !mantem) marcando = null;
   dialogo.dataset.fechando = 'sim';
   await animar(dialogo, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(16px)' }], 160, 'ease-in');
   delete dialogo.dataset.fechando;
   dialogo.close();
+  if (dialogo.id === 'marcar') marcador.limpar();
 }
 
-const outrasComNome = () => acervo.estado().pessoas.filter((pessoa) => pessoa.nome && pessoa !== pessoaAberta());
+const pessoaDoNome = () => (marcando ? null : pessoaAberta());
+const outrasComNome = () => acervo.estado().pessoas.filter((pessoa) => pessoa.nome && pessoa !== pessoaDoNome());
 
 function pessoaDeMesmoNome() {
   const nome = $('quem-nome').value;
-  return nome.trim() ? (outrasComNome().find((pessoa) => logica.mesmoNome(pessoa.nome, nome)) ?? null) : null;
+  if (!nome.trim()) return null;
+  const candidatas = marcando ? acervo.estado().pessoas.filter((pessoa) => pessoa.nome || pessoa.numero) : outrasComNome();
+  return candidatas.find((pessoa) => logica.mesmoNome(nomeDe(pessoa), nome)) ?? null;
 }
 
 function completarNome(evento) {
@@ -538,16 +646,24 @@ function erroNoCampo(campo, texto) {
 
 function conferirNome() {
   const igual = pessoaDeMesmoNome();
+  if (marcando) {
+    $('quem-igual').textContent = igual ? `Entra em ${nomeDe(igual)}, com ${contar(fotosDe(igual), 'foto', 'fotos')}.` : '';
+    $('quem-salvar').textContent = 'Adicionar';
+    if ($('quem-nome').value.trim()) erroNoCampo('quem-nome', '');
+    return;
+  }
   $('quem-igual').textContent = igual ? `Já existe ${igual.nome}, com ${contar(fotosDe(igual), 'foto', 'fotos')}. As duas viram uma pessoa só.` : '';
   $('quem-salvar').textContent = igual ? `Juntar com ${igual.nome}` : 'Salvar';
   if ($('quem-nome').value.trim()) erroNoCampo('quem-nome', '');
 }
 
 function abrirNome() {
-  const pessoa = pessoaAberta();
-  $('quem-titulo').textContent = pessoa.nome ? 'Editar nome' : 'Quem é?';
-  $('quem-nome').value = pessoa.nome ?? '';
-  $('quem-ano').value = pessoa.nascimento ?? '';
+  const pessoa = pessoaDoNome();
+  $('quem-titulo').textContent = pessoa?.nome ? 'Editar nome' : 'Quem é?';
+  $('quem-rosto').hidden = !marcando;
+  $('quem-do-ano').hidden = Boolean(marcando);
+  $('quem-nome').value = pessoa?.nome ?? '';
+  $('quem-ano').value = pessoa?.nascimento ?? '';
   $('quem-lista').replaceChildren(...outrasComNome().map((outra) => Object.assign(criar('option'), { value: outra.nome })));
   erroNoCampo('quem-nome', '');
   erroNoCampo('quem-ano', '');
@@ -571,6 +687,10 @@ async function salvarNome() {
   erroNoCampo('quem-ano', anoRuim ? 'Escreva o ano com 4 números, como 1998.' : '');
   if (!nome || anoRuim) {
     $(nome ? 'quem-ano' : 'quem-nome').focus();
+    return;
+  }
+  if (marcando) {
+    await salvarMarcado(nome);
     return;
   }
   const pessoa = pessoaAberta();
@@ -699,6 +819,7 @@ function ligarTela() {
     await acervo.desfazer();
     perguntas = null;
     desenhar();
+    atualizarNaFoto();
     await fecharRecado();
   })));
   for (const nome of ['pointerenter', 'focusin']) $('recado-corpo').addEventListener(nome, protegido(() => clearTimeout(relogio)));
@@ -741,10 +862,19 @@ function ligarTela() {
   for (const id of ['painel-pessoas', 'visor-pessoas']) {
     $(id).addEventListener('click', protegido((evento) => {
       const botao = evento.target.closest('[data-pessoa]');
+      if (evento.target.closest('[data-adicionar]')) return abrirMarcacao();
       if (botao) deps.sairDaFotoPara(`${ROTA}/${botao.dataset.pessoa}`);
     }));
   }
-  for (const id of ['quem', 'escolha']) {
+  marcador.ligar((erro) => {
+    console.error(erro);
+    $('marcar-erro').textContent = 'Não deu para mover o quadro. Tente de novo.';
+  });
+  $('marcar-palco').addEventListener('pointerdown', protegido(() => ($('marcar-erro').textContent = '')));
+  $('marcar-tamanho').addEventListener('input', protegido(() => ($('marcar-erro').textContent = '')));
+  $('marcar-continuar').addEventListener('click', protegido(() => comTrava(botoesDe('marcar'), continuarMarcacao)));
+  $('quem').addEventListener('close', protegido(() => (marcando = null)));
+  for (const id of ['quem', 'escolha', 'marcar']) {
     const dialogo = $(id);
     dialogo.addEventListener('cancel', protegido(async (evento) => {
       evento.preventDefault();

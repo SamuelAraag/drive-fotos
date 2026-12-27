@@ -3277,6 +3277,123 @@ body.modo-selecao .dia__selecao {
   object-fit: cover;
 }
 
+.na-foto--adicionar {
+  justify-content: center;
+  min-width: 44px;
+  padding: var(--e2) var(--e3);
+}
+
+.na-foto--adicionar svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.visor__pessoas--faixa .na-foto__mais {
+  position: sticky;
+  right: var(--margem);
+}
+
+.visor .recado {
+  bottom: calc(144px + env(safe-area-inset-bottom));
+}
+
+.marcar[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+  width: min(100% - var(--e5), 720px);
+  height: calc(100dvh - var(--e6));
+}
+
+.marcar__area {
+  display: grid;
+  flex: 1 1 auto;
+  place-items: center;
+  min-height: 160px;
+  container-type: size;
+}
+
+.marcar__palco {
+  position: relative;
+  width: min(100cqw, calc(100cqh * var(--proporcao, 1)));
+  aspect-ratio: var(--proporcao, 1);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.marcar__palco[hidden],
+.marcar__area .girador[hidden],
+#marcar-erro:empty {
+  display: none;
+}
+
+.marcar__palco img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--e2);
+  pointer-events: none;
+}
+
+.marcar__quadro {
+  position: absolute;
+  border: 2px solid var(--texto);
+  border-radius: var(--e1);
+  box-shadow: 0 0 0 2px var(--azul), inset 0 0 0 1px var(--fundo);
+  cursor: move;
+}
+
+.marcar__quadro:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 3px;
+}
+
+.marcar__ajuste {
+  display: flex;
+  align-items: center;
+  gap: var(--e4);
+}
+
+.marcar__lupa,
+.quem__rosto {
+  flex: none;
+  width: 88px;
+  height: 88px;
+  border-radius: var(--raio);
+  background: var(--trilho);
+}
+
+.marcar__tamanho {
+  flex: 1;
+  min-width: 0;
+}
+
+.marcar__tamanho input {
+  display: block;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--azul);
+}
+
+.quem__ano {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e3);
+}
+
+.quem__ano[hidden],
+.quem__rosto[hidden] {
+  display: none;
+}
+
 .na-foto__nome {
   overflow: hidden;
   max-width: 200px;

@@ -5,6 +5,8 @@ const MENOR_ROSTO = 36;
 const LADO_MENOR_DA_FOTO = 400;
 const LADO_DA_AMOSTRA = 192;
 const FOLGA = 0.18;
+const FOLGA_DA_MARCA = 0.6;
+const CERTEZA_NA_MARCA = 0.5;
 const NOME_DO_CACHE = 'drive-fotos-leitor-de-rostos-v1';
 const MOTOR = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist';
 const MODELOS = 'https://huggingface.co/opencv';
@@ -138,6 +140,19 @@ async function abrirImagem(arquivo) {
   return menor;
 }
 
+async function assinar(imagem, rosto, { ort, assinador }) {
+  contextoDoRosto.setTransform(1, 0, 0, 1, 0, 0);
+  contextoDoRosto.fillRect(0, 0, LADO_DO_RECORTE, LADO_DO_RECORTE);
+  contextoDoRosto.setTransform(...alinhamento(rosto.pontos));
+  contextoDoRosto.imageSmoothingQuality = 'high';
+  contextoDoRosto.drawImage(imagem, 0, 0);
+  const recorte = contextoDoRosto.getImageData(0, 0, LADO_DO_RECORTE, LADO_DO_RECORTE).data;
+  const saida = await assinador.run({
+    [assinador.inputNames[0]]: new ort.Tensor('float32', entradaDaAssinatura(recorte), [1, 3, LADO_DO_RECORTE, LADO_DO_RECORTE]),
+  });
+  return normalizar(saida[assinador.outputNames[0]].data);
+}
+
 async function ler(arquivo) {
   const { ort, detector, assinador } = await preparar();
   const imagem = await abrirImagem(arquivo);
@@ -151,23 +166,45 @@ async function ler(arquivo) {
     const rostos = [];
     for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_MINIMA)) {
       if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) continue;
-      contextoDoRosto.setTransform(1, 0, 0, 1, 0, 0);
-      contextoDoRosto.fillRect(0, 0, LADO_DO_RECORTE, LADO_DO_RECORTE);
-      contextoDoRosto.setTransform(...alinhamento(rosto.pontos));
-      contextoDoRosto.imageSmoothingQuality = 'high';
-      contextoDoRosto.drawImage(imagem, 0, 0);
-      const recorte = contextoDoRosto.getImageData(0, 0, LADO_DO_RECORTE, LADO_DO_RECORTE).data;
-      const saida = await assinador.run({
-        [assinador.inputNames[0]]: new ort.Tensor('float32', entradaDaAssinatura(recorte), [1, 3, LADO_DO_RECORTE, LADO_DO_RECORTE]),
-      });
       rostos.push({
         caixa: [rosto.x / imagem.width, rosto.y / imagem.height, rosto.largura / imagem.width, rosto.altura / imagem.height],
         certeza: rosto.certeza,
-        vetor: normalizar(saida[assinador.outputNames[0]].data),
+        vetor: await assinar(imagem, rosto, { ort, assinador }),
         amostra: await recortar(imagem, rosto),
       });
     }
     return { largura: imagem.width, altura: imagem.height, rostos };
+  } finally {
+    imagem.close();
+  }
+}
+
+async function jaBaixado() {
+  const gaveta = await caches.open(NOME_DO_CACHE).catch(() => null);
+  if (!gaveta) return false;
+  const achadas = await Promise.all(Object.values(PECAS).map((peca) => gaveta.match(peca.endereco)));
+  return achadas.every(Boolean);
+}
+
+async function descrever(arquivo, [x, y, largura, altura]) {
+  if (!leitor && !(await jaBaixado())) return null;
+  const { ort, detector, assinador } = await preparar();
+  const imagem = await createImageBitmap(arquivo);
+  try {
+    const lado = Math.max(largura * imagem.width, altura * imagem.height);
+    const janela = lado * (1 + FOLGA_DA_MARCA * 2);
+    const inicioX = (x + largura / 2) * imagem.width - janela / 2;
+    const inicioY = (y + altura / 2) * imagem.height - janela / 2;
+    const escala = LADO / janela;
+    contexto.imageSmoothingQuality = 'high';
+    contexto.fillRect(0, 0, LADO, LADO);
+    contexto.drawImage(imagem, -inicioX * escala, -inicioY * escala, imagem.width * escala, imagem.height * escala);
+    const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
+    const saidas = await detector.run({ [detector.inputNames[0]]: new ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
+    const doCentro = (rosto) => Math.hypot(rosto.x + rosto.largura / 2 - LADO / 2, rosto.y + rosto.altura / 2 - LADO / 2);
+    const [rosto] = lerDeteccoes(saidas, 1, CERTEZA_NA_MARCA).sort((a, b) => doCentro(a) - doCentro(b));
+    if (!rosto || doCentro(rosto) > (lado * escala) / 2) return null;
+    return await assinar(tela, rosto, { ort, assinador });
   } finally {
     imagem.close();
   }
@@ -187,6 +224,7 @@ self.addEventListener('message', async ({ data }) => {
     let resultado = null;
     if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
     else if (data.tipo === 'ler') resultado = await ler(data.arquivo);
+    else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
     else resultado = await recortarDe(data.arquivo, data.caixa);
     self.postMessage({ n: data.n, pronto: true, resultado });
   } catch (erro) {

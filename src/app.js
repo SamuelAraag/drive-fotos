@@ -364,6 +364,7 @@ function fotoFechada() {
   navegacao = null;
   ui.fecharRenomear();
   ui.fecharApagar();
+  pessoas.fotoFechou();
   if (history.state?.visor) history.back();
   else if (new URLSearchParams(location.search).has('foto')) history.replaceState(history.state, '', enderecoDaFoto(null));
   listaAberta = null;
@@ -1641,7 +1642,11 @@ pessoas.ligar({
   fotosDa: montarFotos,
   cota: () => github.cota,
   baixar: baixarParaLeitura,
-  recortar: async ({ foto: { sha, miniatura }, caixa }) => leitor.recortar(await baixarParaLeitura({ sha, miniatura }), caixa),
+  recortar: async ({ foto: { sha, miniatura }, caixa, marcado }) => leitor.recortar(await (marcado ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa),
+  descrever: leitor.descrever,
+  original: (item) => obterBlob(item.sha, { original: true }),
+  enderecoDoOriginal: baixarOriginal,
+  enderecoDaMiniatura: baixarMiniatura,
   tokenVenceu,
   visorAberto: ui.visorAberto,
   abrirFoto,
