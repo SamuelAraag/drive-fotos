@@ -40,5 +40,6 @@ function pedir(dados, aoAndar) {
 
 export const preparar = (aoAndar) => pedir({ tipo: 'preparar' }, aoAndar);
 export const ler = (arquivo) => pedir({ tipo: 'ler', arquivo });
+export const detalhar = (arquivo) => pedir({ tipo: 'detalhar', arquivo });
 export const descrever = (arquivo, caixa) => pedir({ tipo: 'descrever', arquivo, caixa });
 export const recortar = (arquivo, caixa) => pedir({ tipo: 'recortar', arquivo, caixa });

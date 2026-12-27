@@ -1,8 +1,11 @@
-import { LADO, LADO_DO_RECORTE, alinhamento, entradaDaAssinatura, entradaDoDetector, lerDeteccoes, normalizar } from './rosto.js';
+import { LADO, LADO_DO_RECORTE, MENOR_ROSTO, alinhamento, entradaDaAssinatura, entradaDoDetector, lerDeteccoes, normalizar } from './rosto.js';
 
 const CERTEZA_MINIMA = 0.7;
-const MENOR_ROSTO = 36;
+const CERTEZA_DE_PISTA = 0.5;
 const LADO_MENOR_DA_FOTO = 400;
+const LADO_MENOR_DO_DETALHE = 1200;
+const MENOR_ROSTO_NO_DETALHE = 30;
+const DOBRA = 160;
 const LADO_DA_AMOSTRA = 192;
 const FOLGA = 0.18;
 const FOLGA_DA_MARCA = 0.6;
@@ -127,9 +130,9 @@ async function recortar(imagem, { x, y, largura, altura }) {
   return recorte.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
 }
 
-async function abrirImagem(arquivo) {
+async function abrirImagem(arquivo, ladoMenor = LADO_MENOR_DA_FOTO) {
   const imagem = await createImageBitmap(arquivo);
-  const escala = LADO_MENOR_DA_FOTO / Math.min(imagem.width, imagem.height);
+  const escala = ladoMenor / Math.min(imagem.width, imagem.height);
   if (escala >= 1) return imagem;
   const menor = await createImageBitmap(imagem, {
     resizeWidth: Math.round(imagem.width * escala),
@@ -164,16 +167,60 @@ async function ler(arquivo) {
     const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
     const saidas = await detector.run({ [detector.inputNames[0]]: new ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
     const rostos = [];
-    for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_MINIMA)) {
-      if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) continue;
-      rostos.push({
-        caixa: [rosto.x / imagem.width, rosto.y / imagem.height, rosto.largura / imagem.width, rosto.altura / imagem.height],
-        certeza: rosto.certeza,
-        vetor: await assinar(imagem, rosto, { ort, assinador }),
-        amostra: await recortar(imagem, rosto),
-      });
+    let pequenos = 0;
+    for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_DE_PISTA)) {
+      if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) pequenos++;
+      else if (rosto.certeza >= CERTEZA_MINIMA) rostos.push(await completar(imagem, rosto, { ort, assinador }));
     }
-    return { largura: imagem.width, altura: imagem.height, rostos };
+    return { largura: imagem.width, altura: imagem.height, rostos, pequenos };
+  } finally {
+    imagem.close();
+  }
+}
+
+async function completar(imagem, rosto, pecas) {
+  return {
+    caixa: [rosto.x / imagem.width, rosto.y / imagem.height, rosto.largura / imagem.width, rosto.altura / imagem.height],
+    certeza: rosto.certeza,
+    vetor: await assinar(imagem, rosto, pecas),
+    amostra: await recortar(imagem, rosto),
+  };
+}
+
+function inicios(total) {
+  const ultimo = Math.max(0, total - LADO);
+  const lista = [];
+  for (let inicio = 0; inicio < ultimo; inicio += LADO - DOBRA) lista.push(inicio);
+  return [...lista, ultimo];
+}
+
+async function lerDetalhe(arquivo) {
+  const { ort, detector, assinador } = await preparar();
+  const imagem = await abrirImagem(arquivo, LADO_MENOR_DO_DETALHE);
+  try {
+    const achados = [];
+    for (const y of inicios(imagem.height)) {
+      for (const x of inicios(imagem.width)) {
+        contexto.fillRect(0, 0, LADO, LADO);
+        contexto.drawImage(imagem, -x, -y);
+        const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
+        const saidas = await detector.run({ [detector.inputNames[0]]: new ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
+        for (const rosto of lerDeteccoes(saidas, 1, CERTEZA_MINIMA)) {
+          if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO_NO_DETALHE || Math.max(rosto.largura, rosto.altura) > DOBRA) continue;
+          achados.push({ ...rosto, x: rosto.x + x, y: rosto.y + y, pontos: rosto.pontos.map(([px, py]) => [px + x, py + y]) });
+        }
+      }
+    }
+    achados.sort((a, b) => b.certeza - a.certeza);
+    const rostos = [];
+    const ficam = [];
+    const perto = (a, b) => Math.hypot(a.x + a.largura / 2 - b.x - b.largura / 2, a.y + a.altura / 2 - b.y - b.altura / 2) < Math.min(a.largura, b.largura) / 2;
+    for (const achado of achados) {
+      if (ficam.some((outro) => perto(outro, achado))) continue;
+      ficam.push(achado);
+      rostos.push(await completar(imagem, achado, { ort, assinador }));
+    }
+    return rostos;
   } finally {
     imagem.close();
   }
@@ -224,6 +271,7 @@ self.addEventListener('message', async ({ data }) => {
     let resultado = null;
     if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
     else if (data.tipo === 'ler') resultado = await ler(data.arquivo);
+    else if (data.tipo === 'detalhar') resultado = await lerDetalhe(data.arquivo);
     else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
     else resultado = await recortarDe(data.arquivo, data.caixa);
     self.postMessage({ n: data.n, pronto: true, resultado });

@@ -6,6 +6,7 @@ export const NOVIDADES = [
     mudancas: [
       'O menu Mais tem a tela Pessoas. Ela reúne as fotos em que a mesma pessoa aparece.',
       'Analisar agora procura os rostos nas fotos. A leitura acontece no navegador, dá para pausar, e ela continua de onde parou.',
+      'Em foto de grupo, quando os rostos ficam pequenos na miniatura, o app lê a foto original para achar todo mundo que der.',
       'Quem ainda não tem nome aparece como Pessoa 1, Pessoa 2 e assim por diante. Ao escrever um nome que já existe, o app completa e junta as duas.',
       'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa.',
       'Em cada pessoa dá para trocar a capa, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',

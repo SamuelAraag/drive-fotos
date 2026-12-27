@@ -5,6 +5,7 @@ const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
 const ARQUIVO_DO_RESUMO = `${PASTA}resumo.json`;
 const ARQUIVO_DO_ANO = /^pessoas\/(rostos|vetores)\/(\d{4})\.json$/;
 const VERSAO = 1;
+export const PASSE = 2;
 const MODELO = 'yunet-2023mar+sface-2021dec';
 const ESCALA = 127;
 
@@ -26,12 +27,15 @@ export function textoParaVetor(texto) {
   return Float32Array.from(bytes, (valor) => valor / tamanho);
 }
 
-export function montarLeitura(sha, { largura, altura, rostos }) {
+export const passeDe = (leitura) => leitura.passe ?? 1;
+
+export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
   return {
     sha,
+    passe: PASSE,
     tamanho: [largura, altura],
     rostos: rostos.map((rosto, ordem) => ({
-      id: idDoRosto(sha, ordem),
+      id: idDoRosto(sha, jaTem + ordem),
       caixa: rosto.caixa.map(arredondar),
       certeza: arredondar(rosto.certeza),
       vetor: vetorParaTexto(rosto.vetor),
@@ -56,7 +60,7 @@ export function montarArquivos({ leituras, estado, porId, fotos }) {
       texto: emTexto({
         versao: VERSAO,
         modelo: MODELO,
-        fotos: Object.fromEntries(lista.map(({ sha, tamanho, rostos }) => [sha, { tamanho, rostos: rostos.map(({ caixa, certeza }) => [...caixa, certeza]) }])),
+        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza }) => [...caixa, certeza]) }])),
       }),
     });
     const vetores = Object.fromEntries(lista.flatMap(({ rostos }) => rostos.map(({ id, vetor }) => [id, vetor])));
@@ -120,12 +124,12 @@ export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, pes
       const [caixas, assinaturas] = (await Promise.all([lerTexto(rostos), lerTexto(vetores)])).map((texto) => JSON.parse(texto));
       if (caixas.modelo !== MODELO || assinaturas.modelo !== MODELO) continue;
       for (const [sha, foto] of Object.entries(caixas.fotos)) {
-        if (conhecidas.has(sha)) continue;
+        if (conhecidas.has(sha) && passeDe(conhecidas.get(sha)) >= passeDe(foto)) continue;
         const lidos = foto.rostos.map(([x, y, largura, altura, certeza], ordem) => {
           const id = idDoRosto(sha, ordem);
           return { id, caixa: [x, y, largura, altura], certeza, vetor: assinaturas.rostos[id] };
         });
-        if (lidos.every((rosto) => rosto.vetor)) leituras.push({ sha, tamanho: foto.tamanho, rostos: lidos });
+        if (lidos.every((rosto) => rosto.vetor)) leituras.push({ sha, passe: passeDe(foto), tamanho: foto.tamanho, rostos: lidos });
       }
     }
     anos[ano] = marca;

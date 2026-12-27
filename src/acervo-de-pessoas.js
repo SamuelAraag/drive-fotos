@@ -1,4 +1,5 @@
-import { lerArquivos, montarArquivos, montarLeitura, fotoDoRosto, textoParaVetor } from './pessoas-arquivos.js';
+import { PASSE, lerArquivos, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor } from './pessoas-arquivos.js';
+import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
 import * as logica from './pessoas.js';
@@ -44,7 +45,8 @@ function incluirRostos({ sha, tamanho, rostos: lidos }) {
   const daFoto = { sha, id: foto.id, dia: foto.dia, miniatura: foto.miniatura, largura, altura };
   for (const { id, caixa, certeza, vetor } of lidos) {
     const [x, y, l, a] = caixa;
-    porId.set(id, { id, caixa, certeza, vetorEmTexto: vetor, vetor: textoParaVetor(vetor), x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
+    const pequeno = Math.min(l * largura, a * altura) < MENOR_ROSTO;
+    porId.set(id, { id, caixa, certeza, pequeno, vetorEmTexto: vetor, vetor: textoParaVetor(vetor), x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
   }
 }
 
@@ -188,8 +190,13 @@ export async function sincronizar() {
 }
 
 export function semLeitura() {
-  return [...fotoDe.values()].filter((foto) => !leituras.has(foto.sha));
+  return [...fotoDe.values()].filter(({ sha }) => {
+    const leitura = leituras.get(sha);
+    return !leitura || (!leitura.falhou && passeDe(leitura) < PASSE);
+  });
 }
+
+export const semNenhumaLeitura = () => [...fotoDe.values()].filter(({ sha }) => !leituras.has(sha));
 
 export const queFalharam = () => [...fotoDe.values()].filter((foto) => leituras.get(foto.sha)?.falhou);
 
@@ -199,10 +206,21 @@ export async function esquecerFalhas() {
   await guardados.tirar(falhas);
 }
 
+function unirLeitura(sha, resultado) {
+  const antiga = leituras.get(sha);
+  const jaLidos = antiga && !antiga.falhou ? antiga.rostos : [];
+  if (!resultado) return { leitura: jaLidos.length > 0 ? { ...antiga, passe: PASSE } : { sha, falhou: true, tamanho: null, rostos: [] }, recortes: [] };
+  const novos = resultado.rostos.filter(({ caixa }) => !jaLidos.some((rosto) => logica.mesmoLugar(rosto.caixa, caixa)));
+  const montada = montarLeitura(sha, { ...resultado, rostos: novos }, jaLidos.length);
+  return {
+    leitura: { ...montada, rostos: [...jaLidos, ...montada.rostos] },
+    recortes: montada.rostos.map(({ id }, ordem) => [id, novos[ordem].amostra]),
+  };
+}
+
 export async function incluirLeitura(foto, resultado) {
   const minha = vez;
-  const leitura = resultado ? montarLeitura(foto.sha, resultado) : { sha: foto.sha, falhou: true, tamanho: null, rostos: [] };
-  const recortes = leitura.rostos.map(({ id }, ordem) => [id, resultado.rostos[ordem].amostra]);
+  const { leitura, recortes } = unirLeitura(foto.sha, resultado);
   await guardados.guardarLeituras([leitura], recortes);
   if (minha !== vez) return;
   leituras.set(foto.sha, leitura);

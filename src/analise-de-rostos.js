@@ -1,4 +1,5 @@
 import * as leitor from './leitor-de-rostos.js';
+import { mesmoLugar } from './pessoas.js';
 
 const ADIANTADAS = 4;
 const FOTOS_POR_GRUPO = 40;
@@ -46,6 +47,30 @@ async function esperar(deps, quando, sinal) {
   mudar(deps, { fase: 'esperando', ate: new Date(quando) });
   await dormirAte(quando, sinal);
   if (!sinal.aborted) mudar(deps, { fase: 'lendo', ate: null });
+}
+
+async function baixarOriginal(foto, deps, sinal) {
+  while (!sinal.aborted) {
+    try {
+      return await deps.baixarOriginal(foto);
+    } catch (erro) {
+      if (erro.tipo === 'ausente') return null;
+      if (erro.tipo !== 'limite') throw erro;
+      await esperar(deps, Date.now() + erro.esperaMs, sinal);
+    }
+  }
+  return null;
+}
+
+async function procurarPequenos(foto, resultado, deps, sinal) {
+  const original = await baixarOriginal(foto, deps, sinal);
+  if (!original || sinal.aborted) return;
+  try {
+    resultado.rostos.push(...(await leitor.detalhar(original)).filter(({ caixa }) => !resultado.rostos.some((rosto) => mesmoLugar(rosto.caixa, caixa))));
+  } catch (falha) {
+    if (falha.parou) throw falha;
+    console.error(falha);
+  }
 }
 
 async function lerTodas(lista, deps, sinal) {
@@ -100,6 +125,17 @@ async function lerTodas(lista, deps, sinal) {
           mudar(deps, { erro: 'O leitor de rostos parou. Tente de novo.' });
           break;
         }
+      }
+    }
+    if (resultado?.pequenos && !sinal.aborted) {
+      try {
+        await procurarPequenos(atual.foto, resultado, deps, sinal);
+      } catch (falha) {
+        console.error(falha);
+        if (!sinal.aborted && !deps.tokenVenceu(falha)) {
+          mudar(deps, { erro: falha.parou ? 'O leitor de rostos parou. Tente de novo.' : falha.tipo ? falha.message : 'A análise parou por um erro. Tente de novo.' });
+        }
+        break;
       }
     }
     if (sinal.aborted) break;

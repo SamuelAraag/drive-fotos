@@ -16,6 +16,14 @@ Reconhece rostos no navegador e reúne as fotos de cada pessoa. Tarefa: #56.
 A API do GitHub aceita 5.000 pedidos por hora, e cada miniatura é um pedido. A análise guarda
 500 para o resto do app e espera a hora virar.
 
+## Rostos pequenos
+
+A miniatura tem 400 px no lado menor. Em foto de grupo os rostos ficam com menos de 36 px, e o vetor
+deles não serve para reconhecer ninguém. Quando a leitura da miniatura encontra rosto assim, o app
+baixa a foto original, reduz para 1200 px no lado menor e lê em pedaços de 640 px. Valem os rostos com
+30 px ou mais. A leitura guarda `passe: 2`; foto lida antes disso volta para a fila, e os rostos que
+já tinham número continuam com ele.
+
 ## Rosto marcado à mão
 
 Na foto aberta, o botão de mais abre um quadro para marcar um rosto que o app não achou e dizer

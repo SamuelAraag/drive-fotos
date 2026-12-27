@@ -287,6 +287,9 @@ function textosDaAnalise() {
     return { texto: deTotal, detalhe: `O GitHub limita quantas fotos dá para ler por hora. A análise continua sozinha às ${ate.toLocaleTimeString('pt-BR', HORA)}.`, barra: feitas / total, acao: 'Pausar' };
   }
   if (fase === 'pausando') return { texto: deTotal, detalhe: 'Pausando...', barra: feitas / total, acao: 'Pausar', travado: true };
+  if (faltam > 0 && acervo.semNenhumaLeitura().length === 0) {
+    return { texto: contar(faltam, 'foto para conferir', 'fotos para conferir'), detalhe: 'O app agora procura também os rostos pequenos, como os de fotos de grupo.', acao: 'Conferir agora' };
+  }
   if (faltam > 0) {
     const detalhe = 'A leitura acontece neste navegador. Nenhuma foto vai para outro serviço.';
     return { texto: `${contar(faltam, 'foto ainda não analisada', 'fotos ainda não analisadas')}`, detalhe, acao: 'Analisar agora' };

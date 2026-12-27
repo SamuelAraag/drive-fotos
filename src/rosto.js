@@ -1,4 +1,5 @@
 export const LADO = 640;
+export const MENOR_ROSTO = 36;
 export const LADO_DO_RECORTE = 112;
 const PASSOS = [8, 16, 32];
 const SOBREPOSICAO_MAXIMA = 0.3;
