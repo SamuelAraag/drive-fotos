@@ -16,10 +16,11 @@ function quandoEmTexto(quando) {
 $('novidades-atual').textContent = `Versão atual: ${VERSAO_ATUAL}`;
 $('novidades-lista').replaceChildren(
   ...NOVIDADES.map(({ versao, quando, titulo, mudancas }) => {
-    const item = el('li', 'novidades__item');
+    const atual = versao === VERSAO_ATUAL;
+    const item = el('li', atual ? 'novidades__item novidades__item--atual' : 'novidades__item');
     const topo = el('div', 'novidades__topo');
     topo.append(el('span', 'etiqueta novidades__versao', `v${versao}`));
-    if (versao === VERSAO_ATUAL) topo.append(el('span', 'etiqueta', 'atual'));
+    if (atual) topo.append(el('span', 'etiqueta novidades__atual', 'atual'));
     const data = el('time', 'texto-suave texto-pequeno', quandoEmTexto(quando));
     data.dateTime = quando;
     topo.append(data);

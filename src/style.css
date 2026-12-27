@@ -388,6 +388,46 @@ body > .rodape {
   background: var(--superficie);
 }
 
+.novidades__item--atual {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  border-color: color-mix(in srgb, var(--azul) 60%, var(--trilho));
+  background: color-mix(in srgb, var(--azul) 18%, var(--fundo));
+}
+
+.novidades__item--atual::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, white 22%, transparent) 50%, transparent 70%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+.novidades__item--atual .novidades__versao {
+  color: var(--foco);
+}
+
+.novidades__item--atual .novidades__mudancas,
+.novidades__item--atual .texto-suave {
+  color: color-mix(in srgb, var(--texto) 80%, var(--texto-suave));
+}
+
+.novidades__atual {
+  border-color: var(--azul);
+  background: var(--azul);
+  color: var(--fundo);
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .novidades__item--atual::after {
+    animation: varrer 1.8s cubic-bezier(0.45, 0, 0.55, 1) 0.4s 2;
+  }
+}
+
 .novidades__topo {
   display: flex;
   flex-wrap: wrap;
