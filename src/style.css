@@ -159,6 +159,25 @@ h2:focus {
   flex: none;
 }
 
+.topo__inicio {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--e2);
+  min-height: 44px;
+  border-radius: var(--e2);
+  color: inherit;
+  text-decoration: none;
+  touch-action: manipulation;
+  transition: color var(--rapido);
+}
+
+@media (hover: hover) {
+  .topo__inicio:hover {
+    color: var(--texto);
+  }
+}
+
 .etiqueta {
   min-width: 0;
   padding: 0 var(--e2);
@@ -332,6 +351,20 @@ body.modo-selecao .inicio {
   margin: 0 auto;
   padding: var(--e5) var(--margem) calc(var(--e6) + var(--altura-uso) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--trilho);
+}
+
+body:has(> .rodape) {
+  display: flex;
+  flex-direction: column;
+}
+
+body > .rodape {
+  flex: none;
+  margin-top: auto;
+}
+
+body:has(> .uso[hidden]) .rodape {
+  padding-bottom: calc(var(--e5) + env(safe-area-inset-bottom));
 }
 
 .novidades {
@@ -535,6 +568,16 @@ body.modo-selecao .inicio {
   display: flex;
   flex-direction: column;
   gap: var(--e5);
+}
+
+#tela-pessoas,
+#tela-sem-data {
+  padding-top: var(--e6);
+}
+
+#tela-principal,
+#tela-pessoas {
+  padding-bottom: var(--e6);
 }
 
 .tela--centro {
