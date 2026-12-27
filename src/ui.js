@@ -1,5 +1,5 @@
 import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
-import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, temTeclado } from './atalhos.js';
+import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
 import { VERSAO_ATUAL } from './novidades.dados.js';
@@ -26,6 +26,7 @@ export function mostrarTela(nome) {
   else $('sair').hidden = !lerToken();
 
   if (nome !== 'principal') $('uso').hidden = true;
+  seguirFoco();
 }
 
 export function atualizarOcupado(ocupado) {

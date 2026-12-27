@@ -485,6 +485,10 @@ body.modo-selecao .inicio {
   text-align: left;
 }
 
+.botao.mais__item--sair {
+  color: var(--erro);
+}
+
 .botao.mais__item:hover {
   background: var(--trilho);
 }
