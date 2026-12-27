@@ -3087,6 +3087,16 @@ body.modo-selecao .dia__selecao {
   gap: var(--e2);
 }
 
+.rostinhos {
+  grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
+}
+
+@media (min-width: 640px) {
+  .rostinhos {
+    grid-template-columns: repeat(auto-fill, minmax(148px, 1fr));
+  }
+}
+
 .rostinho {
   position: relative;
   display: block;
@@ -3106,6 +3116,8 @@ body.modo-selecao .dia__selecao {
   display: block;
   width: 100%;
   height: auto;
+  aspect-ratio: 1;
+  object-fit: cover;
   transition: transform var(--medio);
 }
 

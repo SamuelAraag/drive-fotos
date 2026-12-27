@@ -68,7 +68,8 @@ const vigia = new IntersectionObserver(
     for (const { isIntersecting: visivel, target: imagem } of entradas) {
       if (!visivel) continue;
       vigia.unobserve(imagem);
-      carregarRosto(imagem);
+      if (imagem.dataset.rosto) carregarRosto(imagem);
+      else carregarFoto(imagem);
     }
   },
   { rootMargin: '300px' },
@@ -96,6 +97,43 @@ function imagemDo(rosto, alt = '') {
   imagem.dataset.rosto = rosto;
   const pronto = enderecos.get(rosto)?.endereco;
   if (pronto) imagem.src = pronto;
+  else vigia.observe(imagem);
+  return imagem;
+}
+
+const fotoDaImagem = new WeakMap();
+const fotosMostradas = new Set();
+
+function enderecoDaFoto({ sha, miniatura }) {
+  if (miniatura) return deps.enderecoDaMiniatura(miniatura);
+  const chave = `foto:${sha}`;
+  if (!enderecos.has(chave)) enderecos.set(chave, deps.original({ sha }).then((arquivo) => URL.createObjectURL(arquivo)));
+  return enderecos.get(chave);
+}
+
+async function carregarFoto(imagem) {
+  const foto = fotoDaImagem.get(imagem);
+  try {
+    imagem.src = await enderecoDaFoto(foto);
+    await imagem.decode().catch(() => {});
+    if (fotosMostradas.has(foto.sha)) return;
+    fotosMostradas.add(foto.sha);
+    animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
+  } catch (erro) {
+    if (erro?.name === 'AbortError') {
+      if (imagem.isConnected) vigia.observe(imagem);
+      return;
+    }
+    console.error(erro);
+    enderecos.delete(`foto:${foto.sha}`);
+  }
+}
+
+function imagemDaFoto(foto) {
+  const imagem = criar('img');
+  Object.assign(imagem, { alt: '', width: 192, height: 192 });
+  fotoDaImagem.set(imagem, foto);
+  if (fotosMostradas.has(foto.sha)) carregarFoto(imagem);
   else vigia.observe(imagem);
   return imagem;
 }
@@ -308,7 +346,7 @@ function rostoNaPessoa(pessoa, rosto) {
   botao.type = 'button';
   botao.dataset.abrir = rosto.foto.id;
   botao.setAttribute('aria-label', `Abrir foto de ${dataDe(rosto.foto)}`);
-  botao.append(imagemDo(rosto.id));
+  botao.append(imagemDaFoto(rosto.foto));
   if (rosto.id === pessoa.capa?.rosto) botao.append(criar('span', 'rostinho__capa', 'Capa'));
   item.append(botao);
   return item;
@@ -328,7 +366,10 @@ function desenharPessoa(pessoa) {
   $('pessoa-separar').hidden = rostos.length < 2;
   $('pessoa-trocar-capa').hidden = rostos.length < 2;
   const porAno = new Map();
-  for (const rosto of rostos) {
+  const capa = rostos.find((rosto) => rosto.id === pessoa.capa?.rosto);
+  const umPorFoto = new Map(rostos.map((rosto) => [rosto.foto.sha, rosto]));
+  if (capa) umPorFoto.set(capa.foto.sha, capa);
+  for (const rosto of umPorFoto.values()) {
     const ano = logica.anoDo(rosto);
     if (!porAno.has(ano)) porAno.set(ano, []);
     porAno.get(ano).push(rosto);
@@ -921,6 +962,7 @@ export async function sair() {
   for (const id of ['pessoas-grade', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
+  fotosMostradas.clear();
   await acervo.limpar();
   await analise.pausar();
   await acervo.limpar();
