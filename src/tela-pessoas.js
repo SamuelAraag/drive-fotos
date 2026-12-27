@@ -666,16 +666,83 @@ function pessoaDeMesmoNome() {
   return candidatas.find((pessoa) => logica.mesmoNome(nomeDe(pessoa), nome)) ?? null;
 }
 
-function completarNome(evento) {
+let sugeridas = [];
+
+const podeSugerir = () => outrasComNome().filter((pessoa) => !marcando || !jaNaFoto(pessoa));
+
+function sugestoesPara(busca) {
+  const procurado = logica.semAcento(busca);
+  const comeca = (pessoa) => logica.semAcento(pessoa.nome).startsWith(procurado);
+  const combina = (pessoa) => comeca(pessoa) || logica.semAcento(pessoa.nome).includes(` ${procurado}`);
+  return podeSugerir()
+    .filter(combina)
+    .sort((a, b) => comeca(b) - comeca(a) || fotosDe(b) - fotosDe(a) || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+function sugestao(pessoa) {
+  const item = criar('li', 'quem__opcao');
+  item.id = `quem-opcao-${pessoa.id}`;
+  item.dataset.sugerida = pessoa.id;
+  item.setAttribute('role', 'option');
+  const texto = criar('span', 'quem__texto');
+  texto.append(criar('span', 'quem__nome', pessoa.nome), criar('span', 'texto-suave texto-pequeno', contar(fotosDe(pessoa), 'foto', 'fotos')));
+  item.append(texto, imagemDa(pessoa));
+  return item;
+}
+
+function desenharSugestoes(busca) {
+  const antes = new Set(sugeridas.map(({ id }) => id));
+  sugeridas = sugestoesPara(busca);
+  $('quem-lista').replaceChildren(...sugeridas.map(sugestao));
+  $('quem-lista').hidden = sugeridas.length === 0;
+  $('quem-lista').scrollTop = 0;
+  $('quem-ninguem').hidden = sugeridas.length > 0 || Boolean(pessoaDeMesmoNome());
+  $('quem-nome').setAttribute('aria-expanded', String(sugeridas.length > 0));
+  if (antes.size > 0) for (const item of $('quem-lista').children) if (!antes.has(item.dataset.sugerida)) animar(item, [{ opacity: 0 }, { opacity: 1 }], 180, 'ease');
+  marcarSugestao();
+}
+
+function marcarSugestao() {
+  const igual = pessoaDeMesmoNome();
+  let marcada = null;
+  for (const item of $('quem-lista').children) {
+    const esta = item.dataset.sugerida === igual?.id;
+    item.setAttribute('aria-selected', String(esta));
+    if (esta) marcada = item;
+  }
+  if (marcada) $('quem-nome').setAttribute('aria-activedescendant', marcada.id);
+  else $('quem-nome').removeAttribute('aria-activedescendant');
+  return marcada;
+}
+
+function escolherSugestao(pessoa) {
+  const campo = $('quem-nome');
+  campo.value = pessoa.nome;
+  campo.setSelectionRange(pessoa.nome.length, pessoa.nome.length);
+  conferirNome();
+  marcarSugestao()?.scrollIntoView({ block: 'nearest' });
+}
+
+function andarNasSugestoes(evento) {
+  const passo = { ArrowDown: 1, ArrowUp: -1 }[evento.key];
+  if (!passo || evento.isComposing || sugeridas.length === 0) return;
+  evento.preventDefault();
+  const atual = sugeridas.indexOf(pessoaDeMesmoNome());
+  const proxima = atual < 0 ? (passo > 0 ? 0 : sugeridas.length - 1) : (atual + passo + sugeridas.length) % sugeridas.length;
+  escolherSugestao(sugeridas[proxima]);
+}
+
+function digitouNome(evento) {
   const campo = $('quem-nome');
   const digitado = campo.value;
-  if (evento.inputType !== 'insertText' || evento.isComposing || !digitado.trim() || campo.selectionEnd !== digitado.length) return;
-  const achada = outrasComNome()
-    .filter((pessoa) => pessoa.nome.length > digitado.length && logica.mesmoNome(pessoa.nome.slice(0, digitado.length), digitado))
-    .sort((a, b) => fotosDe(b) - fotosDe(a))[0];
-  if (!achada) return;
-  campo.value = achada.nome;
-  campo.setSelectionRange(digitado.length, achada.nome.length);
+  const completa = evento.inputType === 'insertText' && !evento.isComposing && digitado.trim() && campo.selectionEnd === digitado.length;
+  const achada = completa && sugestoesPara(digitado.trim()).find((pessoa) => pessoa.nome.length > digitado.length && logica.mesmoNome(pessoa.nome.slice(0, digitado.length), digitado));
+  if (achada) {
+    campo.value = achada.nome;
+    campo.setSelectionRange(digitado.length, achada.nome.length);
+  }
+  conferirNome();
+  desenharSugestoes(digitado.trim());
 }
 
 function erroNoCampo(campo, texto) {
@@ -705,10 +772,14 @@ function abrirNome() {
   $('quem-do-ano').hidden = Boolean(marcando);
   $('quem-nome').value = pessoa?.nome ?? '';
   $('quem-ano').value = pessoa?.nascimento ?? '';
-  $('quem-lista').replaceChildren(...outrasComNome().map((outra) => Object.assign(criar('option'), { value: outra.nome })));
   erroNoCampo('quem-nome', '');
   erroNoCampo('quem-ano', '');
   conferirNome();
+  const quantas = podeSugerir().length;
+  $('quem-sugestoes').hidden = quantas === 0;
+  $('quem-sugestoes').style.setProperty('--linhas', Math.min(quantas, 3));
+  sugeridas = [];
+  desenharSugestoes('');
   abrirDialogo($('quem'));
 }
 
@@ -874,9 +945,12 @@ function ligarTela() {
     location.replace(ROTA);
     await mudar([{ tipo: 'ocultar', rostos }], 'Rosto escondido.');
   })));
-  $('quem-nome').addEventListener('input', protegido((evento) => {
-    completarNome(evento);
-    conferirNome();
+  $('quem-nome').addEventListener('input', protegido(digitouNome));
+  $('quem-nome').addEventListener('keydown', protegido(andarNasSugestoes));
+  $('quem-lista').addEventListener('mousedown', protegido((evento) => evento.preventDefault()));
+  $('quem-lista').addEventListener('click', protegido((evento) => {
+    const pessoa = sugeridas.find(({ id }) => id === evento.target.closest('[data-sugerida]')?.dataset.sugerida);
+    if (pessoa) escolherSugestao(pessoa);
   }));
   $('quem-ano').addEventListener('input', protegido(() => erroNoCampo('quem-ano', '')));
   $('quem-form').addEventListener('submit', protegido(async (evento) => {

@@ -21,6 +21,8 @@ export const rostosDe = (pessoa, porId) => Object.keys(pessoa.rostos).map((id) =
 
 export const anoDo = (rosto) => (rosto.foto.dia ? Number(rosto.foto.dia.slice(0, 4)) : null);
 
+export const semAcento = (texto) => texto.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
 export const mesmoNome = (a, b) => a.trim().localeCompare(b.trim(), 'pt-BR', { sensitivity: 'base' }) === 0;
 
 const novaPessoa = (id, rostos, diferenteDe = []) => ({ id, numero: null, nome: null, nascimento: null, capa: null, rostos, diferente_de: diferenteDe });
