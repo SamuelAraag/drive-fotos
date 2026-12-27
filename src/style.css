@@ -349,7 +349,7 @@ body.modo-selecao .inicio {
   width: 100%;
   max-width: 1600px;
   margin: 0 auto;
-  padding: var(--e5) var(--margem) calc(var(--e6) + var(--altura-uso) + env(safe-area-inset-bottom));
+  padding: var(--e5) var(--margem) calc(var(--e5) + env(safe-area-inset-bottom));
   border-top: 1px solid var(--trilho);
 }
 
@@ -361,10 +361,6 @@ body:has(> .rodape) {
 body > .rodape {
   flex: none;
   margin-top: auto;
-}
-
-body:has(> .uso[hidden]) .rodape {
-  padding-bottom: calc(var(--e5) + env(safe-area-inset-bottom));
 }
 
 .novidades {
@@ -439,6 +435,17 @@ body:has(> .uso[hidden]) .rodape {
 
 .uso[hidden] {
   display: none;
+}
+
+@media (max-width: 760px) {
+  .uso {
+    transition: opacity var(--rapido), visibility var(--rapido);
+  }
+
+  .uso--no-rodape {
+    visibility: hidden;
+    opacity: 0;
+  }
 }
 
 .uso__icone {
@@ -2922,6 +2929,80 @@ body.modo-selecao .dia__selecao {
 
 .pessoas__avulsas > .botao[hidden] {
   display: none;
+}
+
+.faltam {
+  display: flex;
+  flex-direction: column;
+  gap: var(--e4);
+  padding: var(--e4);
+  border: 1px solid color-mix(in srgb, var(--azul) 45%, var(--trilho));
+  border-radius: var(--raio);
+  background: color-mix(in srgb, var(--azul) 7%, var(--fundo));
+}
+
+.faltam[hidden],
+.pessoas__grade[hidden] {
+  display: none;
+}
+
+.faltam__titulo {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  font-size: var(--fonte-titulo);
+  font-weight: 600;
+}
+
+.faltam__quantas {
+  min-width: 28px;
+  padding: 0 var(--e2);
+  border-radius: var(--raio-pilula);
+  background: var(--azul);
+  color: var(--fundo);
+  font-size: var(--fonte-pequena);
+  line-height: 24px;
+  text-align: center;
+}
+
+.pessoa-cartao--falta {
+  border: 2px dashed var(--azul);
+}
+
+.pessoa-cartao__falta {
+  position: absolute;
+  top: var(--e1);
+  left: var(--e1);
+  padding: 0 var(--e2);
+  border-radius: var(--raio-pilula);
+  background: var(--azul);
+  color: var(--fundo);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.pessoa-cartao--falta::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, white 45%, transparent) 50%, transparent 70%);
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faltam--brilha .pessoa-cartao--falta::after {
+    animation: varrer 1.3s cubic-bezier(0.45, 0, 0.55, 1) 0.4s 2;
+  }
+
+  .faltam--brilha li:nth-child(3n + 2) .pessoa-cartao--falta::after {
+    animation-delay: 0.55s;
+  }
+
+  .faltam--brilha li:nth-child(3n) .pessoa-cartao--falta::after {
+    animation-delay: 0.7s;
+  }
 }
 
 .leitura {

@@ -148,6 +148,7 @@ export function preparar() {
     if (minha !== vez) return;
     for (const leitura of lidas) if (!leituras.has(leitura.sha)) leituras.set(leitura.sha, leitura);
     refazerRostos();
+    logica.numerar(registro.estado);
   })().catch((erro) => {
     preparo = null;
     throw erro;

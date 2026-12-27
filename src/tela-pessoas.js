@@ -35,6 +35,8 @@ let parteAtual = null;
 let relogio = null;
 let aoEscolher = null;
 let avulsasVisiveis = AVULSAS_POR_VEZ;
+let brilho = null;
+const TEMPO_DO_BRILHO = 4500;
 let ultimaFase = 'parada';
 const puladas = new Set();
 const enderecos = new Map();
@@ -220,8 +222,18 @@ function cartao(pessoa) {
   link.href = `${ROTA}/${pessoa.id}`;
   link.title = nomeDe(pessoa);
   link.append(imagemDa(pessoa), criar('span', 'pessoa-cartao__nome', nomeDe(pessoa)), criar('span', 'so-leitor', `, ${resumoDe(pessoa)}`));
+  if (!pessoa.nome) {
+    link.classList.add('pessoa-cartao--falta');
+    link.append(criar('span', 'pessoa-cartao__falta', 'Sem nome'));
+  }
   item.append(link);
   return item;
+}
+
+function brilhar() {
+  clearTimeout(brilho);
+  $('pessoas-faltam').classList.add('faltam--brilha');
+  brilho = setTimeout(() => $('pessoas-faltam').classList.remove('faltam--brilha'), TEMPO_DO_BRILHO);
 }
 
 function duvidasAbertas() {
@@ -325,7 +337,6 @@ function desenharLista() {
   $('pessoas-quantas').textContent = naGrade.length > 0 ? naGrade.length.toLocaleString('pt-BR') : '';
   $('pessoas-ver-duvidas').hidden = duvidas === 0;
   $('pessoas-ver-duvidas').textContent = `Responder ${contar(duvidas, 'dúvida', 'dúvidas')}`;
-  $('pessoas-dica').hidden = nomeadas.length > 0 || naGrade.length === 0;
   $('pessoas-vazia').hidden = falhou ? false : !pronta || lista.length > 0;
   $('pessoas-de-novo').hidden = !falhou;
   $('pessoas-vazia-titulo').textContent = falhou ? 'Não deu para abrir as pessoas' : acervo.temLeituras() ? 'Nenhum rosto encontrado até agora' : 'Nenhuma pessoa ainda';
@@ -334,7 +345,12 @@ function desenharLista() {
     : acervo.temLeituras()
       ? 'Rostos muito pequenos ou de costas ficam de fora.'
       : 'Depois da análise, as fotos de cada pessoa aparecem juntas aqui.';
-  $('pessoas-grade').replaceChildren(...naGrade.map(cartao));
+  $('pessoas-grade').hidden = nomeadas.length === 0;
+  $('pessoas-grade').replaceChildren(...nomeadas.map(cartao));
+  $('pessoas-faltam').hidden = semNome.length + avulsas.length === 0;
+  $('pessoas-faltam-quantas').textContent = (semNome.length + avulsas.length).toLocaleString('pt-BR');
+  $('pessoas-sem-nome').hidden = semNome.length === 0;
+  $('pessoas-sem-nome').replaceChildren(...semNome.map(cartao));
   desenharAvulsas(avulsas);
 }
 
@@ -542,6 +558,7 @@ export function desenhar() {
   }
   parteAtual = chave;
   const naLista = parte === 'pessoas-lista';
+  if (naLista && pronta) brilhar();
   requestAnimationFrame(() => scrollTo(0, naLista ? rolagemDaLista : 0));
   $(pessoa ? 'pessoa-nome' : naLista ? 'pessoas-titulo' : 'duvida-titulo').focus({ preventScroll: true });
   animar($(parte), [{ opacity: 0, transform: `translateX(${naLista ? -24 : 24}px)` }, { opacity: 1, transform: 'none' }], 300);
@@ -555,6 +572,7 @@ export async function abrir() {
     await acervo.preparar();
     pronta = true;
     perguntas = null;
+    if (parteAtual?.startsWith('pessoas-lista')) brilhar();
   } catch (erro) {
     console.error(erro);
     falhou = true;
@@ -1041,7 +1059,7 @@ export async function sair() {
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
   for (const id of ['quem', 'escolha']) if ($(id).open) $(id).close();
-  for (const id of ['pessoas-grade', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
+  for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
   fotosMostradas.clear();

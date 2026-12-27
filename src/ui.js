@@ -2344,6 +2344,7 @@ function ligarIrAoInicio() {
     },
     { passive: true },
   );
+  new IntersectionObserver(([{ isIntersecting: noRodape }]) => $('uso').classList.toggle('uso--no-rodape', noRodape), { rootMargin: '0px 0px -24px 0px' }).observe(document.querySelector('.rodape'));
   botao.addEventListener('click', () => {
     const perto = scrollY < innerHeight * TELAS_COM_ROLAGEM_SUAVE;
     scrollTo({ top: 0, behavior: perto && !semMovimento.matches ? 'smooth' : 'auto' });

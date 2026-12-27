@@ -79,7 +79,11 @@ function acertar(estado, pessoa, porId) {
   mudou(pessoa);
   const { rostos, fotos } = perfilDe(pessoa, porId);
   if (!pessoa.capa?.escolhida || !pessoa.rostos[pessoa.capa.rosto]) pessoa.capa = { rosto: melhorCapa(rostos), escolhida: false };
-  if (!pessoa.numero && fotos.size > 1) pessoa.numero = ++estado.ultimo_numero;
+  if (!pessoa.nome && fotos.size > 0) pessoa.numero ??= ++estado.ultimo_numero;
+}
+
+export function numerar(estado) {
+  for (const pessoa of estado.pessoas) if (!pessoa.nome) pessoa.numero ??= ++estado.ultimo_numero;
 }
 
 function distanciaEmAnos(a, b) {
@@ -141,7 +145,9 @@ function incluirParte(estado, parte, porId, intocaveis) {
     const sugeridos = Object.fromEntries(grupo.map((rosto) => [rosto.id, 'sugerido']));
     if (destino) Object.assign(destino.rostos, sugeridos);
     else {
-      destino = novaPessoa(grupo.map((rosto) => donoDe.get(rosto.id)?.id).find(Boolean) ?? novoId(), sugeridos);
+      const donos = grupo.map((rosto) => donoDe.get(rosto.id)).filter(Boolean);
+      destino = novaPessoa(donos[0]?.id ?? novoId(), sugeridos);
+      destino.numero = donos.reduce((menor, { numero }) => (numero && (!menor || numero < menor) ? numero : menor), null);
       estado.pessoas.push(destino);
     }
     acertar(estado, destino, porId);
@@ -184,6 +190,7 @@ export function incluirNovos(estado, porId, intocaveis = new Set()) {
   const achados = [...porId.values()].filter((rosto) => rosto.vetor && !conhecidos.has(rosto.id));
   const novos = reconhecerMarcados(estado, achados, porId).sort((a, b) => (a.foto.dia < b.foto.dia ? 1 : a.foto.dia > b.foto.dia ? -1 : a.id < b.id ? -1 : 1));
   for (let i = 0; i < novos.length; i += ROSTOS_POR_VEZ) incluirParte(estado, novos.slice(i, i + ROSTOS_POR_VEZ), porId, intocaveis);
+  numerar(estado);
   return achados.length > 0;
 }
 

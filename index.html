@@ -142,13 +142,19 @@
           <p class="texto-suave" id="pessoas-vazia-texto"></p>
           <button type="button" class="botao botao--secundario" id="pessoas-de-novo" hidden>Tentar de novo</button>
         </div>
-        <p class="texto-suave" id="pessoas-dica" hidden>Toque em uma pessoa para dar um nome.</p>
         <ul class="pessoas__grade" id="pessoas-grade"></ul>
-        <details class="pessoas__avulsas" id="pessoas-avulsas" open hidden>
-          <summary><span id="pessoas-avulsas-titulo"></span><svg class="mais__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
-          <ul class="pessoas__grade" id="pessoas-avulsas-grade"></ul>
-          <button type="button" class="botao botao--secundario" id="pessoas-avulsas-mais">Mostrar mais</button>
-        </details>
+        <section class="faltam" id="pessoas-faltam" aria-labelledby="pessoas-faltam-titulo" hidden>
+          <div>
+            <h3 class="faltam__titulo" id="pessoas-faltam-titulo">Falta dar nome <span class="faltam__quantas" id="pessoas-faltam-quantas"></span></h3>
+            <p class="texto-suave">Toque em uma pessoa para dizer quem é.</p>
+          </div>
+          <ul class="pessoas__grade" id="pessoas-sem-nome"></ul>
+          <details class="pessoas__avulsas" id="pessoas-avulsas" open hidden>
+            <summary><span id="pessoas-avulsas-titulo"></span><svg class="mais__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
+            <ul class="pessoas__grade" id="pessoas-avulsas-grade"></ul>
+            <button type="button" class="botao botao--secundario" id="pessoas-avulsas-mais">Mostrar mais</button>
+          </details>
+        </section>
       </div>
 
       <div class="pessoas__parte" id="pessoas-duvidas" hidden>
