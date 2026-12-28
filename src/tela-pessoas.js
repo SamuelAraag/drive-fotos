@@ -135,6 +135,7 @@ async function carregarFoto(imagem) {
       return;
     }
     console.error(erro);
+    imagem.dataset.falhou = '';
     enderecos.delete(`foto:${foto.sha}`);
   }
 }
@@ -596,7 +597,7 @@ export function desenhar() {
   const naLista = parte === 'pessoas-lista';
   requestAnimationFrame(() => scrollTo(0, naLista ? rolagemDaLista : 0));
   $(pessoa ? 'pessoa-nome' : naLista ? 'pessoas-titulo' : 'duvida-titulo').focus({ preventScroll: true });
-  animar($(parte), [{ opacity: 0, transform: `translateX(${naLista ? -24 : 24}px)` }, { opacity: 1, transform: 'none' }], 300);
+  animar($(parte), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 200);
 }
 
 export async function abrir() {

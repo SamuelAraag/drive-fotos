@@ -35,6 +35,12 @@ teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão
 
 As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
 
+## Entrada das telas
+
+1. Toda tela entra em 200 ms, com opacidade e subindo 12 px. Não há ícone girando nessa troca.
+2. A foto que ainda não carregou mostra um bloco com a classe `brilho`. A foto entra com opacidade.
+3. Com movimento reduzido, nada disso anima.
+
 ## Papel de parede
 
 A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.

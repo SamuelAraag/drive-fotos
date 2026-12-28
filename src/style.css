@@ -1644,8 +1644,28 @@ body.modo-selecao .dia__selecao {
   flex: none;
 }
 
-.grade__quadro--carregando {
-  animation: pulsar 1.6s ease-in-out infinite;
+@media (prefers-reduced-motion: no-preference) {
+  .brilho:not(.grade__quadro--pousou)::after,
+  .rostinho:has(> img:not([src], [data-falhou]))::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--texto) 12%, transparent) 50%, transparent 70%);
+    transform: translateX(-100%);
+    animation: varrer 1.4s ease-in-out 0.12s infinite;
+    pointer-events: none;
+  }
+
+  .pagina--entra {
+    animation: pagina-entra 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes pagina-entra {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
 }
 
 .grade__quadro--vazio {

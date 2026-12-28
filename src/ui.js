@@ -18,6 +18,17 @@ $('base-de-testes').hidden = !BASE_DE_TESTES;
 $('versao').textContent = VERSAO_ATUAL;
 if ($('mais-versao')) $('mais-versao').textContent = VERSAO_ATUAL;
 
+const ENTRADA_DA_TELA = { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+let telaNaFrente = null;
+
+function entrarNaTela(nome) {
+  const chave = nome === 'principal' ? `${nome} ${location.hash === '#favoritas'}` : nome;
+  if (chave === telaNaFrente) return;
+  telaNaFrente = chave;
+  if (!nome || nome === 'carregando' || nome === 'pessoas' || !podeAnimar()) return;
+  $(`tela-${nome}`).animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], ENTRADA_DA_TELA);
+}
+
 export function mostrarTela(nome) {
   if (nome && nome !== 'carregando' && !$('tela-carregando').hidden) voarLogoParaOTopo();
   for (const tela of TELAS) $(`tela-${tela}`).hidden = tela !== nome;
@@ -25,6 +36,7 @@ export function mostrarTela(nome) {
   if ($('mais-abrir')) $('mais-abrir').hidden = !lerToken();
   else $('sair').hidden = !lerToken();
 
+  entrarNaTela(nome);
   if (nome !== 'principal') $('uso').hidden = true;
   seguirFoco();
 }
@@ -179,7 +191,7 @@ function carregarQuadro(quadro) {
   const pedido = baixarDoQuadro.get(quadro);
   const { foto, baixar } = pedido;
   pedido.pedida = true;
-  quadro.classList.add('grade__quadro--carregando');
+  quadro.classList.add('brilho');
   baixar(foto.miniatura).then(
     (url) => {
       if (!quadro.isConnected) return;
@@ -188,7 +200,7 @@ function carregarQuadro(quadro) {
       imagem.alt = '';
       imagem.decoding = 'async';
       imagem.src = url;
-      quadro.classList.remove('grade__quadro--carregando');
+      quadro.classList.remove('brilho');
       quadro.querySelector('.grade__botao').append(imagem);
       pedido.carregada = true;
       quadrosComMiniatura.push(quadro);
@@ -202,7 +214,7 @@ function carregarQuadro(quadro) {
       }
 
       pedido.pedida = false;
-      quadro.classList.remove('grade__quadro--carregando');
+      quadro.classList.remove('brilho');
       if (observador && quadro.isConnected) {
         observador.unobserve(quadro);
         observador.observe(quadro);
@@ -232,7 +244,7 @@ function aliviarGrade() {
 }
 
 function marcarSemMiniatura(quadro, foto) {
-  quadro.classList.remove('grade__quadro--carregando');
+  quadro.classList.remove('brilho');
   quadro.classList.add('grade__quadro--vazio');
   quadro.querySelector('.grade__botao').setAttribute('aria-label', `${descricaoDaFoto(foto)}, sem miniatura`);
 }
@@ -605,15 +617,17 @@ function itemDaFaixa(foto) {
   botao.setAttribute('aria-label', `Abrir favorita, ${descricaoDaFoto(foto)}`);
   botao.append(el('span', 'favoritas__data', tituloDoDia(foto.dia)));
   if (foto.miniatura && baixarAtual) {
+    item.classList.add('brilho');
     baixarAtual(foto.miniatura).then(
       (url) => {
-        const imagem = el('img');
+        item.classList.remove('brilho');
+        const imagem = el('img', 'grade__imagem--nova');
         imagem.alt = '';
         imagem.decoding = 'async';
         imagem.src = url;
         botao.prepend(imagem);
       },
-      () => {},
+      () => item.classList.remove('brilho'),
     );
   }
   item.append(botao);

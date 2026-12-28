@@ -12,6 +12,7 @@ export const NOVIDADES = [
       'Os botões mudaram: azul cheio para a ação principal, azul suave para as de apoio e sem fundo para voltar e cancelar. Muitos ganharam ícone.',
       'Em cada pessoa, o lápis ao lado do nome edita, e os três pontos guardam Separar rostos e Não é uma pessoa. No celular, o menu Mais virou só o ícone.',
       'No celular, editar nome, trocar rosto, juntar e separar abrem em uma folha que sobe da parte de baixo da tela.',
+      'As telas entram com um movimento curto, e as fotos que ainda não carregaram mostram um bloco com brilho.',
       'Pergunta respondida não volta. As respostas ficam guardadas no repositório das fotos.',
       'Cada pessoa pode ter um papel de parede no topo da página. Ele começa com a foto do rosto. Você pode escolher outra e ajustar a posição, e ele aparece igual no computador e no celular.',
       'Em cada pessoa dá para trocar o rosto, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
