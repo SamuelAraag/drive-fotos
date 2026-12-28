@@ -1,5 +1,14 @@
 export const NOVIDADES = [
   {
+    versao: '1.27.0',
+    quando: '2026-12-28T11:15',
+    titulo: 'Quantidade de fotos em Falta dar nome',
+    mudancas: [
+      'Em Falta dar nome, cada pessoa mostra em quantas fotos aparece. Antes, a etiqueta dizia Sem nome.',
+      'Quem aparece em mais fotos continua no começo da lista.',
+    ],
+  },
+  {
     versao: '1.26.0',
     quando: '2026-12-28T11:10',
     titulo: 'Pessoa principal',
