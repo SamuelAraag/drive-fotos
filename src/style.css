@@ -4279,8 +4279,6 @@ body:has(.faixa--com) {
   position: relative;
   flex: none;
   margin-top: calc(var(--e6) * -1.5);
-  border-radius: calc(var(--raio) + var(--e1));
-  box-shadow: 0 0 0 var(--e1) var(--fundo);
 }
 
 .pessoa__texto,
