@@ -161,10 +161,11 @@
             <p class="texto-suave">Toque em uma pessoa para dizer quem é.</p>
           </div>
           <ul class="pessoas__grade" id="pessoas-sem-nome"></ul>
-          <details class="pessoas__avulsas" id="pessoas-avulsas" open hidden>
+          <div class="pessoas__fim" id="pessoas-sem-nome-fim" data-lista="pessoas-sem-nome" aria-hidden="true" hidden></div>
+          <details class="pessoas__avulsas" id="pessoas-avulsas" hidden>
             <summary><span id="pessoas-avulsas-titulo"></span><svg class="mais__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
             <ul class="pessoas__grade" id="pessoas-avulsas-grade"></ul>
-            <button type="button" class="botao botao--secundario" id="pessoas-avulsas-mais">Mostrar mais</button>
+            <div class="pessoas__fim" id="pessoas-avulsas-grade-fim" data-lista="pessoas-avulsas-grade" aria-hidden="true" hidden></div>
           </details>
         </section>
       </div>
@@ -180,6 +181,7 @@
             <p class="texto-suave texto-pequeno" id="duvida-conta" role="status"></p>
           </div>
           <div class="duvida__par" id="duvida-par"></div>
+          <p class="texto-suave texto-pequeno" id="duvida-ajuda"></p>
           <p class="texto-suave texto-pequeno" id="duvida-nota"></p>
           <div class="duvida__acoes" id="duvida-acoes">
             <button type="button" class="botao botao--fantasma" data-resposta="pular">Não sei</button>
