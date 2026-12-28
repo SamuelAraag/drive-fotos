@@ -32,7 +32,9 @@ export function mostrarTela(nome) {
 export function atualizarOcupado(ocupado) {
   atualizacaoOcupada = ocupado;
   $('atualizar').disabled = ocupado || document.body.classList.contains('modo-selecao');
-  $('atualizar').textContent = ocupado ? 'Atualizando...' : 'Atualizar';
+  $('atualizar').classList.toggle('botao--girando', ocupado);
+  $('atualizar').setAttribute('aria-label', ocupado ? 'Atualizando' : 'Atualizar');
+  $('atualizar-texto').textContent = ocupado ? 'Atualizando...' : 'Atualizar';
 }
 
 export function mostrarSincronia(texto) {
@@ -800,7 +802,7 @@ export function atualizarSelecao(ativa, ids, total, todasFavoritas = false) {
   const favoritar = $('favoritar-selecionadas');
   if (favoritar) {
     favoritar.disabled = ids.size === 0;
-    favoritar.textContent = todasFavoritas ? 'Tirar das favoritas' : 'Favoritar';
+    $('favoritar-selecionadas-texto').textContent = todasFavoritas ? 'Tirar das favoritas' : 'Favoritar';
   }
   document.body.classList.toggle('modo-selecao', ativa);
   $('grade').classList.toggle('grade--selecao', ativa);
@@ -2271,9 +2273,9 @@ export function loginOcupado(ocupado) {
   $('login-entrar').textContent = ocupado ? 'Verificando...' : 'Entrar';
 }
 
-function ligarMenuMais() {
-  const abrir = $('mais-abrir');
-  const menu = $('mais');
+function ligarMenu(idDoBotao, idDoMenu) {
+  const abrir = $(idDoBotao);
+  const menu = $(idDoMenu);
   if (!abrir || !menu) return;
   const nativo = typeof menu.showPopover === 'function';
   const aberto = () => (nativo ? menu.matches(':popover-open') : !menu.hidden);
@@ -2361,7 +2363,8 @@ export function ligarEventos(acoes) {
     podeEnviar: acoes.podeEnviar,
   });
   ligarIrAoInicio();
-  ligarMenuMais();
+  ligarMenu('mais-abrir', 'mais');
+  ligarMenu('pessoa-outras', 'pessoa-menu');
   const entrada = $('zona-entrada');
   $('zona').addEventListener('click', () => entrada.click());
   entrada.addEventListener('change', () => {

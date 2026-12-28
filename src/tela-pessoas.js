@@ -380,11 +380,11 @@ function desenharPessoa(pessoa) {
   $('pessoa-capa').replaceChildren(imagemDa(pessoa));
   $('pessoa-nome').textContent = nomeDe(pessoa);
   $('pessoa-detalhe').textContent = resumoDe(pessoa);
-  $('pessoa-editar').textContent = pessoa.nome ? 'Editar nome' : 'Dar nome';
-  $('pessoa-editar').classList.toggle('botao--primario', !pessoa.nome);
-  $('pessoa-editar').classList.toggle('botao--secundario', Boolean(pessoa.nome));
+  $('pessoa-editar').hidden = Boolean(pessoa.nome);
+  $('pessoa-lapis').hidden = !pessoa.nome;
   $('pessoa-esconder').hidden = Boolean(pessoa.nome);
   $('pessoa-separar').hidden = rostos.length < 2;
+  $('pessoa-outras').hidden = Boolean(pessoa.nome) && rostos.length < 2;
   $('pessoa-trocar-capa').hidden = rostos.length < 2;
   const porAno = new Map();
   const capa = rostos.find((rosto) => rosto.id === pessoa.capa?.rosto);
@@ -850,6 +850,7 @@ async function salvarNome() {
     return;
   }
   await mudar([{ tipo: 'nomear', pessoa: pessoa.id, rosto: pessoa.capa?.rosto, nome, nascimento: texto ? ano : null }], 'Nome salvo.');
+  if (document.activeElement === document.body || document.activeElement?.hidden) $('pessoa-lapis').focus({ preventScroll: true });
 }
 
 function abrirEscolha({ titulo, ajuda, acao, varios = false, itens, marcado = null, vazio, aoConfirmar }) {
@@ -972,6 +973,7 @@ function ligarTela() {
   for (const nome of ['pointerenter', 'focusin']) $('recado-corpo').addEventListener(nome, protegido(() => clearTimeout(relogio)));
   for (const nome of ['pointerleave', 'focusout']) $('recado-corpo').addEventListener(nome, protegido(contarTempo));
   $('pessoa-editar').addEventListener('click', protegido(abrirNome));
+  $('pessoa-lapis').addEventListener('click', protegido(abrirNome));
   $('pessoa-trocar-capa').addEventListener('click', protegido(escolherCapa));
   $('pessoa-separar').addEventListener('click', protegido(escolherSeparados));
   $('pessoa-juntar').addEventListener('click', protegido(escolherPessoa));

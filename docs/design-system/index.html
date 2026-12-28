@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Design system do Drive Fotos</title>
+  <link rel="icon" type="image/svg+xml" href="../../src/logo.svg">
+  <link rel="stylesheet" href="../../src/style.css">
+  <link rel="stylesheet" href="pagina.css">
+</head>
+<body>
+  <main class="guia">
+    <header class="guia__cabeca">
+      <h1>Design system: botões</h1>
+      <p class="texto-suave">O Depois usa o CSS do app. As fotos e o nome são de exemplo. Os menus abrem, e os outros botões não fazem nada.</p>
+    </header>
+
+    <div class="controles">
+      <fieldset class="escolha"><legend>Tela</legend>
+        <label><input type="radio" name="tela" value="computador" checked><span>Computador</span></label>
+        <label><input type="radio" name="tela" value="celular"><span>Celular</span></label>
+      </fieldset>
+      <fieldset class="escolha"><legend>Pessoa</legend>
+        <label><input type="radio" name="pessoa" value="com-nome" checked><span>Com nome</span></label>
+        <label><input type="radio" name="pessoa" value="sem-nome"><span>Sem nome</span></label>
+      </fieldset>
+    </div>
+
+    <div class="pares" id="pares">
+      <section class="par"><h2>Antes</h2><div class="moldura"><iframe title="Tela da pessoa antes" data-versao="antes"></iframe></div></section>
+      <section class="par"><h2>Depois</h2><div class="moldura moldura--nova"><iframe title="Tela da pessoa depois" data-versao="depois"></iframe></div></section>
+    </div>
+
+    <section class="regras">
+      <h2>Como cada botão é escolhido</h2>
+      <ol id="tipos"></ol>
+    </section>
+  </main>
+  <script type="module" src="pagina.js"></script>
+</body>
+</html>

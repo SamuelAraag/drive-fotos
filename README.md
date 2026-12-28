@@ -57,6 +57,9 @@ src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 
 src/tela-pessoas.js            tela Pessoas
 src/marcar-rosto.js            quadro para marcar um rosto na foto
+src/folha-de-pessoas.js        pergunta em folha na tela principal
+src/convite-de-pessoas.js      quando a folha aparece
+src/respostas.js               respostas guardadas no repositório de dados
 src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
 src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
 src/pessoas-arquivos.js        formato dos arquivos de pessoas
@@ -66,6 +69,11 @@ src/leitor-de-rostos.js        conversa com o trabalhador
 src/trabalhador-de-rostos.js   acha e descreve os rostos, fora da tela
 src/rosto.js                   contas da detecção e da comparação
 ```
+
+## Design system
+
+Os tipos de botão, as posições e os ícones estão em `docs/design-system/README.md`. Com o app rodando
+localmente, a página com exemplos abre em `http://localhost:8000/docs/design-system/`.
 
 ## Estado
 

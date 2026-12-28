@@ -27,23 +27,27 @@
     <h1 class="topo__titulo"><a class="topo__inicio" href="#" title="Ir para as fotos"><img class="logo" id="logo-topo" src="src/logo.svg" alt="" width="24" height="24">Drive Fotos</a><span class="etiqueta" id="base-de-testes" hidden><span class="etiqueta__resto">base de </span>testes</span></h1>
     <div class="topo__acoes">
       <span class="texto-suave texto-pequeno topo__sincronia" id="sincronia" role="status"></span>
-      <button type="button" class="botao botao--fantasma" id="atualizar" hidden>Atualizar</button>
-      <button type="button" class="botao botao--secundario mais__abrir" id="mais-abrir" popovertarget="mais" aria-haspopup="menu" aria-expanded="false" hidden>
-        Mais
-        <svg class="mais__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
-      </button>
+      <button type="button" class="botao botao--fantasma botao--encolhe" id="atualizar" aria-label="Atualizar" title="Atualizar" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg><span class="botao__texto" id="atualizar-texto">Atualizar</span></button>
+      <button type="button" class="botao botao--fantasma botao--encolhe" id="mais-abrir" popovertarget="mais" aria-haspopup="menu" aria-expanded="false" aria-label="Mais" title="Mais" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16" /> <path d="M4 12h16" /> <path d="M4 19h16" /></svg><span class="botao__texto">Mais</span></button>
     </div>
   </header>
 
   <nav class="mais" id="mais" popover aria-label="Mais opções">
     <div class="mais__lista">
-      <a class="botao botao--fantasma mais__item" href="#pessoas">Pessoas</a>
-      <a class="botao botao--fantasma mais__item" href="backup.html">Backup de uma pasta</a>
-      <a class="botao botao--fantasma mais__item" id="mais-sem-data" href="#sem-data">Fotos sem data</a>
-      <a class="botao botao--fantasma mais__item" href="novidades.html">Novidades <span class="mais__detalhe">versão <span id="mais-versao"></span></span></a>
-      <button type="button" class="botao botao--fantasma mais__item" id="mais-atalhos" hidden>Atalhos de teclado <kbd class="tecla tecla--pequena">?</kbd></button>
+      <a class="botao botao--fantasma mais__item" href="#pessoas"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <path d="M16 3.128a4 4 0 0 1 0 7.744" /> <path d="M22 21v-2a4 4 0 0 0-3-3.87" /> <circle cx="9" cy="7" r="4" /></svg>Pessoas</a>
+      <a class="botao botao--fantasma mais__item" href="backup.html"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /> <path d="M12 10v6" /> <path d="m9 13 3-3 3 3" /></svg>Backup de uma pasta</a>
+      <a class="botao botao--fantasma mais__item" id="mais-sem-data" href="#sem-data"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 2v3" /> <path d="M16 2v3" /> <rect x="3" y="3" width="18" height="18" rx="2" /> <path d="M3 9h18" /> <path d="m14 13-4 4" /> <path d="m10 13 4 4" /></svg>Fotos sem data</a>
+      <a class="botao botao--fantasma mais__item" href="novidades.html"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0 1.594-1.594z" /> <path d="M20 2v4" /> <path d="M22 4h-4" /> <circle cx="4" cy="20" r="2" /></svg>Novidades <span class="mais__detalhe">versão <span id="mais-versao"></span></span></a>
+      <button type="button" class="botao botao--fantasma mais__item" id="mais-atalhos" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 8h.01" /> <path d="M12 12h.01" /> <path d="M14 8h.01" /> <path d="M16 12h.01" /> <path d="M18 8h.01" /> <path d="M6 8h.01" /> <path d="M7 16h10" /> <path d="M8 12h.01" /> <rect width="20" height="16" x="2" y="4" rx="2" /></svg>Atalhos de teclado <kbd class="tecla tecla--pequena">?</kbd></button>
       <div class="mais__divisor" role="separator"></div>
-      <button type="button" class="botao botao--fantasma mais__item mais__item--sair" id="sair">Sair</button>
+      <button type="button" class="botao botao--fantasma mais__item mais__item--sair" id="sair"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m16 17 5-5-5-5" /> <path d="M21 12H9" /> <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /></svg>Sair</button>
+    </div>
+  </nav>
+
+  <nav class="mais" id="pessoa-menu" popover aria-label="Outras ações da pessoa">
+    <div class="mais__lista">
+      <button type="button" class="botao botao--fantasma mais__item" id="pessoa-separar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 3h5v5" /> <path d="M8 3H3v5" /> <path d="M12 22v-8.3a4 4 0 0 0-1.172-2.872L3 3" /> <path d="m15 9 6-6" /></svg>Separar rostos</button>
+      <button type="button" class="botao botao--fantasma mais__item" id="pessoa-esconder"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" /> <circle cx="9" cy="7" r="4" /> <line x1="17" x2="22" y1="8" y2="13" /> <line x1="22" x2="17" y1="8" y2="13" /></svg>Não é uma pessoa</button>
     </div>
   </nav>
 
@@ -90,8 +94,8 @@
 
     <section class="tela" id="tela-sem-data" hidden>
       <div class="tela__cabeca">
-        <a class="botao botao--secundario voltar" href="#">
-          <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <a class="botao botao--fantasma voltar" href="#">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           Voltar para as fotos
         </a>
         <div>
@@ -114,8 +118,8 @@
     <section class="tela" id="tela-pessoas" hidden>
       <div class="pessoas__parte" id="pessoas-lista" hidden>
         <div class="tela__cabeca">
-          <a class="botao botao--secundario voltar" href="#">
-            <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+          <a class="botao botao--fantasma voltar" href="#">
+            <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
             Voltar para as fotos
           </a>
           <div class="pessoas__cabeca">
@@ -158,8 +162,8 @@
       </div>
 
       <div class="pessoas__parte" id="pessoas-duvidas" hidden>
-        <a class="botao botao--secundario voltar" href="#pessoas">
-          <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <a class="botao botao--fantasma voltar" href="#pessoas">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           Pessoas
         </a>
         <section class="duvida" aria-labelledby="duvida-titulo">
@@ -178,23 +182,25 @@
       </div>
 
       <div class="pessoas__parte" id="pessoas-uma" hidden>
-        <a class="botao botao--secundario voltar" href="#pessoas">
-          <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        <a class="botao botao--fantasma voltar" href="#pessoas">
+          <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           Pessoas
         </a>
         <div class="pessoa__topo">
           <span class="pessoa__capa" id="pessoa-capa"></span>
           <div class="pessoa__texto">
-            <h2 class="tela__titulo" id="pessoa-nome" tabindex="-1"></h2>
+            <div class="pessoa__nome">
+              <h2 class="tela__titulo" id="pessoa-nome" tabindex="-1"></h2>
+              <button type="button" class="botao botao--fantasma botao--so-icone" id="pessoa-lapis" aria-label="Editar nome" title="Editar nome" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></svg></button>
+            </div>
             <p class="texto-suave" id="pessoa-detalhe"></p>
           </div>
           <div class="pessoa__acoes">
-            <button type="button" class="botao botao--fantasma" id="pessoa-esconder">Não é uma pessoa</button>
-            <button type="button" class="botao botao--secundario" id="pessoa-separar">Separar rostos</button>
-            <button type="button" class="botao botao--secundario" id="pessoa-juntar">Juntar com outra</button>
-            <button type="button" class="botao botao--secundario" id="pessoa-trocar-capa">Trocar capa</button>
-            <button type="button" class="botao botao--primario" id="pessoa-editar">Dar nome</button>
+            <button type="button" class="botao botao--secundario" id="pessoa-trocar-capa"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" ry="2" /> <circle cx="9" cy="9" r="2" /> <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" /></svg>Trocar capa</button>
+            <button type="button" class="botao botao--secundario" id="pessoa-juntar"><svg class="icone icone--largo" viewBox="0 0 34 24" aria-hidden="true"><circle cx="6" cy="8" r="3.25"/><path d="M1 20v-1a5 5 0 0 1 10 0v1"/><circle cx="28" cy="8" r="3.25"/><path d="M23 20v-1a5 5 0 0 1 10 0v1"/><g stroke-width="1.75"><path d="M12.5 11h9"/><path d="m15 8.5-2.5 2.5 2.5 2.5"/><path d="m19 8.5 2.5 2.5-2.5 2.5"/></g></svg>Juntar com outra</button>
+            <button type="button" class="botao botao--primario" id="pessoa-editar"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /> <path d="m15 5 4 4" /></svg>Dar nome</button>
           </div>
+          <button type="button" class="botao botao--fantasma botao--so-icone pessoa__outras" id="pessoa-outras" popovertarget="pessoa-menu" aria-haspopup="menu" aria-expanded="false" aria-label="Outras ações" title="Outras ações"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="1" /> <circle cx="12" cy="5" r="1" /> <circle cx="12" cy="19" r="1" /></svg></button>
         </div>
         <div class="pessoa__anos" id="pessoa-anos"></div>
       </div>
@@ -231,14 +237,16 @@
         </div>
         <ul class="favoritas__faixa" id="favoritas-faixa"></ul>
       </section>
-      <div class="favoritas__filtro" id="favoritas-filtro" hidden>
-        <h2 class="favoritas__titulo" tabindex="-1" id="favoritas-filtro-titulo"><svg class="coracao coracao--cheio" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg>Favoritas <span class="favoritas__quantas" id="favoritas-filtro-quantas"></span></h2>
-        <a class="botao botao--secundario" href="#">Voltar para todas</a>
+      <div class="cabeca-da-grade">
+        <div class="favoritas__filtro" id="favoritas-filtro" hidden>
+          <a class="botao botao--fantasma voltar" href="#"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>Voltar para todas</a>
+          <h2 class="favoritas__titulo" tabindex="-1" id="favoritas-filtro-titulo"><svg class="coracao coracao--cheio" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.6a4.2 4.2 0 0 1 7.5 2.6c0 5.7-7.5 10.3-7.5 10.3z"/></svg>Favoritas <span class="favoritas__quantas" id="favoritas-filtro-quantas"></span></h2>
+        </div>
+        <div class="selecao-topo" id="selecao-topo" hidden>
+          <button type="button" class="botao botao--secundario" id="entrar-selecao"><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="m16 9-5.5 5.5L8 12" /></svg>Selecionar</button>
+        </div>
       </div>
       <p class="favoritas__vazia" id="favoritas-vazia" hidden>Nenhuma favorita ainda. Abra uma foto e toque no coração para guardar aqui.</p>
-      <div class="selecao-topo" id="selecao-topo" hidden>
-        <button type="button" class="botao botao--secundario" id="entrar-selecao">Selecionar</button>
-      </div>
       <div class="dias" id="grade"></div>
     </section>
   </main>
@@ -247,9 +255,9 @@
     <div class="barra-selecao__conteudo">
       <p class="barra-selecao__contagem" id="selecao-contagem" role="status" aria-live="polite"></p>
       <div class="barra-selecao__acoes">
-        <button type="button" class="botao botao--secundario" id="favoritar-selecionadas" disabled>Favoritar</button>
-        <button type="button" class="botao botao--perigo" id="apagar-selecionadas" disabled>Apagar</button>
-        <button type="button" class="botao botao--secundario" id="cancelar-selecao">Cancelar</button>
+        <button type="button" class="botao botao--secundario" id="favoritar-selecionadas" disabled><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5" /></svg><span id="favoritar-selecionadas-texto">Favoritar</span></button>
+        <button type="button" class="botao botao--perigo" id="apagar-selecionadas" disabled><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>Apagar</button>
+        <button type="button" class="botao botao--fantasma" id="cancelar-selecao">Cancelar</button>
       </div>
     </div>
   </div>
@@ -295,7 +303,7 @@
       </div>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--primario" id="quem-salvar">Salvar</button>
-        <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
+        <button type="button" class="botao botao--fantasma" data-fechar>Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -320,7 +328,7 @@
     </div>
     <div class="dialogo__acoes">
       <button type="button" class="botao botao--primario" id="marcar-continuar">Continuar</button>
-      <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
+      <button type="button" class="botao botao--fantasma" data-fechar>Cancelar</button>
     </div>
   </dialog>
 
@@ -332,7 +340,7 @@
       <p class="campo__erro" id="escolha-erro" role="alert"></p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--primario" id="escolha-salvar"></button>
-        <button type="button" class="botao botao--secundario" data-fechar>Cancelar</button>
+        <button type="button" class="botao botao--fantasma" data-fechar>Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -341,8 +349,8 @@
     <span class="texto-suave texto-pequeno">Drive Fotos · versão <span id="versao"></span></span>
   </footer>
 
-  <button type="button" class="botao botao--secundario inicio" id="ir-ao-inicio" aria-label="Ir para o início" title="Ir para o início" hidden>
-    <svg class="voltar__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
+  <button type="button" class="botao botao--secundario botao--so-icone inicio" id="ir-ao-inicio" aria-label="Ir para o início" title="Ir para o início" hidden>
+    <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
   </button>
 
   <aside class="uso" id="uso" aria-label="Armazenamento" hidden>
@@ -443,7 +451,7 @@
       <p class="campo__erro" id="renomear-erro" hidden></p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--primario" id="renomear-salvar">Salvar</button>
-        <button type="button" class="botao botao--secundario" id="renomear-cancelar">Cancelar</button>
+        <button type="button" class="botao botao--fantasma" id="renomear-cancelar">Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -462,7 +470,7 @@
       <p class="campo__erro" id="apagar-erro" role="alert" hidden></p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--perigo" id="apagar-confirmar" autofocus>Apagar foto</button>
-        <button type="button" class="botao botao--secundario" id="apagar-cancelar">Cancelar</button>
+        <button type="button" class="botao botao--fantasma" id="apagar-cancelar">Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -475,7 +483,7 @@
       <p class="campo__erro" id="apagar-selecao-erro" role="alert" hidden></p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--perigo" id="apagar-selecao-confirmar"></button>
-        <button type="button" class="botao botao--secundario" id="apagar-selecao-cancelar">Cancelar</button>
+        <button type="button" class="botao botao--fantasma" id="apagar-selecao-cancelar">Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -539,7 +547,7 @@
       <p class="texto-suave">Os nomes que você deu em Pessoas também somem, porque ainda ficam só neste navegador. Já estamos trabalhando para guardar tudo junto das fotos.</p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--perigo" value="sair">Sair e apagar o token</button>
-        <button type="submit" class="botao botao--secundario" value="cancelar" autofocus>Cancelar</button>
+        <button type="submit" class="botao botao--fantasma" value="cancelar" autofocus>Cancelar</button>
       </div>
     </form>
   </dialog>
@@ -560,7 +568,7 @@
       <p class="texto-suave texto-pequeno">O token fica guardado só neste navegador.</p>
       <div class="pilha">
         <button type="submit" class="botao botao--primario" id="login-entrar">Entrar</button>
-        <button type="button" class="botao botao--secundario" id="login-cancelar" hidden>Cancelar</button>
+        <button type="button" class="botao botao--fantasma" id="login-cancelar" hidden>Cancelar</button>
       </div>
     </form>
   </dialog>
