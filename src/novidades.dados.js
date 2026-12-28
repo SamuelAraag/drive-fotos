@@ -1,5 +1,14 @@
 export const NOVIDADES = [
   {
+    versao: '1.24.0',
+    quando: '2026-12-28T08:00',
+    titulo: 'Juntar várias pessoas',
+    mudancas: [
+      'Em Juntar com outra, dá para marcar mais de uma pessoa e juntar todas de uma vez. O app mostra qual nome fica antes de juntar, e Desfazer separa todas de novo.',
+      'A mesma janela tem um campo para procurar pelo nome. Quem você já marcou continua marcado quando a busca muda.',
+    ],
+  },
+  {
     versao: '1.23.0',
     quando: '2026-12-27T20:00',
     titulo: 'Pessoas',
