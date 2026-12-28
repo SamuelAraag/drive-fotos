@@ -3377,16 +3377,46 @@ body.modo-selecao .dia__selecao {
 
 .duvida__outros {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
   gap: var(--e1);
   margin: var(--e1) 0 var(--e2);
 }
 
-.duvida__outros img {
+.duvida__tirar {
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--e2);
+  background: var(--trilho);
+  color: var(--texto);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.duvida__tirar:disabled {
+  cursor: default;
+}
+
+.duvida__tirar img {
+  display: block;
   width: 100%;
   height: auto;
   border-radius: var(--e2);
-  background: var(--trilho);
+}
+
+.duvida__tirar .icone {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  width: 18px;
+  height: 18px;
+  padding: 3px;
+  border-radius: 50%;
+  background: var(--fundo);
+  stroke-width: 3;
 }
 
 .duvida__nome,

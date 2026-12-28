@@ -32,6 +32,7 @@ let conferidaEm = 0;
 let desenhoAdiado = null;
 let perguntas = null;
 let perguntaAberta = null;
+let perguntaMantida = null;
 let respondendo = false;
 let salvando = false;
 let rolagemDaLista = 0;
@@ -261,30 +262,67 @@ function duvidasAbertas() {
   return perguntas;
 }
 
+function botaoDeTirar(pessoa, rosto) {
+  const botao = criar('button', 'duvida__tirar');
+  botao.type = 'button';
+  botao.dataset.chave = rosto.id;
+  botao.dataset.pessoa = pessoa.id;
+  botao.title = 'Tirar este rosto';
+  botao.setAttribute('aria-label', `Tirar este rosto de ${nomeDe(pessoa)}`);
+  botao.append(imagemDo(rosto.id));
+  botao.insertAdjacentHTML('beforeend', '<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>');
+  return botao;
+}
+
+async function tirarDaDuvida(botao) {
+  if (respondendo || salvando || !perguntaAberta) return;
+  const pessoa = acervo.acharPessoa(botao.dataset.pessoa);
+  const rosto = botao.dataset.chave;
+  if (!pessoa?.rostos[rosto]) return;
+  const irmaos = [...botao.parentElement.children];
+  const vizinho = (irmaos[irmaos.indexOf(botao) + 1] ?? irmaos[irmaos.indexOf(botao) - 1])?.dataset.chave;
+  await comTrava([...botoesDe('duvida-par'), ...botoesDe('duvida-acoes')], async () => {
+    await animar(botao, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], 180, 'ease-in');
+    perguntaMantida = perguntaAberta;
+    await mudar([{ tipo: 'separar', pessoa: pessoa.id, rostos: [rosto], nova: logica.novoId() }], `Rosto tirado de ${nomeDe(pessoa)}. Ele virou outra pessoa, sem nome.`);
+  });
+  const proximo = botoesDe('duvida-par').find((outro) => outro.dataset.chave === vizinho);
+  (proximo ?? $('duvida-titulo')).focus({ preventScroll: true });
+}
+
+function filaDeDuvidas() {
+  const fila = duvidasAbertas();
+  if (!perguntaMantida || !acervo.acharPessoa(perguntaMantida.a) || !acervo.acharPessoa(perguntaMantida.b)) return fila;
+  const par = logica.chaveDoPar(perguntaMantida.a, perguntaMantida.b);
+  return [perguntaMantida, ...fila.filter(({ a, b }) => logica.chaveDoPar(a, b) !== par)];
+}
+
 function ladoDaDuvida(pessoa) {
   const lado = criar('div', 'duvida__lado');
   const capa = imagemDa(pessoa, `Rosto de ${nomeDe(pessoa)}`);
   capa.className = 'duvida__capa';
   const outros = criar('div', 'duvida__outros');
   const demais = rostosDe(pessoa).filter((rosto) => rosto.id !== pessoa.capa?.rosto);
-  outros.append(...demais.slice(0, 4).map((rosto) => imagemDo(rosto.id)));
+  outros.append(...demais.slice(0, 4).map((rosto) => botaoDeTirar(pessoa, rosto)));
   lado.append(capa, outros, criar('p', 'duvida__nome', nomeDe(pessoa)), criar('p', 'texto-suave texto-pequeno', resumoDe(pessoa)));
   return lado;
 }
 
 function desenharDuvida() {
-  const fila = duvidasAbertas();
+  const fila = filaDeDuvidas();
   perguntaAberta = fila[0] ?? null;
   $('duvida-acoes').hidden = !perguntaAberta;
   $('duvida-par').hidden = !perguntaAberta;
   $('duvida-titulo').textContent = perguntaAberta ? 'É a mesma pessoa?' : 'Sem dúvidas por enquanto';
   $('duvida-conta').textContent = perguntaAberta ? contar(fila.length, 'pergunta', 'perguntas') : '';
+  $('duvida-ajuda').textContent = '';
   if (!perguntaAberta) {
     $('duvida-nota').textContent = 'Você ainda pode juntar ou separar rostos abrindo uma pessoa.';
     return;
   }
   $('duvida-nota').textContent = perguntaAberta.idades ? 'As fotos são de épocas distantes. Pode ser a mesma pessoa em outra idade.' : '';
   $('duvida-par').replaceChildren(ladoDaDuvida(acervo.acharPessoa(perguntaAberta.a)), ladoDaDuvida(acervo.acharPessoa(perguntaAberta.b)));
+  if ($('duvida-par').querySelector('.duvida__tirar')) $('duvida-ajuda').textContent = 'Algum rosto pequeno é de outra pessoa? Toque nele para tirar do grupo.';
 }
 
 const vigiaDoFim = new IntersectionObserver(
@@ -680,6 +718,7 @@ export function desenhar() {
   const chave = `${parte} ${pessoa?.id ?? ''}`;
   const mesmaParte = parteAtual === chave;
   const antes = mesmaParte ? posicoes() : new Map();
+  if (!mesmaParte) perguntaMantida = null;
   if (pessoa) desenharPessoa(pessoa);
   else papel.fechar();
   if (parte === 'pessoas-lista') desenharLista();
@@ -786,8 +825,9 @@ async function alternarAnalise() {
 
 async function responder(resposta) {
   const pergunta = perguntaAberta;
-  if (respondendo || !pergunta) return;
+  if (respondendo || salvando || !pergunta) return;
   respondendo = true;
+  perguntaMantida = null;
   const botoes = [...$('duvida-acoes').querySelectorAll('button')];
   const focado = document.activeElement;
   for (const botao of botoes) botao.disabled = true;
@@ -1235,6 +1275,10 @@ function ligarTela() {
     evento.preventDefault();
     await fecharAvulsas();
   }));
+  $('duvida-par').addEventListener('click', protegido(async (evento) => {
+    const botao = evento.target.closest('.duvida__tirar');
+    if (botao) await tirarDaDuvida(botao);
+  }));
   $('duvida-acoes').addEventListener('click', protegido(async (evento) => {
     const resposta = evento.target.closest('button')?.dataset.resposta;
     if (resposta) await responder(resposta);
@@ -1380,6 +1424,7 @@ export async function sair() {
   clearTimeout(desenhoAdiado);
   perguntas = null;
   perguntaAberta = null;
+  perguntaMantida = null;
   parteAtual = null;
   papel.fechar();
   rolagemDaLista = 0;

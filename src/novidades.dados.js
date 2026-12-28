@@ -7,6 +7,7 @@ export const NOVIDADES = [
       'Em Falta dar nome, as pessoas carregam aos poucos, conforme você rola a tela.',
       'Os rostos que apareceram em uma foto só começam fechados e só carregam quando você abre a lista.',
       'Em Juntar com outra, quem já tem nome aparece primeiro.',
+      'Em É a mesma pessoa?, dá para tirar um rosto pequeno que entrou no grupo errado antes de responder.',
     ],
   },
   {
