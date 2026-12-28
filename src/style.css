@@ -3195,6 +3195,16 @@ body.modo-selecao .dia__selecao {
   font-size: 0.75rem;
   font-weight: 600;
   line-height: 22px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+@media (max-width: 359px) {
+  .pessoa-cartao__falta {
+    top: 0;
+    left: 0;
+    padding: 0 var(--e1);
+  }
 }
 
 .pessoa-cartao--falta::after {
