@@ -687,13 +687,45 @@ let nomeAoAbrir = '';
 const celular = matchMedia('(max-width: 560px)');
 const abreEmFolha = (dialogo) => celular.matches && dialogo.classList.contains('dialogo--folha');
 
+const FOLGA_NA_FOLHA = 8;
+const MENOR_TECLADO = 120;
+let telaSemTeclado = { largura: 0, altura: 0 };
+
+function mostrarCampoEmFoco(dialogo) {
+  const campo = document.activeElement;
+  if (!campo?.matches('input') || !dialogo.contains(campo)) return;
+  const doCampo = campo.getBoundingClientRect();
+  const topo = (campo.labels?.[0] ?? campo).getBoundingClientRect().top - dialogo.getBoundingClientRect().top - FOLGA_NA_FOLHA;
+  const base = doCampo.bottom + FOLGA_NA_FOLHA - dialogo.querySelector('.dialogo__acoes').getBoundingClientRect().top;
+  if (topo < 0) dialogo.scrollTop += topo;
+  else if (base > 0) dialogo.scrollTop += Math.min(base, topo);
+}
+
 function acompanharTeclado() {
-  const { height, offsetTop, scale } = visualViewport;
-  const teclado = scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - height - offsetTop));
-  for (const id of ['quem', 'escolha']) $(id).style.setProperty('--teclado', `${teclado}px`);
+  if (!window.visualViewport) return;
+  const { width, height, offsetTop, scale } = visualViewport;
+  const ampliada = scale > 1.01;
+  if (!ampliada) {
+    const largura = Math.round(width);
+    telaSemTeclado = { largura, altura: largura === telaSemTeclado.largura ? Math.max(telaSemTeclado.altura, height) : height };
+  }
+  const comTeclado = !ampliada && telaSemTeclado.altura - height > MENOR_TECLADO;
+  for (const id of ['quem', 'escolha']) {
+    const dialogo = $(id);
+    dialogo.classList.toggle('dialogo--com-teclado', comTeclado);
+    if (ampliada) {
+      dialogo.style.removeProperty('--folha-base');
+      dialogo.style.removeProperty('--folha-altura');
+    } else {
+      dialogo.style.setProperty('--folha-base', `${offsetTop + height}px`);
+      dialogo.style.setProperty('--folha-altura', `${height}px`);
+    }
+    if (comTeclado && dialogo.open && abreEmFolha(dialogo)) mostrarCampoEmFoco(dialogo);
+  }
 }
 
 function abrirDialogo(dialogo) {
+  acompanharTeclado();
   dialogo.showModal();
   if (abreEmFolha(dialogo)) {
     animar(dialogo, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 400);
@@ -1034,6 +1066,13 @@ function ligarTela() {
   $('quem-nome').addEventListener('input', protegido(digitouNome));
   addEventListener('resize', protegido(() => ($('quem').style.marginTop = '')));
   for (const evento of ['resize', 'scroll']) window.visualViewport?.addEventListener(evento, protegido(acompanharTeclado));
+  for (const id of ['quem', 'escolha']) {
+    $(id).addEventListener('focusin', protegido(() => {
+      acompanharTeclado();
+      setTimeout(protegido(acompanharTeclado), 400);
+    }));
+  }
+  acompanharTeclado();
   $('quem-nome').addEventListener('keydown', protegido(andarNasSugestoes));
   $('quem-lista').addEventListener('mousedown', protegido((evento) => evento.preventDefault()));
   $('quem-lista').addEventListener('click', protegido((evento) => {

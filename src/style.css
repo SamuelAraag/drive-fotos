@@ -3905,12 +3905,20 @@ body.modo-selecao .dia__selecao {
   .dialogo--folha {
     width: 100%;
     max-width: none;
-    max-height: calc(100dvh - var(--e6) - var(--teclado, 0px));
-    margin: auto 0 var(--teclado, 0px);
+    max-height: calc(var(--folha-altura, 100dvh) - var(--e6));
+    inset: var(--folha-base, 100dvh) 0 auto;
+    translate: 0 -100%;
+    margin: 0;
     padding: var(--e5) var(--e4) max(var(--e5), env(safe-area-inset-bottom));
     border-radius: var(--e5) var(--e5) 0 0;
     overscroll-behavior: contain;
-    transition: margin-bottom var(--rapido);
+    transition: top var(--rapido);
+  }
+
+  .dialogo--com-teclado {
+    max-height: calc(var(--folha-altura, 100dvh) - var(--e3));
+    padding: var(--e4) var(--e4) var(--e3);
+    box-shadow: 0 120px 0 var(--superficie);
   }
 
   .dialogo--folha::backdrop {
@@ -3930,6 +3938,12 @@ body.modo-selecao .dia__selecao {
     padding: var(--e2) 0 max(var(--e5), env(safe-area-inset-bottom));
     margin-top: 0;
     background: var(--superficie);
+  }
+
+  .dialogo--com-teclado .dialogo__acoes {
+    bottom: calc(var(--e3) * -1);
+    margin-bottom: calc(var(--e3) * -1);
+    padding-bottom: var(--e3);
   }
 
   .dialogo--folha .dialogo__acoes .botao {
