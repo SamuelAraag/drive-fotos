@@ -1203,6 +1203,27 @@ async function fecharComEfeito() {
   fechando = false;
 }
 
+export async function levarRosto(origem, destino, trocar) {
+  if (!origem?.naturalWidth || !podeAnimar() || !document.startViewTransition) return trocar();
+  const raiz = document.documentElement;
+  raiz.classList.add('levando-rosto');
+  origem.style.viewTransitionName = 'rosto-da-pessoa';
+  try {
+    const transicao = document.startViewTransition(async () => {
+      origem.style.viewTransitionName = '';
+      await trocar();
+      destino.style.viewTransitionName = 'rosto-da-pessoa';
+    });
+    transicao.ready.catch(() => {});
+    await transicao.updateCallbackDone;
+    await transicao.finished;
+  } finally {
+    origem.style.viewTransitionName = '';
+    destino.style.viewTransitionName = '';
+    raiz.classList.remove('levando-rosto');
+  }
+}
+
 export function fecharVisor({ efeito = false } = {}) {
   if (efeito) fecharComEfeito();
   else if ($('visor').open) {

@@ -359,6 +359,8 @@ function passarFoto(sentido, { ate = false } = {}) {
   mostrarAberta();
 }
 
+let indoParaPessoa = false;
+
 function fotoFechada() {
   const id = aberta;
   aberta = null;
@@ -369,7 +371,8 @@ function fotoFechada() {
   if (history.state?.visor) history.back();
   else if (new URLSearchParams(location.search).has('foto')) history.replaceState(history.state, '', enderecoDaFoto(null));
   listaAberta = null;
-  if (id != null) ui.voltarParaAFoto(id);
+  if (id != null && !indoParaPessoa) ui.voltarParaAFoto(id);
+  indoParaPessoa = false;
 }
 
 const fotoAberta = () => fotos?.find((item) => item.id === aberta) ?? null;
@@ -1635,15 +1638,30 @@ async function baixarParaLeitura(item) {
   return (await armazem.ler(sha)) ?? github.lerBlob(sha);
 }
 
-function sairDaFotoPara(rota) {
-  const comHistorico = Boolean(history.state?.visor);
-  const ir = () => {
-    if (location.hash !== rota) location.hash = rota;
-    pessoas.irParaOTopo();
-  };
-  if (comHistorico) window.addEventListener('popstate', () => setTimeout(ir), { once: true });
-  ui.fecharVisor();
-  if (!comHistorico) ir();
+let saindoDaFoto = false;
+
+async function sairDaFotoPara(rota, rosto) {
+  if (saindoDaFoto) return;
+  saindoDaFoto = true;
+  try {
+    await ui.levarRosto(rosto, document.getElementById('pessoa-capa'), async () => {
+      if (location.hash !== rota) {
+        const endereco = new URL(enderecoDaFoto(null), location.href);
+        endereco.hash = rota;
+        if (history.state?.visor) history.replaceState(null, '', endereco);
+        else history.pushState(null, '', endereco);
+      }
+      indoParaPessoa = ui.visorAberto();
+      ui.fecharVisor();
+      aplicarRota();
+      document.getElementById('pessoa-nome').focus({ preventScroll: true });
+      scrollTo(0, 0);
+      pessoas.irParaOTopo();
+      await pessoas.capaPronta();
+    });
+  } finally {
+    saindoDaFoto = false;
+  }
 }
 
 pessoas.ligar({

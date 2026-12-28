@@ -556,6 +556,14 @@ export function fotosNaTela() {
   return pessoa ? [...new Set(rostosEmOrdem(pessoa).map((rosto) => rosto.foto.id))] : null;
 }
 
+const LIMITE_DA_CAPA = 250;
+
+export async function capaPronta() {
+  const imagem = $('pessoa-capa').querySelector('img');
+  if (!imagem?.src) return;
+  await Promise.race([imagem.decode().catch(() => {}), new Promise((pronto) => setTimeout(pronto, LIMITE_DA_CAPA))]);
+}
+
 const ESPERAS_DO_TOPO = [0, 80, 200, 400];
 const GESTOS_DE_ROLAGEM = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
 
@@ -597,6 +605,7 @@ export function desenhar() {
   const naLista = parte === 'pessoas-lista';
   requestAnimationFrame(() => scrollTo(0, naLista ? rolagemDaLista : 0));
   $(pessoa ? 'pessoa-nome' : naLista ? 'pessoas-titulo' : 'duvida-titulo').focus({ preventScroll: true });
+  if (document.documentElement.classList.contains('levando-rosto')) return;
   animar($(parte), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 200);
 }
 
@@ -1139,7 +1148,7 @@ function ligarTela() {
     $(id).addEventListener('click', protegido((evento) => {
       const botao = evento.target.closest('[data-pessoa]');
       if (evento.target.closest('[data-adicionar]')) return abrirMarcacao();
-      if (botao) deps.sairDaFotoPara(`${ROTA}/${botao.dataset.pessoa}`);
+      if (botao) return deps.sairDaFotoPara(`${ROTA}/${botao.dataset.pessoa}`, botao.querySelector('img'));
     }));
   }
   marcador.ligar((erro) => {

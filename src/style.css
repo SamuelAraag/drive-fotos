@@ -4369,6 +4369,37 @@ body:has(.faixa--com) {
   }
 }
 
+.levando-rosto::view-transition-old(root),
+.levando-rosto::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: ease;
+}
+
+.levando-rosto::view-transition-group(rosto-da-pessoa) {
+  animation-duration: 420ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.levando-rosto::view-transition-image-pair(rosto-da-pessoa) {
+  overflow: clip;
+  border-radius: var(--raio);
+  animation: rosto-abre 420ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.levando-rosto::view-transition-old(rosto-da-pessoa) {
+  display: none;
+}
+
+.levando-rosto::view-transition-new(rosto-da-pessoa) {
+  animation: none;
+}
+
+@keyframes rosto-abre {
+  from {
+    border-radius: 50%;
+  }
+}
+
 @keyframes luz-da-faixa {
   from {
     transform: translateX(-100%);

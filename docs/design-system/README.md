@@ -39,7 +39,10 @@ As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
 
 1. Toda tela entra em 200 ms, com opacidade e subindo 12 px. Não há ícone girando nessa troca.
 2. A foto que ainda não carregou mostra um bloco com a classe `brilho`. A foto entra com opacidade.
-3. Com movimento reduzido, nada disso anima.
+3. Da foto aberta para a página da pessoa, o rosto tocado cresce em 420 ms até virar o rosto do topo,
+   e o resto da página aparece com opacidade em 260 ms. Sem suporte no navegador, a página entra como
+   no item 1.
+4. Com movimento reduzido, nada disso anima.
 
 ## Papel de parede
 
