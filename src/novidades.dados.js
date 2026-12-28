@@ -1,5 +1,14 @@
 export const NOVIDADES = [
   {
+    versao: '1.25.0',
+    quando: '2026-12-28T08:30',
+    titulo: 'Pessoas em páginas',
+    mudancas: [
+      'Em Falta dar nome, as pessoas aparecem em páginas de 36, com os botões Anterior e Próxima.',
+      'Os rostos que apareceram em uma foto só começam fechados e só carregam quando você abre a lista.',
+    ],
+  },
+  {
     versao: '1.24.0',
     quando: '2026-12-28T08:00',
     titulo: 'Juntar várias pessoas',

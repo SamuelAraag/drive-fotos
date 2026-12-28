@@ -161,10 +161,19 @@
             <p class="texto-suave">Toque em uma pessoa para dizer quem é.</p>
           </div>
           <ul class="pessoas__grade" id="pessoas-sem-nome"></ul>
-          <details class="pessoas__avulsas" id="pessoas-avulsas" open hidden>
+          <nav class="paginas" id="pessoas-sem-nome-paginas" data-lista="pessoas-sem-nome" aria-label="Páginas de quem falta dar nome" hidden>
+            <p class="paginas__texto texto-suave" role="status"></p>
+            <button type="button" class="botao botao--secundario" data-passo="-1">Anterior</button>
+            <button type="button" class="botao botao--secundario" data-passo="1">Próxima</button>
+          </nav>
+          <details class="pessoas__avulsas" id="pessoas-avulsas" hidden>
             <summary><span id="pessoas-avulsas-titulo"></span><svg class="mais__seta" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary>
             <ul class="pessoas__grade" id="pessoas-avulsas-grade"></ul>
-            <button type="button" class="botao botao--secundario" id="pessoas-avulsas-mais">Mostrar mais</button>
+            <nav class="paginas" id="pessoas-avulsas-grade-paginas" data-lista="pessoas-avulsas-grade" aria-label="Páginas dos rostos de uma foto só" hidden>
+              <p class="paginas__texto texto-suave" role="status"></p>
+              <button type="button" class="botao botao--secundario" data-passo="-1">Anterior</button>
+              <button type="button" class="botao botao--secundario" data-passo="1">Próxima</button>
+            </nav>
           </details>
         </section>
       </div>

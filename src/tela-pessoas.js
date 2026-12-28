@@ -9,7 +9,7 @@ const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
 const ROTA_DAS_DUVIDAS = `${ROTA}/duvidas`;
 const TEMPO_DO_RECADO = 8000;
-const AVULSAS_POR_VEZ = 60;
+const PESSOAS_POR_PAGINA = 36;
 const ITENS_NA_ESCOLHA = 200;
 const NOMES_NO_RESUMO = 3;
 const CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -38,7 +38,9 @@ let parteAtual = null;
 let relogio = null;
 let aoDesfazer = null;
 let aoEscolher = null;
-let avulsasVisiveis = AVULSAS_POR_VEZ;
+let avulsas = [];
+let fechandoAvulsas = false;
+const paginadas = new Map();
 const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const enderecos = new Map();
@@ -284,12 +286,55 @@ function desenharDuvida() {
   $('duvida-par').replaceChildren(ladoDaDuvida(acervo.acharPessoa(perguntaAberta.a)), ladoDaDuvida(acervo.acharPessoa(perguntaAberta.b)));
 }
 
-function desenharAvulsas(avulsas) {
+function desenharPagina(id, lista, pagina = paginadas.get(id)?.pagina ?? 0) {
+  const ultima = Math.max(0, Math.ceil(lista.length / PESSOAS_POR_PAGINA) - 1);
+  const atual = Math.min(Math.max(0, pagina), ultima);
+  const inicio = atual * PESSOAS_POR_PAGINA;
+  const visiveis = lista.slice(inicio, inicio + PESSOAS_POR_PAGINA);
+  paginadas.set(id, { lista, pagina: atual });
+  $(id).replaceChildren(...visiveis.map(cartao));
+  const barra = $(`${id}-paginas`);
+  barra.hidden = ultima === 0;
+  const texto = `${(inicio + 1).toLocaleString('pt-BR')} a ${(inicio + visiveis.length).toLocaleString('pt-BR')} de ${lista.length.toLocaleString('pt-BR')}`;
+  const recorte = barra.querySelector('.paginas__texto');
+  if (recorte.textContent !== texto) recorte.textContent = texto;
+  barra.querySelector('[data-passo="-1"]').disabled = atual === 0;
+  barra.querySelector('[data-passo="1"]').disabled = atual === ultima;
+}
+
+function mudarPagina(botao) {
+  const barra = botao.closest('.paginas');
+  const id = barra.dataset.lista;
+  const passo = Number(botao.dataset.passo);
+  const { lista, pagina } = paginadas.get(id);
+  desenharPagina(id, lista, pagina + passo);
+  if (botao.disabled) barra.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
+  const topo = id === 'pessoas-avulsas-grade' ? $('pessoas-avulsas') : $('pessoas-faltam');
+  if (topo.getBoundingClientRect().top < 0) topo.scrollIntoView({ block: 'start', behavior: 'instant' });
+  animar($(id), [{ opacity: 0, transform: `translateX(${passo * 24}px)` }, { opacity: 1, transform: 'none' }], 240);
+}
+
+async function fecharAvulsas() {
+  if (fechandoAvulsas) return;
+  fechandoAvulsas = true;
+  try {
+    await Promise.all(['pessoas-avulsas-grade', 'pessoas-avulsas-grade-paginas'].map((id) => animar($(id), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], 160, 'ease-in')));
+    $('pessoas-avulsas').open = false;
+  } finally {
+    fechandoAvulsas = false;
+  }
+}
+
+function alternouAvulsas() {
+  desenharAvulsas();
+  if ($('pessoas-avulsas').open) animar($('pessoas-avulsas-grade'), [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 240);
+}
+
+function desenharAvulsas() {
   $('pessoas-avulsas').hidden = avulsas.length === 0;
   $('pessoas-avulsas-titulo').textContent = contar(avulsas.length, 'rosto que apareceu em uma foto só', 'rostos que apareceram em uma foto só');
-  const aberta = $('pessoas-avulsas').open;
-  $('pessoas-avulsas-grade').replaceChildren(...(aberta ? avulsas.slice(0, avulsasVisiveis).map(cartao) : []));
-  $('pessoas-avulsas-mais').hidden = avulsas.length <= avulsasVisiveis;
+  if ($('pessoas-avulsas').open) desenharPagina('pessoas-avulsas-grade', avulsas);
+  else $('pessoas-avulsas-grade').replaceChildren();
 }
 
 const HORA = { hour: '2-digit', minute: '2-digit' };
@@ -350,7 +395,7 @@ function desenharLista() {
   const pessoas = (filtro) => lista.filter(filtro).map(({ pessoa }) => pessoa);
   const nomeadas = pessoas(({ pessoa }) => pessoa.nome);
   const semNome = pessoas(({ pessoa, quantas }) => !pessoa.nome && quantas > 1);
-  const avulsas = pessoas(({ pessoa, quantas }) => !pessoa.nome && quantas === 1);
+  avulsas = pessoas(({ pessoa, quantas }) => !pessoa.nome && quantas === 1);
   const naGrade = [...nomeadas, ...semNome];
   const duvidas = pronta ? duvidasAbertas().length : 0;
   $('pessoas-lendo').hidden = pronta || falhou;
@@ -371,8 +416,8 @@ function desenharLista() {
   $('pessoas-faltam').hidden = semNome.length + avulsas.length === 0;
   $('pessoas-faltam-quantas').textContent = (semNome.length + avulsas.length).toLocaleString('pt-BR');
   $('pessoas-sem-nome').hidden = semNome.length === 0;
-  $('pessoas-sem-nome').replaceChildren(...semNome.map(cartao));
-  desenharAvulsas(avulsas);
+  desenharPagina('pessoas-sem-nome', semNome);
+  desenharAvulsas();
 }
 
 function rostoNaPessoa(pessoa, rosto) {
@@ -1175,10 +1220,15 @@ function ligarTela() {
   }));
   $('pessoas-analise-botao').addEventListener('click', protegido(alternarAnalise));
   $('pessoas-de-novo').addEventListener('click', protegido(abrir));
-  $('pessoas-avulsas').addEventListener('toggle', protegido(() => desenharLista()));
-  $('pessoas-avulsas-mais').addEventListener('click', protegido(() => {
-    avulsasVisiveis += AVULSAS_POR_VEZ;
-    desenhar();
+  $('pessoas-avulsas').addEventListener('toggle', protegido(alternouAvulsas));
+  $('pessoas-avulsas').querySelector('summary').addEventListener('click', protegido(async (evento) => {
+    if (!$('pessoas-avulsas').open) return;
+    evento.preventDefault();
+    await fecharAvulsas();
+  }));
+  $('pessoas-faltam').addEventListener('click', protegido((evento) => {
+    const botao = evento.target.closest('[data-passo]');
+    if (botao) mudarPagina(botao);
   }));
   $('duvida-acoes').addEventListener('click', protegido(async (evento) => {
     const resposta = evento.target.closest('button')?.dataset.resposta;
@@ -1328,7 +1378,9 @@ export async function sair() {
   parteAtual = null;
   papel.fechar();
   rolagemDaLista = 0;
-  avulsasVisiveis = AVULSAS_POR_VEZ;
+  avulsas = [];
+  paginadas.clear();
+  $('pessoas-avulsas').open = false;
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
   for (const id of ['quem', 'escolha']) if ($(id).open) $(id).close();
