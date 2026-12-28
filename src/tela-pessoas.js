@@ -547,7 +547,9 @@ async function descreverMarcado(foto, rosto, caixa) {
 const ROSTOS_ADIANTADOS = 4;
 const ESPERA_PARA_ADIANTAR = 600;
 
-function rostoGrandeDe(pessoa) {
+async function rostoGrandeDe(id) {
+  await acervo.preparar();
+  const pessoa = acervo.acharPessoa(id);
   const rosto = pessoa && acervo.rostoPrincipal(pessoa);
   if (!rosto) return null;
   const chave = `grande:${rosto.id}`;
@@ -564,10 +566,11 @@ function rostoGrandeDe(pessoa) {
 
 async function adiantarRostos(foto, pessoas) {
   await new Promise((pronto) => setTimeout(pronto, ESPERA_PARA_ADIANTAR));
-  if (semMovimento.matches || navigator.connection?.saveData) return;
+  if (fotoNoVisor !== foto || semMovimento.matches || navigator.connection?.saveData) return;
+  await acervo.preparar();
   for (const pessoa of pessoas.slice(0, ROSTOS_ADIANTADOS)) {
     if (fotoNoVisor !== foto) return;
-    await rostoGrandeDe(pessoa)?.catch(() => {});
+    await rostoGrandeDe(pessoa.id).catch(() => {});
   }
 }
 
@@ -640,19 +643,25 @@ export function desenhar() {
   animar($(parte), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 200);
 }
 
+export async function aprontar() {
+  if (pronta) return;
+  falhou = false;
+  try {
+    await acervo.preparar();
+    await acervo.aplicarRespostas();
+    pronta = true;
+    perguntas = null;
+  } catch (erro) {
+    console.error(erro);
+    falhou = true;
+  }
+}
+
 export async function abrir() {
   if (!pronta) falhou = false;
   desenhar();
   if (!pronta) {
-    try {
-      await acervo.preparar();
-      await acervo.aplicarRespostas();
-      pronta = true;
-      perguntas = null;
-    } catch (erro) {
-      console.error(erro);
-      falhou = true;
-    }
+    await aprontar();
     desenhar();
   }
   if (pronta) await conferirRepositorio();
@@ -1179,7 +1188,7 @@ function ligarTela() {
     $(id).addEventListener('click', protegido((evento) => {
       const botao = evento.target.closest('[data-pessoa]');
       if (evento.target.closest('[data-adicionar]')) return abrirMarcacao();
-      if (botao) return deps.sairDaFotoPara(`${ROTA}/${botao.dataset.pessoa}`, botao.querySelector('img'), semMovimento.matches ? null : rostoGrandeDe(acervo.acharPessoa(botao.dataset.pessoa)));
+      if (botao) return deps.sairDaFotoPara(`${ROTA}/${botao.dataset.pessoa}`, botao.querySelector('img'), semMovimento.matches ? null : rostoGrandeDe(botao.dataset.pessoa).catch(() => null));
     }));
   }
   marcador.ligar((erro) => {

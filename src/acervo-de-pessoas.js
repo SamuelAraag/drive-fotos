@@ -362,7 +362,7 @@ export async function responder(a, b, resposta) {
   const { chave, em } = anotarResposta(a, b, resposta);
   registro.respostasAplicadas[chave] = em;
   await mudar({ tipo: TIPO_DA_RESPOSTA[resposta], a: a.id, b: b.id, rosto_a: a.capa?.rosto, rosto_b: b.capa?.rosto });
-  anterior.respostas = [chave];
+  if (anterior) anterior.respostas = [chave];
 }
 
 export async function aplicarRespostas() {
@@ -378,7 +378,7 @@ export async function aplicarRespostas() {
   }
   if (novas.length === 0) return 0;
   await mudar(...novas.map(([, mudanca]) => mudanca));
-  anterior.respostas = novas.map(([chave]) => chave);
+  if (anterior) anterior.respostas = novas.map(([chave]) => chave);
   return novas.length;
 }
 

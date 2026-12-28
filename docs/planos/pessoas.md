@@ -90,7 +90,5 @@ a foto do rosto também sair, o app escolhe outro rosto da pessoa.
 
 ## Falta
 
-1. Conferir a gravação na branch `testes` do repositório de dados.
-2. Testar em um celular de verdade.
-3. Avaliar domínio próprio.
-4. Mostrar pessoas na tela inicial, quando houver nomes.
+1. Avaliar domínio próprio.
+2. Mostrar pessoas na tela inicial, quando houver nomes.

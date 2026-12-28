@@ -883,7 +883,7 @@ function render() {
   if (pessoas.naRota()) {
     ui.usarMiniaturas(baixarMiniatura);
     ui.mostrarTela('pessoas');
-    pessoas.abrir();
+    pessoas.abrir().catch((erro) => console.error(erro));
     return;
   }
   if (naTelaSemData()) {
@@ -1643,8 +1643,10 @@ let saindoDaFoto = false;
 async function sairDaFotoPara(rota, rosto, grande) {
   if (saindoDaFoto) return;
   saindoDaFoto = true;
+  const pronto = pessoas.aprontar();
   try {
     await ui.levarRosto(rosto, document.getElementById('pessoa-capa'), async () => {
+      await pronto;
       if (location.hash !== rota) {
         const endereco = new URL(enderecoDaFoto(null), location.href);
         endereco.hash = rota;

@@ -1253,8 +1253,13 @@ export async function levarRosto(origem, destino, trocar, grande) {
     destino.style.visibility = 'hidden';
     await Promise.all([trocar(), new Promise((pronto) => setTimeout(pronto, TEMPOS_DO_ROSTO.para))]);
     const quadro = destino.getBoundingClientRect();
+    const clareou = terminou(animar(sombra, [{ opacity: 1 }, { opacity: 0 }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'ease-in-out', fill: 'forwards' }));
+    if (quadro.width === 0) {
+      animar(rosto, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease', fill: 'forwards' });
+      await clareou;
+      return;
+    }
     const raio = parseFloat(getComputedStyle(destino).borderRadius) * (lado / quadro.width);
-    animar(sombra, [{ opacity: 1 }, { opacity: 0 }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'ease-in-out', fill: 'forwards' });
     await terminou(animar(rosto, [{ transform: 'none', borderRadius: '24px' }, { transform: situar(quadro), borderRadius: `${raio}px` }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' }));
   } finally {
     origem.style.visibility = '';
