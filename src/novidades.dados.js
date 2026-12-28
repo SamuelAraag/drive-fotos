@@ -2,10 +2,11 @@ export const NOVIDADES = [
   {
     versao: '1.25.0',
     quando: '2026-12-28T08:30',
-    titulo: 'Pessoas em páginas',
+    titulo: 'Tela Pessoas mais leve',
     mudancas: [
-      'Em Falta dar nome, as pessoas aparecem em páginas de 36, com os botões Anterior e Próxima.',
+      'Em Falta dar nome, as pessoas carregam aos poucos, conforme você rola a tela.',
       'Os rostos que apareceram em uma foto só começam fechados e só carregam quando você abre a lista.',
+      'Em Juntar com outra, quem já tem nome aparece primeiro.',
     ],
   },
   {

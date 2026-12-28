@@ -3134,30 +3134,12 @@ body.modo-selecao .dia__selecao {
   margin-top: var(--e3);
 }
 
-.paginas {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--e2);
+.pessoas__fim {
+  height: 1px;
 }
 
-.paginas[hidden] {
+.pessoas__fim[hidden] {
   display: none;
-}
-
-.paginas__texto {
-  margin-right: auto;
-  font-variant-numeric: tabular-nums;
-}
-
-.pessoas__avulsas .paginas {
-  margin-top: var(--e4);
-}
-
-#pessoas-faltam,
-#pessoas-avulsas {
-  scroll-margin-top: var(--e4);
 }
 
 .faltam {
@@ -4123,14 +4105,6 @@ body.modo-selecao .dia__selecao {
 @media (max-width: 560px) {
   .pessoas__grade {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-
-  .paginas__texto {
-    flex: 1 0 100%;
-  }
-
-  .paginas .botao {
-    flex: 1;
   }
 
   .leitura {

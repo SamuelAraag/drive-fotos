@@ -9,7 +9,8 @@ const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
 const ROTA_DAS_DUVIDAS = `${ROTA}/duvidas`;
 const TEMPO_DO_RECADO = 8000;
-const PESSOAS_POR_PAGINA = 36;
+const PESSOAS_POR_VEZ = 36;
+const DISTANCIA_DO_FIM = 800;
 const ITENS_NA_ESCOLHA = 200;
 const NOMES_NO_RESUMO = 3;
 const CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)';
@@ -40,7 +41,7 @@ let aoDesfazer = null;
 let aoEscolher = null;
 let avulsas = [];
 let fechandoAvulsas = false;
-const paginadas = new Map();
+const emLotes = new Map();
 const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const enderecos = new Map();
@@ -286,39 +287,46 @@ function desenharDuvida() {
   $('duvida-par').replaceChildren(ladoDaDuvida(acervo.acharPessoa(perguntaAberta.a)), ladoDaDuvida(acervo.acharPessoa(perguntaAberta.b)));
 }
 
-function desenharPagina(id, lista, pagina = paginadas.get(id)?.pagina ?? 0) {
-  const ultima = Math.max(0, Math.ceil(lista.length / PESSOAS_POR_PAGINA) - 1);
-  const atual = Math.min(Math.max(0, pagina), ultima);
-  const inicio = atual * PESSOAS_POR_PAGINA;
-  const visiveis = lista.slice(inicio, inicio + PESSOAS_POR_PAGINA);
-  paginadas.set(id, { lista, pagina: atual });
-  $(id).replaceChildren(...visiveis.map(cartao));
-  const barra = $(`${id}-paginas`);
-  barra.hidden = ultima === 0;
-  const texto = `${(inicio + 1).toLocaleString('pt-BR')} a ${(inicio + visiveis.length).toLocaleString('pt-BR')} de ${lista.length.toLocaleString('pt-BR')}`;
-  const recorte = barra.querySelector('.paginas__texto');
-  if (recorte.textContent !== texto) recorte.textContent = texto;
-  barra.querySelector('[data-passo="-1"]').disabled = atual === 0;
-  barra.querySelector('[data-passo="1"]').disabled = atual === ultima;
+const vigiaDoFim = new IntersectionObserver(
+  (entradas) => {
+    try {
+      for (const { isIntersecting: perto, target: fim } of entradas) if (perto) carregarMais(fim.dataset.lista);
+    } catch (erro) {
+      console.error(erro);
+    }
+  },
+  { rootMargin: `0px 0px ${DISTANCIA_DO_FIM}px 0px` },
+);
+
+function vigiarFim(id) {
+  const { lista, quantas } = emLotes.get(id);
+  const fim = $(`${id}-fim`);
+  vigiaDoFim.unobserve(fim);
+  fim.hidden = quantas >= lista.length;
+  if (!fim.hidden) vigiaDoFim.observe(fim);
 }
 
-function mudarPagina(botao) {
-  const barra = botao.closest('.paginas');
-  const id = barra.dataset.lista;
-  const passo = Number(botao.dataset.passo);
-  const { lista, pagina } = paginadas.get(id);
-  desenharPagina(id, lista, pagina + passo);
-  if (botao.disabled) barra.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
-  const topo = id === 'pessoas-avulsas-grade' ? $('pessoas-avulsas') : $('pessoas-faltam');
-  if (topo.getBoundingClientRect().top < 0) topo.scrollIntoView({ block: 'start', behavior: 'instant' });
-  animar($(id), [{ opacity: 0, transform: `translateX(${passo * 24}px)` }, { opacity: 1, transform: 'none' }], 240);
+function desenharLotes(id, lista) {
+  const quantas = emLotes.get(id)?.quantas ?? PESSOAS_POR_VEZ;
+  emLotes.set(id, { lista, quantas });
+  $(id).replaceChildren(...lista.slice(0, quantas).map(cartao));
+  vigiarFim(id);
+}
+
+function carregarMais(id) {
+  const { lista, quantas } = emLotes.get(id);
+  const novos = lista.slice(quantas, quantas + PESSOAS_POR_VEZ).map(cartao);
+  emLotes.set(id, { lista, quantas: quantas + PESSOAS_POR_VEZ });
+  $(id).append(...novos);
+  for (const item of novos) animar(item, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 240);
+  vigiarFim(id);
 }
 
 async function fecharAvulsas() {
   if (fechandoAvulsas) return;
   fechandoAvulsas = true;
   try {
-    await Promise.all(['pessoas-avulsas-grade', 'pessoas-avulsas-grade-paginas'].map((id) => animar($(id), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], 160, 'ease-in')));
+    await animar($('pessoas-avulsas-grade'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], 160, 'ease-in');
     $('pessoas-avulsas').open = false;
   } finally {
     fechandoAvulsas = false;
@@ -326,6 +334,7 @@ async function fecharAvulsas() {
 }
 
 function alternouAvulsas() {
+  emLotes.delete('pessoas-avulsas-grade');
   desenharAvulsas();
   if ($('pessoas-avulsas').open) animar($('pessoas-avulsas-grade'), [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], 240);
 }
@@ -333,7 +342,7 @@ function alternouAvulsas() {
 function desenharAvulsas() {
   $('pessoas-avulsas').hidden = avulsas.length === 0;
   $('pessoas-avulsas-titulo').textContent = contar(avulsas.length, 'rosto que apareceu em uma foto só', 'rostos que apareceram em uma foto só');
-  if ($('pessoas-avulsas').open) desenharPagina('pessoas-avulsas-grade', avulsas);
+  if ($('pessoas-avulsas').open) desenharLotes('pessoas-avulsas-grade', avulsas);
   else $('pessoas-avulsas-grade').replaceChildren();
 }
 
@@ -416,7 +425,7 @@ function desenharLista() {
   $('pessoas-faltam').hidden = semNome.length + avulsas.length === 0;
   $('pessoas-faltam-quantas').textContent = (semNome.length + avulsas.length).toLocaleString('pt-BR');
   $('pessoas-sem-nome').hidden = semNome.length === 0;
-  desenharPagina('pessoas-sem-nome', semNome);
+  desenharLotes('pessoas-sem-nome', semNome);
   desenharAvulsas();
 }
 
@@ -1173,11 +1182,11 @@ function escolherPessoa() {
     .filter((outra) => outra !== pessoa && fotosDe(outra) > 0)
     .map((outra) => ({ outra, dela: logica.perfilDe(outra, acervo.rostos()) }))
     .map((item) => ({ ...item, nota: logica.comparar(perfil.periodos, item.dela.periodos).nota }))
-    .sort((a, b) => b.nota - a.nota);
+    .sort((a, b) => Boolean(b.outra.nome) - Boolean(a.outra.nome) || b.nota - a.nota);
   const achar = (ids) => ids.map(acervo.acharPessoa).filter(Boolean);
   abrirEscolha({
     titulo: 'Juntar com outras pessoas',
-    ajuda: 'Marque uma ou mais. Vale para idades diferentes, como a criança e o adulto. As mais parecidas vêm primeiro.',
+    ajuda: 'Marque uma ou mais. Vale para idades diferentes, como a criança e o adulto. Quem já tem nome vem primeiro.',
     acao: 'Juntar',
     varios: true,
     busca: true,
@@ -1225,10 +1234,6 @@ function ligarTela() {
     if (!$('pessoas-avulsas').open) return;
     evento.preventDefault();
     await fecharAvulsas();
-  }));
-  $('pessoas-faltam').addEventListener('click', protegido((evento) => {
-    const botao = evento.target.closest('[data-passo]');
-    if (botao) mudarPagina(botao);
   }));
   $('duvida-acoes').addEventListener('click', protegido(async (evento) => {
     const resposta = evento.target.closest('button')?.dataset.resposta;
@@ -1379,7 +1384,7 @@ export async function sair() {
   papel.fechar();
   rolagemDaLista = 0;
   avulsas = [];
-  paginadas.clear();
+  emLotes.clear();
   $('pessoas-avulsas').open = false;
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
