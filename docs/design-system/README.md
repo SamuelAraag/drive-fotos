@@ -75,3 +75,11 @@ desenhado para o app, no mesmo traço. A licença está em `lucide-licenca.txt`.
 ## Como manter
 
 Botão novo ou tipo novo entra nesta tabela e na página no mesmo PR que muda o app.
+
+## Troca de pergunta
+
+Em "É a mesma pessoa?", a resposta "Mesma pessoa" leva os dois rostos para o centro, e o segundo se
+desfaz no primeiro. O que saiu continua fora da tela até a próxima pergunta estar pronta, com os rostos
+já carregados. Se passar de 350 ms, ondas saem do rosto e o texto diz "Juntando os rostos...". Nas outras
+respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o texto muda. O código fica em
+`src/troca-de-duvida.js`, usado pela tela de dúvidas e pela folha da tela inicial.

@@ -4,6 +4,7 @@ import * as logica from './pessoas.js';
 import * as marcador from './marcar-rosto.js';
 import * as papel from './papel-de-parede.js';
 import { vetorParaTexto } from './pessoas-arquivos.js';
+import { trocarPar } from './troca-de-duvida.js';
 
 const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
@@ -47,6 +48,7 @@ const emLotes = new Map();
 const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const enderecos = new Map();
+const MAIOR_ESPERA_DO_ROSTO = 4000;
 
 export const naRota = () => location.hash === ROTA || location.hash.startsWith(`${ROTA}/`);
 
@@ -84,13 +86,28 @@ const vigia = new IntersectionObserver(
   { rootMargin: '300px' },
 );
 
+async function enderecoDoRosto(rosto) {
+  if (!enderecos.has(rosto)) enderecos.set(rosto, acervo.recorteDe(rosto).then((recorte) => URL.createObjectURL(recorte)));
+  const espera = enderecos.get(rosto);
+  espera.endereco = await espera;
+  return espera.endereco;
+}
+
+async function adiantarRosto(rosto) {
+  try {
+    const imagem = new Image();
+    imagem.src = await enderecoDoRosto(rosto);
+    await imagem.decode();
+  } catch (erro) {
+    console.error(erro);
+    enderecos.delete(rosto);
+  }
+}
+
 async function carregarRosto(imagem) {
   const { rosto } = imagem.dataset;
   try {
-    if (!enderecos.has(rosto)) enderecos.set(rosto, acervo.recorteDe(rosto).then((recorte) => URL.createObjectURL(recorte)));
-    const espera = enderecos.get(rosto);
-    imagem.src = await espera;
-    espera.endereco = imagem.src;
+    imagem.src = await enderecoDoRosto(rosto);
     await imagem.decode().catch(() => {});
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   } catch (erro) {
@@ -886,33 +903,37 @@ async function alternarAnalise() {
   await andamento;
 }
 
+async function prepararProxima() {
+  const proxima = filaDeDuvidas()[0];
+  if (!proxima) return;
+  const capas = [proxima.a, proxima.b].map((id) => acervo.acharPessoa(id)?.capa?.rosto).filter(Boolean);
+  await Promise.race([Promise.all(capas.map(adiantarRosto)), new Promise((pronto) => setTimeout(pronto, MAIOR_ESPERA_DO_ROSTO))]);
+}
+
+async function guardarResposta(pergunta, resposta) {
+  const [uma, outra] = [acervo.acharPessoa(pergunta.a), acervo.acharPessoa(pergunta.b)];
+  const textos = { mesma: uma && `Tudo junto em ${nomeDe(uma)}.`, diferentes: 'Marcadas como pessoas diferentes.', pular: 'O app não pergunta mais sobre essas duas.' };
+  if (uma && outra) await acervo.responder(uma, outra, resposta);
+  perguntas = null;
+  await prepararProxima();
+  return () => {
+    desenhar();
+    if (!uma || !outra) return;
+    atualizarNaFoto();
+    avisar(textos[resposta]);
+  };
+}
+
 async function responder(resposta) {
   const pergunta = perguntaAberta;
   if (respondendo || salvando || !pergunta) return;
   respondendo = true;
   perguntaMantida = null;
-  const botoes = [...$('duvida-acoes').querySelectorAll('button')];
   const focado = document.activeElement;
+  const botoes = [...botoesDe('duvida-acoes'), ...botoesDe('duvida-par')];
   for (const botao of botoes) botao.disabled = true;
   try {
-    const [a, b] = $('duvida-par').children;
-    if (resposta === 'mesma') {
-      const distancia = (b.getBoundingClientRect().left - a.getBoundingClientRect().left) / 2;
-      await Promise.all([
-        animar(a, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${distancia}px)`, opacity: 0 }], 240),
-        animar(b, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-distancia}px)`, opacity: 0 }], 240),
-      ]);
-    } else await animar($('duvida-par'), [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-32px)', opacity: 0 }], 200, 'ease-in');
-    const [uma, outra] = [acervo.acharPessoa(pergunta.a), acervo.acharPessoa(pergunta.b)];
-    if (!uma || !outra) {
-      perguntas = null;
-      desenhar();
-    } else {
-      const textos = { mesma: `Tudo junto em ${nomeDe(uma)}.`, diferentes: 'Marcadas como pessoas diferentes.', pular: 'O app não pergunta mais sobre essas duas.' };
-      await acervo.responder(uma, outra, resposta);
-      mostrarMudanca(textos[resposta]);
-    }
-    animar($('duvida-par'), [{ transform: 'translateX(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
+    await trocarPar($('duvida-par'), resposta, () => guardarResposta(pergunta, resposta));
   } finally {
     respondendo = false;
     for (const botao of botoes) botao.disabled = false;
