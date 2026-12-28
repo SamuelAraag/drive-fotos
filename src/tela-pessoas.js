@@ -35,8 +35,7 @@ let parteAtual = null;
 let relogio = null;
 let aoEscolher = null;
 let avulsasVisiveis = AVULSAS_POR_VEZ;
-let brilho = null;
-const TEMPO_DO_BRILHO = 4500;
+const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const puladas = new Set();
 const enderecos = new Map();
@@ -230,12 +229,6 @@ function cartao(pessoa) {
   return item;
 }
 
-function brilhar() {
-  clearTimeout(brilho);
-  $('pessoas-faltam').classList.add('faltam--brilha');
-  brilho = setTimeout(() => $('pessoas-faltam').classList.remove('faltam--brilha'), TEMPO_DO_BRILHO);
-}
-
 function duvidasAbertas() {
   perguntas ??= logica.perguntas(acervo.estado(), acervo.rostos());
   return perguntas.filter((pergunta) => !puladas.has(chaveDo(pergunta)));
@@ -350,6 +343,7 @@ function desenharLista() {
       : 'Depois da análise, as fotos de cada pessoa aparecem juntas aqui.';
   $('pessoas-grade').hidden = nomeadas.length === 0;
   $('pessoas-grade').replaceChildren(...nomeadas.map(cartao));
+  $('pessoas-faltam').style.setProperty('--fase', `${-Math.round(performance.now() % CICLO_DA_LUZ)}ms`);
   $('pessoas-faltam').hidden = semNome.length + avulsas.length === 0;
   $('pessoas-faltam-quantas').textContent = (semNome.length + avulsas.length).toLocaleString('pt-BR');
   $('pessoas-sem-nome').hidden = semNome.length === 0;
@@ -561,7 +555,6 @@ export function desenhar() {
   }
   parteAtual = chave;
   const naLista = parte === 'pessoas-lista';
-  if (naLista && pronta) brilhar();
   requestAnimationFrame(() => scrollTo(0, naLista ? rolagemDaLista : 0));
   $(pessoa ? 'pessoa-nome' : naLista ? 'pessoas-titulo' : 'duvida-titulo').focus({ preventScroll: true });
   animar($(parte), [{ opacity: 0, transform: `translateX(${naLista ? -24 : 24}px)` }, { opacity: 1, transform: 'none' }], 300);
@@ -575,7 +568,6 @@ export async function abrir() {
     await acervo.preparar();
     pronta = true;
     perguntas = null;
-    if (parteAtual?.startsWith('pessoas-lista')) brilhar();
   } catch (erro) {
     console.error(erro);
     falhou = true;
