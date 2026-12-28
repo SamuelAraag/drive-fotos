@@ -1145,32 +1145,33 @@ function abrirNome() {
 const parDe = (fica, sai) => ({ tipo: 'juntar', a: fica.id, b: sai.id, rosto_a: fica.capa?.rosto, rosto_b: sai.capa?.rosto });
 
 function retratoDa(pessoa) {
-  const lado = criar('div', 'duvida__lado');
-  const capa = imagemDa(pessoa, `Rosto de ${nomeDe(pessoa)}`);
-  capa.className = 'duvida__capa';
-  lado.append(capa, criar('p', 'duvida__nome', nomeDe(pessoa)), criar('p', 'texto-suave texto-pequeno', resumoDe(pessoa)));
+  const lado = criar('div', 'alerta__pessoa');
+  const capa = imagemDa(pessoa, '');
+  capa.className = 'alerta__rosto';
+  lado.append(capa, criar('p', 'alerta__nome', nomeDe(pessoa)));
   return lado;
 }
 
 function textoDosDiferentes(fica, diferentes) {
-  if (diferentes.length > 1) return `Estas ${diferentes.length} pessoas são bem diferentes de ${nomeDe(fica)}. Confira antes de juntar.`;
-  const [outra] = diferentes;
-  const juntas = logica.fotosJuntas(logica.perfilDe(fica, acervo.rostos()), logica.perfilDe(outra, acervo.rostos()));
-  const naFoto = juntas > 0 ? ` Os dois rostos aparecem juntos em ${contar(juntas, 'foto', 'fotos')}.` : '';
-  return `${nomeDe(outra)} e ${nomeDe(fica)} podem não ser a mesma pessoa.${naFoto}`;
+  if (diferentes.length > 1) return `Não se parecem com ${nomeDe(fica)}. Confira antes de juntar.`;
+  const juntas = logica.fotosJuntas(logica.perfilDe(fica, acervo.rostos()), logica.perfilDe(diferentes[0], acervo.rostos()));
+  if (juntas > 0) return `Aparecem juntos em ${contar(juntas, 'foto', 'fotos')}. Devem ser duas pessoas.`;
+  return 'Só junte se for a mesma pessoa em outra idade.';
 }
 
 async function podeJuntar(fica, saem) {
   const diferentes = logica.muitoDiferentes(fica, saem, acervo.rostos());
   if (diferentes.length === 0) return true;
   const varias = diferentes.length > 1;
+  const resto = diferentes.length - ROSTOS_NO_AVISO;
+  $('diferentes-titulo').textContent = varias ? `${diferentes.length} pessoas são bem diferentes` : 'Os rostos são bem diferentes';
   $('diferentes-texto').textContent = textoDosDiferentes(fica, diferentes);
-  $('diferentes-rostos').classList.toggle('duvida__par--varias', varias);
+  $('diferentes-rostos').classList.toggle('alerta__rostos--varios', varias);
   $('diferentes-rostos').replaceChildren(...(varias ? diferentes.slice(0, ROSTOS_NO_AVISO) : [diferentes[0], fica]).map(retratoDa));
-  $('diferentes-resto').textContent = diferentes.length > ROSTOS_NO_AVISO ? `E mais ${diferentes.length - ROSTOS_NO_AVISO}.` : '';
+  if (resto > 0) $('diferentes-rostos').append(criar('p', 'alerta__resto texto-suave', `E mais ${resto}`));
   const resposta = new Promise((resolver) => (aoConferirDiferentes = resolver));
   abrirDialogo($('diferentes'));
-  $('diferentes-titulo').focus({ preventScroll: true });
+  $('diferentes-voltar').focus({ preventScroll: true });
   return resposta;
 }
 

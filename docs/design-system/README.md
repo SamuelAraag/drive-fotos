@@ -35,6 +35,15 @@ teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão
 
 As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
 
+## Aviso
+
+A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de uma ação que costuma ser engano.
+
+1. O sinal de atenção vem no topo, em âmbar (`--atencao`), acima do título. Tudo fica centralizado.
+2. O texto é uma frase curta com o motivo. O que a imagem já mostra não vira texto.
+3. O botão principal é o seguro, à esquerda, e recebe o foco. Seguir mesmo assim fica à direita, sem destaque.
+4. Usa `role="alertdialog"`. Hoje vale para juntar rostos muito diferentes, com o sinal de diferente entre os dois.
+
 ## Entrada das telas
 
 1. Toda tela entra em 200 ms, com opacidade e subindo 12 px. Não há ícone girando nessa troca.
