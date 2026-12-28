@@ -1,5 +1,15 @@
 export const NOVIDADES = [
   {
+    versao: '1.29.0',
+    quando: '2026-12-28T16:14',
+    titulo: 'Pessoas prontas em todos os aparelhos',
+    mudancas: [
+      'A análise dos rostos agora fica guardada no seu repositório privado. Os outros aparelhos recebem tudo pronto, sem ler as fotos de novo.',
+      'Quem já analisou só precisa abrir Pessoas uma vez no navegador em que fez a análise e esperar cerca de um minuto.',
+      'Se a análise ainda não chegou, o aviso em Pessoas explica o que fazer.',
+    ],
+  },
+  {
     versao: '1.28.0',
     quando: '2026-12-28T13:54',
     titulo: 'Juntar com outra começa pela busca',

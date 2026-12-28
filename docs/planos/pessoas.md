@@ -61,17 +61,24 @@ Os rostos são ligados ao SHA da foto. Mudar a data ou o nome da foto não desfa
 |---|---|
 | `pessoas/pessoas.json` | pessoas, rostos confirmados e sugeridos, rostos escondidos e marcados à mão |
 | `pessoas/rostos/AAAA.json` | posição dos rostos em cada foto analisada |
+| `pessoas/assinaturas/AAAA.json` | assinatura (vetor) de cada rosto, na mesma ordem de `rostos` |
 
-O vetor, que é a descrição numérica do rosto, nunca vai para o repositório. Ele fica só no navegador
-que analisou a foto.
+O vetor, que é a descrição numérica do rosto, fica no repositório de dados, que é privado. Decisão de
+2026-12-28: antes ele ficava só no navegador que analisou, e cada aparelho novo precisava ler tudo de novo.
+O repositório de dados não pode ficar público, e nenhum vetor entra neste repositório.
 
-Só grava quando alguém muda alguma coisa em Pessoas: um commit 5 segundos depois da última mudança,
-só com os arquivos que mudaram. A análise sozinha não grava nada. Se outro aparelho gravou antes, o
+Na assinatura, `null` é rosto em que a leitura não achou o que descrever, e texto vazio é rosto que ainda
+falta ler. As assinaturas ficam em arquivos separados para uma versão antiga do app, aberta em outro
+aparelho, não apagar nada ao gravar as posições.
+
+Grava quando alguém muda alguma coisa em Pessoas, quando a análise para ou termina, e ao abrir Pessoas se
+este navegador tiver assinatura que falta no repositório. É um commit 5 segundos depois, só com os
+arquivos que mudaram. Se outro aparelho gravou antes, o
 app lê a versão dele e reaplica as mudanças locais por cima.
 
-Outro aparelho mostra as pessoas sem analisar nada, porque a posição dos rostos vem do arquivo. Para
-reconhecer gente em fotos novas ele precisa dos vetores, então a tela oferece a análise. Enquanto ela
-não termina, nenhum rosto novo é agrupado.
+Outro aparelho mostra as pessoas e reconhece gente em fotos novas sem analisar nada, porque a posição e a
+assinatura dos rostos vêm dos arquivos. Se faltar alguma assinatura, a tela avisa, e nenhum rosto novo é
+agrupado até ela chegar.
 
 A ordem dos rostos em uma foto pode mudar de um aparelho para outro. Ao ler o arquivo, o app compara as
 posições e acerta os ids locais.
