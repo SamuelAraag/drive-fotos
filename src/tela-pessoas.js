@@ -302,7 +302,9 @@ function cartao(pessoa) {
   }
   if (!pessoa.nome) {
     link.classList.add('pessoa-cartao--falta');
-    link.append(criar('span', 'pessoa-cartao__falta', 'Sem nome'));
+    const etiqueta = criar('span', 'pessoa-cartao__falta', contar(fotosDe(pessoa), 'foto', 'fotos'));
+    etiqueta.setAttribute('aria-hidden', 'true');
+    link.append(etiqueta);
   }
   item.append(link);
   return item;
