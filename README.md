@@ -72,7 +72,8 @@ src/rosto.js                   contas da detecção e da comparação
 
 ## Design system
 
-Os tipos de botão, as posições e os ícones estão em `docs/design-system/README.md`. Com o app rodando
+O design system sai de `docs/design-system/README.md`: botões, posições, folhas no celular e ícones.
+Mudou o app, atualiza lá no mesmo PR. Com o app rodando
 localmente, a página com exemplos abre em `http://localhost:8000/docs/design-system/`.
 
 ## Estado

@@ -2289,8 +2289,8 @@ function ligarMenu(idDoBotao, idDoMenu) {
   };
   const posicionar = () => {
     const caixa = abrir.getBoundingClientRect();
-    menu.style.top = `${caixa.bottom + 8}px`;
-    menu.style.right = `${Math.max(16, innerWidth - caixa.right)}px`;
+    menu.style.setProperty('--menu-topo', `${caixa.bottom + 8}px`);
+    menu.style.setProperty('--menu-direita', `${Math.max(16, innerWidth - caixa.right)}px`);
   };
   const aoMudar = (abriu) => {
     abrir.setAttribute('aria-expanded', String(abriu));

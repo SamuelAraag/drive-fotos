@@ -23,6 +23,18 @@ acompanha o app. O Antes é uma cópia do CSS antigo, em `antes.css`.
 3. Em diálogo e folha, a principal fica à esquerda e Cancelar à direita.
 4. No celular, Atualizar e Mais mostram só o ícone (`botao--encolhe`).
 
+## Folha no celular
+
+Até 560 px de largura, uma ação abre em folha: sobe da base, ocupa a largura toda e acompanha o
+teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão.
+
+| Peça | Classe | Onde já vale |
+| --- | --- | --- |
+| Diálogo | `dialogo dialogo--folha` | Nome, trocar capa, juntar e separar, na página da pessoa |
+| Menu | `mais mais--folha` | Três pontos, na página da pessoa |
+
+As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
+
 ## Ícones
 
 Os ícones vêm do Lucide, copiados como SVG no HTML, com a classe `icone`. O de juntar pessoas foi

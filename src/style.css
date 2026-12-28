@@ -532,7 +532,7 @@ body > .rodape {
 
 .mais {
   position: fixed;
-  inset: auto;
+  inset: var(--menu-topo, auto) var(--menu-direita, auto) auto auto;
   z-index: 4;
   min-width: min(18rem, calc(100vw - var(--margem) * 2));
   margin: 0;
@@ -3892,9 +3892,56 @@ body.modo-selecao .dia__selecao {
 }
 
 @media (max-width: 560px) {
-  .quem {
-    margin-top: calc(var(--e2) + env(safe-area-inset-top));
-    padding: var(--e4);
+  .dialogo--folha {
+    width: 100%;
+    max-width: none;
+    max-height: calc(100dvh - var(--e6) - var(--teclado, 0px));
+    margin: auto 0 var(--teclado, 0px);
+    padding: var(--e5) var(--e4) max(var(--e5), env(safe-area-inset-bottom));
+    border-radius: var(--e5) var(--e5) 0 0;
+    overscroll-behavior: contain;
+    transition: margin-bottom var(--rapido);
+  }
+
+  .dialogo--folha::backdrop {
+    animation: fundo-da-folha 0.3s ease;
+    transition: opacity 0.24s ease;
+  }
+
+  .dialogo--folha[data-fechando]::backdrop {
+    opacity: 0;
+  }
+
+  .dialogo--folha .dialogo__acoes {
+    position: sticky;
+    bottom: calc(max(var(--e5), env(safe-area-inset-bottom)) * -1);
+    z-index: 1;
+    margin-bottom: calc(max(var(--e5), env(safe-area-inset-bottom)) * -1);
+    padding: var(--e2) 0 max(var(--e5), env(safe-area-inset-bottom));
+    margin-top: 0;
+    background: var(--superficie);
+  }
+
+  .dialogo--folha .dialogo__acoes .botao {
+    flex: 1;
+  }
+
+  .mais--folha {
+    inset: auto 0 0;
+    width: 100%;
+    max-width: none;
+    padding: var(--e4) var(--e2) max(var(--e4), env(safe-area-inset-bottom));
+    border-width: 0;
+    border-radius: var(--e5) var(--e5) 0 0;
+  }
+
+  .mais--folha::backdrop {
+    background: color-mix(in srgb, var(--fundo) 80%, transparent);
+    animation: fundo-da-folha 0.3s ease;
+  }
+
+  .mais--folha .botao.mais__item {
+    min-height: 52px;
   }
 
   .quem__topo .quem__rosto {
@@ -3903,7 +3950,37 @@ body.modo-selecao .dia__selecao {
   }
 }
 
+@keyframes fundo-da-folha {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) and (max-width: 560px) {
+  @supports selector(:popover-open) {
+    .mais--folha {
+      opacity: 1;
+      transform: translateY(100%);
+      transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), overlay 0.4s allow-discrete, display 0.4s allow-discrete;
+    }
+
+    @starting-style {
+      .mais--folha:popover-open {
+        opacity: 1;
+        transform: translateY(100%);
+      }
+    }
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .dialogo--folha,
+  .dialogo--folha::backdrop,
+  .mais--folha::backdrop {
+    animation: none;
+    transition: none;
+  }
+
   .quem__opcao,
   .quem__sugestoes {
     transition: none;

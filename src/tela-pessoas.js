@@ -669,8 +669,23 @@ async function responder(resposta) {
   }
 }
 
+let nomeAoAbrir = '';
+
+const celular = matchMedia('(max-width: 560px)');
+const abreEmFolha = (dialogo) => celular.matches && dialogo.classList.contains('dialogo--folha');
+
+function acompanharTeclado() {
+  const { height, offsetTop, scale } = visualViewport;
+  const teclado = scale > 1.01 ? 0 : Math.max(0, Math.round(innerHeight - height - offsetTop));
+  for (const id of ['quem', 'escolha']) $(id).style.setProperty('--teclado', `${teclado}px`);
+}
+
 function abrirDialogo(dialogo) {
   dialogo.showModal();
+  if (abreEmFolha(dialogo)) {
+    animar(dialogo, [{ transform: 'translateY(100%)' }, { transform: 'none' }], 400);
+    return;
+  }
   animar(dialogo, [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 260);
 }
 
@@ -678,7 +693,8 @@ async function fecharDialogo(dialogo, { mantem = false } = {}) {
   if (!dialogo.open || dialogo.dataset.fechando) return;
   if (dialogo.id === 'marcar' && !mantem) marcando = null;
   dialogo.dataset.fechando = 'sim';
-  await animar(dialogo, [{ opacity: 1 }, { opacity: 0, transform: 'translateY(16px)' }], 160, 'ease-in');
+  const saida = abreEmFolha(dialogo) ? [{ transform: 'none' }, { transform: 'translateY(100%)' }] : [{ opacity: 1 }, { opacity: 0, transform: 'translateY(16px)' }];
+  await animar(dialogo, saida, abreEmFolha(dialogo) ? 240 : 160, 'ease-in');
   delete dialogo.dataset.fechando;
   dialogo.close();
   if (dialogo.id === 'marcar') marcador.limpar();
@@ -735,6 +751,7 @@ function desenharSugestoes(busca) {
 
 function prenderNoAlto(dialogo) {
   dialogo.style.marginTop = '';
+  if (abreEmFolha(dialogo)) return;
   dialogo.style.marginTop = `${dialogo.offsetTop}px`;
 }
 
@@ -808,6 +825,7 @@ function abrirNome() {
   $('quem-do-ano').hidden = Boolean(marcando);
   $('quem-nome').value = pessoa?.nome ?? '';
   $('quem-ano').value = pessoa?.nascimento ?? '';
+  nomeAoAbrir = $('quem-nome').value;
   erroNoCampo('quem-nome', '');
   erroNoCampo('quem-ano', '');
   conferirNome();
@@ -984,6 +1002,7 @@ function ligarTela() {
   })));
   $('quem-nome').addEventListener('input', protegido(digitouNome));
   addEventListener('resize', protegido(() => ($('quem').style.marginTop = '')));
+  for (const evento of ['resize', 'scroll']) window.visualViewport?.addEventListener(evento, protegido(acompanharTeclado));
   $('quem-nome').addEventListener('keydown', protegido(andarNasSugestoes));
   $('quem-lista').addEventListener('mousedown', protegido((evento) => evento.preventDefault()));
   $('quem-lista').addEventListener('click', protegido((evento) => {
@@ -1034,7 +1053,9 @@ function ligarTela() {
       if (!salvando) await fecharDialogo(dialogo);
     }));
     dialogo.addEventListener('click', protegido(async (evento) => {
-      if (evento.target.closest('[data-fechar]')) await fecharDialogo(dialogo);
+      const fora = evento.target === dialogo && evento.clientY < dialogo.getBoundingClientRect().top;
+      const perdeTexto = id === 'quem' && $('quem-nome').value !== nomeAoAbrir;
+      if (evento.target.closest('[data-fechar]') || (fora && abreEmFolha(dialogo) && !salvando && !perdeTexto)) await fecharDialogo(dialogo);
     }));
   }
   $('pessoas-lista').addEventListener('click', protegido((evento) => {

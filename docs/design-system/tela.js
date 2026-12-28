@@ -29,7 +29,7 @@ const menu = `
     <div class="mais__divisor" role="separator"></div>
     ${item('log-out', 'Sair', 'mais__item--sair')}
   </div></nav>
-  <nav class="mais" id="outras" popover aria-label="Outras ações da pessoa"><div class="mais__lista">
+  <nav class="mais mais--folha" id="outras" popover aria-label="Outras ações da pessoa"><div class="mais__lista">
     ${item('split', 'Separar rostos')}
     ${comNome ? '' : item('user-x', 'Não é uma pessoa')}
   </div></nav>`;
@@ -91,8 +91,8 @@ for (const painel of document.querySelectorAll('.mais')) {
     abridor.setAttribute('aria-expanded', String(newState === 'open'));
     if (newState !== 'open') return;
     const lugar = abridor.getBoundingClientRect();
-    painel.style.top = `${lugar.bottom + 8}px`;
-    painel.style.right = `${Math.max(16, document.documentElement.clientWidth - lugar.right)}px`;
+    painel.style.setProperty(depois ? '--menu-topo' : 'top', `${lugar.bottom + 8}px`);
+    painel.style.setProperty(depois ? '--menu-direita' : 'right', `${Math.max(16, document.documentElement.clientWidth - lugar.right)}px`);
   }));
   painel.addEventListener('click', protegido(({ target }) => {
     if (target.closest('.mais__item')) painel.hidePopover();

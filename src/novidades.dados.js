@@ -11,6 +11,7 @@ export const NOVIDADES = [
       'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa. De vez em quando a pergunta também aparece na tela principal.',
       'Os botões mudaram: azul cheio para a ação principal, azul suave para as de apoio e sem fundo para voltar e cancelar. Muitos ganharam ícone.',
       'Em cada pessoa, o lápis ao lado do nome edita, e os três pontos guardam Separar rostos e Não é uma pessoa. No celular, o menu Mais virou só o ícone.',
+      'No celular, editar nome, trocar capa, juntar e separar abrem em uma folha que sobe da parte de baixo da tela.',
       'Pergunta respondida não volta. As respostas ficam guardadas no repositório das fotos.',
       'Em cada pessoa dá para trocar a capa, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
       'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa.',
