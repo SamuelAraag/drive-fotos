@@ -2,6 +2,7 @@ import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
 import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
+import { abrirImagem, marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
 import { VERSAO_ATUAL } from './novidades.dados.js';
 
 const $ = (id) => document.getElementById(id);
@@ -192,14 +193,12 @@ function carregarQuadro(quadro) {
   const { foto, baixar } = pedido;
   pedido.pedida = true;
   quadro.classList.add('brilho');
-  baixar(foto.miniatura).then(
-    (url) => {
+  baixar(foto.miniatura).then(abrirImagem).then(
+    (imagem) => {
       if (!quadro.isConnected) return;
-      const imagem = el('img', jaMostradas.has(foto.miniatura) ? 'grade__imagem' : 'grade__imagem grade__imagem--nova');
+      imagem.className = jaMostradas.has(foto.miniatura) ? 'grade__imagem' : 'grade__imagem grade__imagem--nova';
       jaMostradas.add(foto.miniatura);
       imagem.alt = '';
-      imagem.decoding = 'async';
-      imagem.src = url;
       quadro.classList.remove('brilho');
       quadro.querySelector('.grade__botao').append(imagem);
       pedido.carregada = true;
@@ -618,13 +617,11 @@ function itemDaFaixa(foto) {
   botao.append(el('span', 'favoritas__data', tituloDoDia(foto.dia)));
   if (foto.miniatura && baixarAtual) {
     item.classList.add('brilho');
-    baixarAtual(foto.miniatura).then(
-      (url) => {
+    baixarAtual(foto.miniatura).then(abrirImagem).then(
+      (imagem) => {
         item.classList.remove('brilho');
-        const imagem = el('img', 'grade__imagem--nova');
+        imagem.className = 'grade__imagem--nova';
         imagem.alt = '';
-        imagem.decoding = 'async';
-        imagem.src = url;
         botao.prepend(imagem);
       },
       () => item.classList.remove('brilho'),
@@ -1840,7 +1837,13 @@ function quadroDaRepetida(rotulo, { nome, tamanho, url, foto }, { nova = false, 
     imagem.hidden = false;
   };
   if (url) mostrar(url);
-  else if (foto?.miniatura) baixarAtual(foto.miniatura).then(mostrar, () => {});
+  else if (foto?.miniatura) {
+    quadro.classList.add('brilho');
+    baixarAtual(foto.miniatura)
+      .then(abrirImagem)
+      .then(({ src }) => mostrar(src), () => {})
+      .finally(() => quadro.classList.remove('brilho'));
+  }
   quadro.append(imagem, el('span', 'repetidas__tamanho', fmtTamanho(tamanho)));
   const legenda = el('figcaption', 'repetidas__legenda');
   legenda.append(el('span', 'texto-suave texto-pequeno', rotulo), el('span', null, nome));
@@ -1971,11 +1974,12 @@ export function perguntarDatas(linhas, totalDaLeva) {
   $('sem-data-lista').replaceChildren(
     ...linhas.map(({ nome, url, doArquivo }, i) => {
       const item = el('li', 'sem-data__item');
-      const miniatura = el('img', 'dialogo__miniatura');
+      const miniatura = el('img', 'dialogo__miniatura miniatura');
       miniatura.alt = '';
       miniatura.width = 64;
       miniatura.height = 64;
       if (url) miniatura.src = url;
+      else marcarFalha(miniatura);
       const campos = el('div', 'sem-data__campos');
       const rotulo = el('label', 'campo__rotulo', nome);
       const campo = el('input', 'campo');
@@ -2040,15 +2044,14 @@ function observarPendentes() {
         }
         if (pedido.pedida) continue;
         pedido.pedida = true;
-        pedido.baixar(pedido.sha).then(
-          (url) => {
-            observadorDasPendentes?.unobserve(imagem);
-            imagem.src = url;
-          },
+        marcarEspera(imagem);
+        pedido.baixar(pedido.sha).then((url) => mostrarQuandoAbrir(imagem, url)).then(
+          () => observadorDasPendentes?.unobserve(imagem),
           (falha) => {
             pedido.pedida = false;
             observadorDasPendentes?.unobserve(imagem);
-            if (falha?.name === 'AbortError' && imagem.isConnected) observadorDasPendentes?.observe(imagem);
+            if (falha?.name !== 'AbortError') marcarFalha(imagem);
+            else if (imagem.isConnected) observadorDasPendentes?.observe(imagem);
           },
         );
       }
@@ -2114,13 +2117,13 @@ export function renderSemData(grupos, { lendo, incompleta }, baixar) {
       const lista = el('ul', 'pendentes__lista');
       for (const { foto, nome } of fotos) {
         const item = el('li', 'pendentes__item');
-        const miniatura = el('img', 'pendentes__imagem');
+        const miniatura = el('img', 'pendentes__imagem miniatura');
         miniatura.alt = '';
         miniatura.decoding = 'async';
         if (foto.miniatura) {
           miniaturasDasPendentes.set(miniatura, { sha: foto.miniatura, baixar, pedida: false });
           observadorDasPendentes.observe(miniatura);
-        }
+        } else marcarFalha(miniatura);
         const rotulo = el('label', 'pendentes__nome', nome);
         const campo = el('input', 'campo');
         const atual = `${foto.dia.slice(0, 4)}-${foto.dia.slice(4, 6)}-${foto.dia.slice(6, 8)}`;
