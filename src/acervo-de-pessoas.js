@@ -453,7 +453,7 @@ export async function recorteDe(id) {
   const rosto = porId.get(id);
   if (!rosto) throw new Error('rosto ausente');
   const recorte = await deps.recortar(rosto);
-  await guardados.guardarRecorte(id, recorte);
+  guardados.guardarRecorte(id, recorte).catch((erro) => console.error(erro));
   return recorte;
 }
 

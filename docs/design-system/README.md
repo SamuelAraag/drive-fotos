@@ -57,6 +57,16 @@ A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da
 5. Sem papel de parede escolhido, a faixa usa a foto do rosto e acompanha a troca de rosto. Esse padrão
    não é gravado e não mostra Remover.
 
+## Pessoa principal
+
+A classe `coroa` põe o selo no canto do rosto. Na lista, use também `coroa--cartao`.
+
+1. Só uma pessoa tem o selo. Marcar outra passa o selo para ela, com Desfazer.
+2. Na página da pessoa, "Pessoa principal" aparece escrito abaixo do nome. A coroa sozinha só vale na lista.
+3. Enquanto ninguém tem o selo, a página de quem tem nome mostra Marcar como principal. Depois, a troca
+   fica nos três pontos.
+4. O campo `principal` fica em `pessoas/pessoas.json`, no repositório das fotos.
+
 ## Ícones
 
 Os ícones vêm do Lucide, copiados como SVG no HTML, com a classe `icone`. O de juntar pessoas foi

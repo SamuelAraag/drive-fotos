@@ -1,5 +1,16 @@
 export const NOVIDADES = [
   {
+    versao: '1.26.0',
+    quando: '2026-12-28T11:10',
+    titulo: 'Pessoa principal',
+    mudancas: [
+      'Em Pessoas, dá para marcar quem é a pessoa principal das fotos. Uma coroa aparece no rosto, na página da pessoa e na lista.',
+      'O selo fica com uma pessoa por vez e aparece igual no computador e no celular. Para tirar ou passar para outra, use os três pontos.',
+      'No celular, o nome e os três pontos da página da pessoa agora ficam alinhados ao alto do rosto.',
+      'Na janela privada do Safari, os rostos aparecem mesmo quando o navegador não deixa guardar a imagem.',
+    ],
+  },
+  {
     versao: '1.25.0',
     quando: '2026-12-28T08:30',
     titulo: 'Tela Pessoas mais leve',
