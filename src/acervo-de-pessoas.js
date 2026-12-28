@@ -1,4 +1,4 @@
-import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, PASSE, lerArquivos, maisParecido, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
+import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, lerArquivos, maisParecido, montarArquivos, montarAssinaturas, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
@@ -32,7 +32,7 @@ let aoTrocarRostos = () => {};
 let vez = 0;
 
 function registroVazio() {
-  return { estado: logica.estadoVazio(), pendentes: [], pessoasLidas: null, anosLidos: {}, sujo: false, respostasAplicadas: {} };
+  return { estado: logica.estadoVazio(), pendentes: [], pessoasLidas: null, anosLidos: {}, assinaturasLidas: {}, sujo: false, respostasAplicadas: {} };
 }
 
 export function ligar(dependencias) {
@@ -189,11 +189,36 @@ function umaPorVez(tarefa) {
   return pronta;
 }
 
-const estaAtrasada = (arvore) => superada && Date.now() < superada.ate && arvore.some(({ caminho, sha }) => caminho === ARQUIVO_DAS_PESSOAS && sha === superada.sha);
+const estaAtrasada = (arvore) => superada && Date.now() < superada.ate && (arvore.find(({ caminho }) => caminho === superada.caminho)?.sha ?? null) === superada.sha;
+
+function assinarMarcados(assinaturas) {
+  const marcados = registro.estado.marcados ?? {};
+  const novas = Object.entries(assinaturas).filter(([id]) => marcados[id] && !marcados[id].vetor);
+  for (const [id, vetor] of novas) aplicar({ tipo: 'vetor', rosto: id, vetor });
+  return novas.length > 0;
+}
+
+async function temAssinaturaParaSubir(arvore) {
+  if (!deps.temToken() || registro.sujo || estaAtrasada(arvore)) return false;
+  const noRepositorio = new Map(arvore.map(({ caminho, sha }) => [caminho, sha]));
+  const prontas = montarAssinaturas({ leituras, estado: registro.estado, fotos: [...mapaDas(deps.fotosDa(arvore)).values()] });
+  for (const { caminho, texto } of prontas) if (noRepositorio.get(caminho) !== (await shaDoGit(texto))) return true;
+  return false;
+}
+
+export const subirAssinaturas = () =>
+  umaPorVez(async () => {
+    const minha = vez;
+    const falta = await temAssinaturaParaSubir(await deps.lerArvore());
+    if (!falta || minha !== vez) return;
+    registro.sujo = true;
+    await guardar();
+    agendar();
+  });
 
 async function puxar(arvore, minha = vez) {
   if (estaAtrasada(arvore)) return false;
-  const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, pessoasLidas: registro.pessoasLidas });
+  const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, assinaturasLidas: registro.assinaturasLidas, pessoasLidas: registro.pessoasLidas });
   if (minha !== vez) return false;
   if (lido.leituras.length > 0) {
     if (lido.novosIds.size > 0) {
@@ -208,6 +233,7 @@ async function puxar(arvore, minha = vez) {
     refazerRostos();
   }
   registro.anosLidos = lido.anos;
+  registro.assinaturasLidas = lido.assinaturas.lidas;
   if (lido.estado) {
     const marcados = registro.estado.marcados ?? {};
     for (const [id, marca] of Object.entries(lido.estado.marcados)) marca.vetor ??= marcados[id]?.vetor ?? null;
@@ -217,7 +243,8 @@ async function puxar(arvore, minha = vez) {
     acertarMarcados();
     for (const mudanca of registro.pendentes) aplicar(mudanca);
   }
-  if (!lido.estado && lido.leituras.length === 0) return false;
+  const assinouMarcados = assinarMarcados(lido.assinaturas.marcados);
+  if (!lido.estado && lido.leituras.length === 0 && !assinouMarcados) return false;
   juntarRostosNovos();
   await guardar();
   return true;
@@ -245,6 +272,11 @@ async function sincronizarAgora() {
   if (minha !== vez) return false;
   const tirouPapel = tirarPapeisOrfaos(arvore);
   const aplicadas = await aplicarRespostas();
+  if (await temAssinaturaParaSubir(arvore)) {
+    if (minha !== vez) return false;
+    registro.sujo = true;
+    await guardar();
+  }
   if (registro.sujo) agendar();
   return mudou || aplicadas > 0 || trocouPapel || tirouPapel;
 }
@@ -255,6 +287,8 @@ export function semLeitura() {
     return !leitura || (!leitura.falhou && (passeDe(leitura) < PASSE || leitura.faltaVetor));
   });
 }
+
+export const soFaltaAssinatura = () => semLeitura().every(({ sha }) => leituras.has(sha) && passeDe(leituras.get(sha)) >= PASSE);
 
 export const semNenhumaLeitura = () => [...fotoDe.values()].filter(({ sha }) => !leituras.has(sha));
 
@@ -480,14 +514,20 @@ async function gravarAgora() {
   const prontos = await Promise.all(montarArquivos({ leituras, estado: copia, fotos: doRepositorio }).map(async (arquivo) => ({ ...arquivo, sha: await shaDoGit(arquivo.texto) })));
   const atuais = new Set(prontos.map((arquivo) => arquivo.caminho));
   const mudaram = prontos.filter((arquivo) => shas.get(arquivo.caminho) !== arquivo.sha);
-  const somem = [...shas.keys()].filter((caminho) => ARQUIVO_DO_ANO.test(caminho) && !atuais.has(caminho));
+  const somem = [...shas.keys()].filter((caminho) => (ARQUIVO_DO_ANO.test(caminho) || ASSINATURAS_DO_ANO.test(caminho)) && !atuais.has(caminho));
   if (minha !== vez) return;
   if (mudaram.length + somem.length > 0) {
     await deps.gravar([...mudaram.map(({ caminho, texto }) => ({ caminho, texto })), ...somem.map((caminho) => ({ caminho, apagar: true }))], 'pessoas: atualizar');
   }
   if (minha !== vez) return;
-  const antiga = shas.get(ARQUIVO_DAS_PESSOAS);
-  if (mudaram.some(({ caminho }) => caminho === ARQUIVO_DAS_PESSOAS) && antiga) superada = { sha: antiga, ate: Date.now() + TEMPO_DA_SUPERADA };
+  const marco = mudaram.find(({ caminho }) => caminho === ARQUIVO_DAS_PESSOAS) ?? mudaram[0];
+  if (marco) superada = { caminho: marco.caminho, sha: shas.get(marco.caminho) ?? null, ate: Date.now() + TEMPO_DA_SUPERADA };
+  for (const { caminho, sha } of prontos) {
+    const [, daLeitura] = ARQUIVO_DO_ANO.exec(caminho) ?? [];
+    const [, daAssinatura] = ASSINATURAS_DO_ANO.exec(caminho) ?? [];
+    if (daLeitura) registro.anosLidos[daLeitura] = sha;
+    if (daAssinatura) registro.assinaturasLidas[daAssinatura] = sha;
+  }
   registro.pessoasLidas = prontos.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS).sha;
   registro.pendentes.splice(0, enviadas);
   if (anterior) anterior.quantas = Math.max(0, anterior.quantas - enviadas);

@@ -456,7 +456,10 @@ function textosDaAnalise() {
   }
   if (fase === 'pausando') return { texto: deTotal, detalhe: 'Pausando...', barra: feitas / total, acao: 'Pausar', travado: true };
   if (faltam > 0 && acervo.semNenhumaLeitura().length === 0) {
-    return { texto: contar(faltam, 'foto para conferir', 'fotos para conferir'), detalhe: 'O app agora procura também os rostos pequenos, como os de fotos de grupo.', acao: 'Conferir agora' };
+    const detalhe = acervo.soFaltaAssinatura()
+      ? 'Elas já foram analisadas em outro aparelho. Abra Pessoas nele para trazer a análise pronta, sem ler tudo de novo aqui.'
+      : 'O app agora procura também os rostos pequenos, como os de fotos de grupo.';
+    return { texto: contar(faltam, 'foto para conferir', 'fotos para conferir'), detalhe, acao: 'Conferir agora' };
   }
   if (faltam > 0) {
     const detalhe = 'A leitura acontece neste navegador. Nenhuma foto vai para outro serviço.';
@@ -876,6 +879,7 @@ async function alternarAnalise() {
         duvidasAbertas();
       }
       desenharAnalise();
+      acervo.subirAssinaturas().catch((erro) => console.error(erro));
     },
   });
   desenharAnalise();

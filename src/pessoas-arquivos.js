@@ -3,11 +3,13 @@ import { sobreposicao, mesmoLugar } from './pessoas.js';
 export const PASTA = 'pessoas/';
 export const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
 export const ARQUIVO_DO_ANO = /^pessoas\/rostos\/(\d{4})\.json$/;
+export const ASSINATURAS_DO_ANO = /^pessoas\/assinaturas\/(\d{4})\.json$/;
 const ID_DO_ROSTO = /[0-9a-f]{12}-\d+/g;
 const VERSAO = 1;
 export const PASSE = 2;
 const MODELO = 'yunet-2023mar+sface-2021dec';
 const ESCALA = 127;
+const POR_LER = '';
 
 const arredondar = (valor) => Math.round(valor * 10000) / 10000;
 const emTexto = (dados) => `${JSON.stringify(dados)}\n`;
@@ -51,6 +53,28 @@ export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
   };
 }
 
+export function montarAssinaturas({ leituras, estado, fotos }) {
+  const anos = new Map();
+  const doAno = (dia) => {
+    const ano = dia.slice(0, 4);
+    if (!anos.has(ano)) anos.set(ano, { fotos: [], marcados: [] });
+    return anos.get(ano);
+  };
+  const diaDa = new Map();
+  for (const { sha, dia } of fotos) {
+    diaDa.set(sha, dia);
+    const leitura = leituras.get(sha);
+    if (!leitura || leitura.falhou || !leitura.rostos.some(({ vetor }) => vetor)) continue;
+    doAno(dia).fotos.push([sha, leitura.rostos.map(({ vetor }) => vetor ?? (leitura.faltaVetor ? POR_LER : null))]);
+  }
+  for (const [id, { foto, vetor }] of Object.entries(estado.marcados ?? {})) if (vetor && diaDa.has(foto)) doAno(diaDa.get(foto)).marcados.push([id, vetor]);
+  const emOrdem = (pares) => Object.fromEntries(pares.sort(([a], [b]) => (a < b ? -1 : 1)));
+  return [...anos].sort().map(([ano, doArquivo]) => ({
+    caminho: `${PASTA}assinaturas/${ano}.json`,
+    texto: emTexto({ versao: VERSAO, modelo: MODELO, fotos: emOrdem(doArquivo.fotos), marcados: emOrdem(doArquivo.marcados) }),
+  }));
+}
+
 export function montarArquivos({ leituras, estado, fotos }) {
   const anos = new Map();
   for (const { sha, dia } of fotos) {
@@ -87,7 +111,7 @@ export function montarArquivos({ leituras, estado, fotos }) {
       sem_resposta: [...(estado.sem_resposta ?? [])].sort(),
     }),
   });
-  return arquivos;
+  return [...arquivos, ...montarAssinaturas({ leituras, estado, fotos })];
 }
 
 function lerPessoas(dados) {
@@ -128,7 +152,46 @@ function conciliar(sha, foto, local) {
   return { igual, novosIds, leitura: { sha, passe, tamanho: foto.tamanho, rostos, faltaVetor: semVetor || Boolean(local?.faltaVetor) } };
 }
 
-export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, pessoasLidas }) {
+function assinar(leitura, assinaturas) {
+  let mudou = false;
+  let falta = false;
+  const rostos = leitura.rostos.map((rosto, ordem) => {
+    const vetor = assinaturas[ordem] || rosto.vetor;
+    if (!vetor && assinaturas[ordem] !== null) falta = true;
+    if (vetor === rosto.vetor) return rosto;
+    mudou = true;
+    return { ...rosto, vetor };
+  });
+  const faltaVetor = Boolean(leitura.faltaVetor) && falta;
+  return mudou || faltaVetor !== Boolean(leitura.faltaVetor) ? { ...leitura, rostos, faltaVetor } : leitura;
+}
+
+async function lerAssinaturas(arvore, lerTexto, { conhecidas, leituras, anosLidos, assinaturasLidas }) {
+  const marcaDosRostos = new Map(arvore.map(({ caminho, sha }) => [ARQUIVO_DO_ANO.exec(caminho)?.[1], sha]));
+  const lidas = {};
+  const marcados = {};
+  const mudaram = [];
+  for (const { caminho, sha: marca } of arvore) {
+    const [, ano] = ASSINATURAS_DO_ANO.exec(caminho) ?? [];
+    if (!ano) continue;
+    lidas[ano] = marca;
+    if (assinaturasLidas[ano] !== marca || anosLidos[ano] !== marcaDosRostos.get(ano)) mudaram.push(marca);
+  }
+  for (const texto of await Promise.all(mudaram.map(lerTexto))) {
+    const dados = JSON.parse(texto);
+    if (dados.modelo !== MODELO) continue;
+    Object.assign(marcados, dados.marcados);
+    for (const [sha, assinaturas] of Object.entries(dados.fotos)) {
+      const leitura = leituras.get(sha) ?? conhecidas.get(sha);
+      if (!leitura || leitura.falhou) continue;
+      const assinada = assinar(leitura, assinaturas);
+      if (assinada !== leitura) leituras.set(sha, assinada);
+    }
+  }
+  return { lidas, marcados };
+}
+
+export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, assinaturasLidas, pessoasLidas }) {
   const arquivoDasPessoas = arvore.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS) ?? null;
   const leituras = [];
   const novosIds = new Map();
@@ -148,7 +211,9 @@ export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, pes
     }
     anos[ano] = marca;
   }
+  const porSha = new Map(leituras.map((leitura) => [leitura.sha, leitura]));
+  const assinaturas = await lerAssinaturas(arvore, lerTexto, { conhecidas, leituras: porSha, anosLidos, assinaturasLidas });
   const mudaram = (arquivoDasPessoas?.sha ?? null) !== pessoasLidas;
   const estado = mudaram && arquivoDasPessoas ? lerPessoas(JSON.parse(await lerTexto(arquivoDasPessoas.sha))) : null;
-  return { leituras, novosIds, anos, estado, pessoas: arquivoDasPessoas?.sha ?? null };
+  return { leituras: [...porSha.values()], novosIds, anos, assinaturas, estado, pessoas: arquivoDasPessoas?.sha ?? null };
 }
