@@ -39,6 +39,7 @@ let rolagemDaLista = 0;
 let parteAtual = null;
 let relogio = null;
 let aoDesfazer = null;
+let fechandoRecado = null;
 let aoEscolher = null;
 let avulsas = [];
 let fechandoAvulsas = false;
@@ -191,7 +192,9 @@ function avisar(texto, { desfazer = true } = {}) {
   clearTimeout(relogio);
   const casa = $('visor').open ? $('visor') : document.body;
   if ($('recado').parentElement !== casa) casa.append($('recado'));
-  const jaAberto = !$('recado-corpo').hidden;
+  const jaAberto = !$('recado-corpo').hidden && !fechandoRecado;
+  if (fechandoRecado) for (const saida of $('recado-corpo').getAnimations()) saida.cancel();
+  fechandoRecado = null;
   $('recado-texto').textContent = texto;
   $('recado-desfazer').hidden = !desfazer;
   aoDesfazer = typeof desfazer === 'function' ? desfazer : null;
@@ -208,7 +211,11 @@ function contarTempo() {
 async function fecharRecado() {
   clearTimeout(relogio);
   if ($('recado-corpo').hidden) return;
+  const fechamento = {};
+  fechandoRecado = fechamento;
   await animar($('recado-corpo'), [{ opacity: 1 }, { opacity: 0, transform: 'translateY(16px)' }], 160, 'ease-in');
+  if (fechandoRecado !== fechamento) return;
+  fechandoRecado = null;
   $('recado-corpo').hidden = true;
 }
 
