@@ -22,6 +22,13 @@ export function posicaoDoRosto({ y, altura, foto }) {
   return limitar((((y + altura / 2) / foto.altura) * sobra - 0.5) / (sobra - 1) * 100);
 }
 
+function papelNaPagina(pessoa) {
+  const escolhido = acervo.papelDe(pessoa);
+  if (escolhido) return escolhido;
+  const rosto = acervo.rostos().get(pessoa.capa?.rosto);
+  return rosto ? { foto: rosto.foto, posicao: posicaoDoRosto(rosto), padrao: true } : null;
+}
+
 function situar(situacao) {
   const com = situacao !== 'sem';
   const botao = $('pessoa-papel');
@@ -32,6 +39,7 @@ function situar(situacao) {
   $('faixa-falha').hidden = situacao !== 'erro';
   $('pessoa-papel-comeco').hidden = com;
   $('papel-ajustar').hidden = situacao !== 'com';
+  $('papel-remover').hidden = Boolean(papel?.padrao);
   botao.setAttribute('aria-label', com ? 'Papel de parede' : 'Adicionar papel de parede');
   botao.setAttribute('aria-haspopup', com ? 'menu' : 'dialog');
   if (com) {
@@ -110,10 +118,11 @@ export function desenhar(pessoa) {
     fechar();
     pessoaNaTela = pessoa.id;
   }
-  const novo = acervo.papelDe(pessoa);
+  const novo = papelNaPagina(pessoa);
   if (!outra && mesmo(novo, papel)) {
-    if (novo && novo.posicao !== papel.posicao) {
+    if (novo) {
       papel = novo;
+      $('papel-remover').hidden = Boolean(novo.padrao);
       for (const imagem of $('faixa-fundo').children) imagem.style.objectPosition = `50% ${novo.posicao}%`;
     }
     return;
@@ -137,7 +146,7 @@ async function definir(id, novo) {
   if (!pessoa) return;
   acervo.definirPapel(pessoa, novo);
   if (pessoaNaTela !== id) return;
-  const atual = acervo.papelDe(pessoa);
+  const atual = papelNaPagina(pessoa);
   if (atual && mesmo(atual, papel)) desenhar(pessoa);
   else await mostrar(atual, { desliza: true });
 }
@@ -159,19 +168,20 @@ function escolher() {
   const rostos = deps.rostosParaEscolher(pessoa);
   const deitada = ({ foto }) => Number(foto.largura > foto.altura);
   rostos.sort((a, b) => deitada(b) - deitada(a) || (a.foto.id < b.foto.id ? 1 : -1));
-  const marcado = papel && rostos.find((rosto) => rosto.foto.sha === papel.foto.sha);
+  const escolhido = papel && !papel.padrao;
+  const marcado = escolhido && rostos.find((rosto) => rosto.foto.sha === papel.foto.sha);
   deps.abrirEscolha({
     titulo: 'Papel de parede',
     ajuda: `Escolha uma foto de ${deps.nomeDe(pessoa)}. As deitadas aparecem primeiro porque cabem melhor na faixa.`,
     acao: 'Usar esta foto',
     fotos: true,
     itens: rostos.map((rosto) => ({ valor: rosto.id, foto: rosto.foto, posicao: posicaoDoRosto(rosto) })),
-    marcado: marcado?.id,
+    marcado: marcado ? marcado.id : undefined,
     vazio: 'Toque em uma foto para usar.',
     aoConfirmar: ([id]) => async () => {
       const rosto = rostos.find((opcao) => opcao.id === id);
       if (rosto === marcado) focarBotao();
-      else await mudar({ foto: rosto.foto, posicao: posicaoDoRosto(rosto) }, papel ? 'Papel de parede trocado.' : 'Papel de parede adicionado.');
+      else await mudar({ foto: rosto.foto, posicao: posicaoDoRosto(rosto) }, escolhido ? 'Papel de parede trocado.' : 'Papel de parede adicionado.');
     },
   });
 }
