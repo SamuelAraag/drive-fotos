@@ -417,12 +417,7 @@ export async function aplicarRespostas() {
 }
 
 export function guardarFila(perguntas) {
-  const quantas = (pessoa) => logica.perfilDe(pessoa, porId).fotos.size;
-  const importantes = perguntas.filter(({ a, b }) => {
-    const [uma, outra] = [acharPessoa(a), acharPessoa(b)];
-    return uma && outra && (uma.nome || outra.nome || (quantas(uma) > 1 && quantas(outra) > 1));
-  });
-  return guardados.guardarEstado(CHAVE_DA_FILA, importantes.slice(0, TAMANHO_DA_FILA));
+  return guardados.guardarEstado(CHAVE_DA_FILA, perguntas.slice(0, TAMANHO_DA_FILA));
 }
 
 export async function filaDaFolha(arvore) {
@@ -433,7 +428,7 @@ export async function filaDaFolha(arvore) {
   const semResposta = new Set(registro.estado.sem_resposta ?? []);
   return fila.flatMap((pergunta) => {
     const [a, b] = [acharPessoa(pergunta.a), acharPessoa(pergunta.b)];
-    if (!a?.capa?.rosto || !b?.capa?.rosto || (a.nome && b.nome)) return [];
+    if (!a?.capa?.rosto || !b?.capa?.rosto || Boolean(a.nome) === Boolean(b.nome)) return [];
     if (a.diferente_de.includes(b.id) || b.diferente_de.includes(a.id) || semResposta.has(logica.chaveDoPar(a.id, b.id))) return [];
     if (respondidos.some(([x, y]) => (a.rostos[x] && b.rostos[y]) || (a.rostos[y] && b.rostos[x]))) return [];
     return [{ a: { pessoa: a, resumo: pergunta.resumo_a }, b: { pessoa: b, resumo: pergunta.resumo_b }, idades: pergunta.idades }];

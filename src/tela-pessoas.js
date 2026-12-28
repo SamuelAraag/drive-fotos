@@ -376,7 +376,7 @@ function desenharDuvida() {
   $('duvida-conta').textContent = perguntaAberta ? contar(fila.length, 'pergunta', 'perguntas') : '';
   $('duvida-ajuda').textContent = '';
   if (!perguntaAberta) {
-    $('duvida-nota').textContent = 'Você ainda pode juntar ou separar rostos abrindo uma pessoa.';
+    $('duvida-nota').textContent = 'As perguntas aparecem para quem já tem nome. Ao dar nome a mais alguém, podem vir outras.';
     return;
   }
   $('duvida-nota').textContent = perguntaAberta.idades ? 'As fotos são de épocas distantes. Pode ser a mesma pessoa em outra idade.' : '';
