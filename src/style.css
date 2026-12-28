@@ -3631,6 +3631,27 @@ body.modo-selecao .dia__selecao {
   max-width: 120px;
 }
 
+.escolha__busca:not([hidden]) {
+  display: grid;
+  gap: var(--e1);
+}
+
+.dialogo--busca .opcoes {
+  flex: 0 1 auto;
+  align-content: start;
+  height: min(48dvh, 440px);
+}
+
+.dialogo--busca .opcao:has(:checked)::after {
+  content: 'Marcada';
+}
+
+#escolha-resumo {
+  overflow-wrap: anywhere;
+}
+
+#escolha-ninguem:empty,
+#escolha-resumo:empty,
 #escolha-erro:empty,
 #quem-igual:empty {
   display: none;
@@ -3958,6 +3979,15 @@ body.modo-selecao .dia__selecao {
     padding: var(--e2) 0 max(var(--e5), env(safe-area-inset-bottom));
     margin-top: 0;
     background: var(--superficie);
+  }
+
+  .dialogo--busca.dialogo--com-teclado #escolha-titulo,
+  .dialogo--busca.dialogo--com-teclado #escolha-ajuda {
+    display: none;
+  }
+
+  .dialogo--busca.dialogo--com-teclado .opcoes {
+    height: max(144px, var(--folha-altura, 100dvh) - 252px);
   }
 
   .dialogo--com-teclado .dialogo__acoes {

@@ -363,7 +363,13 @@
     <form id="escolha-form">
       <h2 class="tela__titulo" id="escolha-titulo" tabindex="-1"></h2>
       <p class="texto-suave" id="escolha-ajuda"></p>
+      <div class="escolha__busca" id="escolha-busca" hidden>
+        <label class="campo__rotulo" for="escolha-procurar">Procurar pelo nome</label>
+        <input class="campo" type="search" id="escolha-procurar" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" maxlength="80" aria-controls="escolha-lista">
+      </div>
       <ul class="opcoes" id="escolha-lista"></ul>
+      <p class="texto-suave" id="escolha-ninguem" role="status"></p>
+      <p class="texto-pequeno" id="escolha-resumo" role="status"></p>
       <p class="campo__erro" id="escolha-erro" role="alert"></p>
       <div class="dialogo__acoes">
         <button type="submit" class="botao botao--primario" id="escolha-salvar"></button>

@@ -11,6 +11,7 @@ const ROTA_DAS_DUVIDAS = `${ROTA}/duvidas`;
 const TEMPO_DO_RECADO = 8000;
 const AVULSAS_POR_VEZ = 60;
 const ITENS_NA_ESCOLHA = 200;
+const NOMES_NO_RESUMO = 3;
 const CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const PARTES = ['pessoas-lista', 'pessoas-duvidas', 'pessoas-uma'];
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -963,9 +964,10 @@ function abrirNome() {
 
 const parDe = (fica, sai) => ({ tipo: 'juntar', a: fica.id, b: sai.id, rosto_a: fica.capa?.rosto, rosto_b: sai.capa?.rosto });
 
-async function juntarEm(fica, sai, antes = []) {
-  await mudar([...antes, parDe(fica, sai)], `Tudo junto em ${nomeDe(fica)}.`);
-  if (idDaRota() === sai.id) location.replace(`${ROTA}/${fica.id}`);
+async function juntarEm(fica, saem, antes = []) {
+  if (saem.length === 0) return;
+  await mudar([...antes, ...saem.map((sai) => parDe(fica, sai))], `Tudo junto em ${nomeDe(fica)}.`);
+  if (saem.some(({ id }) => id === idDaRota())) location.replace(`${ROTA}/${fica.id}`);
 }
 
 async function salvarNome() {
@@ -989,40 +991,79 @@ async function salvarNome() {
   if (igual) {
     const comAno = texto && !igual.nascimento ? [{ tipo: 'nomear', pessoa: igual.id, rosto: igual.capa?.rosto, nome: igual.nome, nascimento: ano }] : [];
     parteAtual = null;
-    await juntarEm(igual, pessoa, comAno);
+    await juntarEm(igual, [pessoa], comAno);
     return;
   }
   await mudar([{ tipo: 'nomear', pessoa: pessoa.id, rosto: pessoa.capa?.rosto, nome, nascimento: texto ? ano : null }], 'Nome salvo.');
   if (document.activeElement === document.body || document.activeElement?.hidden) $('pessoa-lapis').focus({ preventScroll: true });
 }
 
-function abrirEscolha({ titulo, ajuda, acao, varios = false, fotos = false, itens, marcado = null, vazio, aoConfirmar }) {
+const semOpcoes = () => ({ itens: [], elementos: new Map(), criar: null, aoMarcar: () => {} });
+let opcoes = semOpcoes();
+
+const marcadosNaEscolha = () => [...opcoes.elementos].filter(([, item]) => item.querySelector('input').checked).map(([valor]) => valor);
+
+function criarOpcao({ valor, rosto, foto, posicao, nome, detalhe }, { varios, marcado }) {
+  const item = criar('li');
+  const rotulo = criar('label', 'opcao');
+  const campo = criar('input', 'so-leitor');
+  Object.assign(campo, { type: varios ? 'checkbox' : 'radio', name: 'opcao', value: valor, checked: valor === marcado });
+  const imagem = foto ? imagemDaFoto(foto) : imagemDo(rosto);
+  if (foto) {
+    imagem.alt = `Foto de ${dataDe(foto)}`;
+    imagem.style.objectPosition = `50% ${posicao}%`;
+  }
+  rotulo.append(campo, imagem);
+  if (nome) rotulo.append(criar('span', 'opcao__nome', nome));
+  if (detalhe) rotulo.append(criar('span', 'texto-suave texto-pequeno', detalhe));
+  item.append(rotulo);
+  return item;
+}
+
+function elementoDaOpcao(item) {
+  if (!opcoes.elementos.has(item.valor)) opcoes.elementos.set(item.valor, opcoes.criar(item));
+  return opcoes.elementos.get(item.valor);
+}
+
+function desenharOpcoes(itens) {
+  $('escolha-lista').replaceChildren(...itens.map(elementoDaOpcao));
+  $('escolha-lista').scrollTop = 0;
+}
+
+function procurarOpcoes() {
+  const procurado = logica.semAcento($('escolha-procurar').value);
+  const comeca = ({ nome }) => logica.semAcento(nome).startsWith(procurado);
+  const achados = opcoes.itens.filter((item) => comeca(item) || logica.semAcento(item.nome).includes(` ${procurado}`));
+  if (procurado) achados.sort((a, b) => comeca(b) - comeca(a));
+  const lista = $('escolha-lista');
+  const antes = new Map([...lista.children].map((item) => [item, item.getBoundingClientRect()]));
+  desenharOpcoes(achados.slice(0, ITENS_NA_ESCOLHA));
+  $('escolha-ninguem').textContent = achados.length > 0 ? '' : 'Nenhuma pessoa com esse nome.';
+  if (semMovimento.matches) return;
+  const area = lista.getBoundingClientRect();
+  const posicoesNovas = [...lista.children].map((item) => [item, item.getBoundingClientRect()]).filter(([, caixa]) => caixa.top < area.bottom);
+  for (const [item, para] of posicoesNovas) {
+    const de = antes.get(item);
+    if (!de) animar(item, [{ opacity: 0 }, { opacity: 1 }], 180, 'ease');
+    else if (de.top < area.bottom && de.bottom > area.top) animar(item, [{ transform: `translate(${de.left - para.left}px, ${de.top - para.top}px)` }, { transform: 'none' }], 260);
+  }
+}
+
+function abrirEscolha({ titulo, ajuda, acao, varios = false, fotos = false, busca = false, itens, marcado = null, vazio, aoMarcar = () => {}, aoConfirmar }) {
   $('escolha-titulo').textContent = titulo;
   $('escolha-ajuda').textContent = ajuda;
   $('escolha-salvar').textContent = acao;
   $('escolha-erro').textContent = '';
-  $('escolha-lista').replaceChildren(
-    ...itens.map(({ valor, rosto, foto, posicao, nome, detalhe }) => {
-      const item = criar('li');
-      const rotulo = criar('label', 'opcao');
-      const campo = criar('input', 'so-leitor');
-      Object.assign(campo, { type: varios ? 'checkbox' : 'radio', name: 'opcao', value: valor, checked: valor === marcado });
-      const imagem = foto ? imagemDaFoto(foto) : imagemDo(rosto);
-      if (foto) {
-        imagem.alt = `Foto de ${dataDe(foto)}`;
-        imagem.style.objectPosition = `50% ${posicao}%`;
-      }
-      rotulo.append(campo, imagem);
-      if (nome) rotulo.append(criar('span', 'opcao__nome', nome));
-      if (detalhe) rotulo.append(criar('span', 'texto-suave texto-pequeno', detalhe));
-      item.append(rotulo);
-      return item;
-    }),
-  );
+  $('escolha-ninguem').textContent = '';
+  $('escolha-resumo').textContent = '';
+  $('escolha-busca').hidden = !busca;
+  $('escolha-procurar').value = '';
+  opcoes = { itens, elementos: new Map(), criar: (item) => criarOpcao(item, { varios, marcado }), aoMarcar };
+  $('escolha').classList.toggle('dialogo--busca', busca);
   $('escolha-lista').classList.toggle('opcoes--fotos', fotos);
-  $('escolha-lista').scrollTop = 0;
   aoEscolher = (valores) => (valores.length === 0 ? vazio : aoConfirmar(valores));
   abrirDialogo($('escolha'));
+  desenharOpcoes(busca ? itens.slice(0, ITENS_NA_ESCOLHA) : itens);
   $('escolha-titulo').focus({ preventScroll: true });
 }
 
@@ -1063,6 +1104,23 @@ function escolherSeparados() {
   });
 }
 
+const emLista = (nomes) => new Intl.ListFormat('pt-BR', { type: 'conjunction' }).format(nomes);
+
+function quemFica(pessoa, outras) {
+  if (pessoa.nome) return pessoa;
+  return outras.filter((outra) => outra.nome).sort((a, b) => fotosDe(b) - fotosDe(a))[0] ?? pessoa;
+}
+
+function resumoDaJuncao(pessoa, outras) {
+  if (outras.length === 0) return '';
+  const fica = quemFica(pessoa, outras);
+  const saem = [pessoa, ...outras].filter((outra) => outra !== fica);
+  const nomes = saem.slice(0, NOMES_NO_RESUMO).map(nomeDe);
+  if (saem.length > nomes.length) nomes.push(`mais ${saem.length - nomes.length}`);
+  const perdeNome = saem.some((outra) => outra.nome && !logica.mesmoNome(outra.nome, nomeDe(fica)));
+  return `${emLista(nomes)} ${saem.length === 1 ? 'entra' : 'entram'} em ${nomeDe(fica)}.${perdeNome ? ` Só o nome ${nomeDe(fica)} continua.` : ''}`;
+}
+
 function escolherPessoa() {
   const pessoa = pessoaAberta();
   const perfil = logica.perfilDe(pessoa, acervo.rostos());
@@ -1071,22 +1129,28 @@ function escolherPessoa() {
     .map((outra) => ({ outra, dela: logica.perfilDe(outra, acervo.rostos()) }))
     .map((item) => ({ ...item, nota: logica.comparar(perfil.periodos, item.dela.periodos).nota }))
     .sort((a, b) => b.nota - a.nota);
-  const comNome = outras.filter(({ outra }) => outra.nome);
-  const itens = [...new Set([...outras.slice(0, ITENS_NA_ESCOLHA), ...comNome])];
+  const achar = (ids) => ids.map(acervo.acharPessoa).filter(Boolean);
   abrirEscolha({
-    titulo: 'Juntar com outra pessoa',
-    ajuda: 'Vale para idades diferentes, como a criança e o adulto. As mais parecidas vêm primeiro.',
+    titulo: 'Juntar com outras pessoas',
+    ajuda: 'Marque uma ou mais. Vale para idades diferentes, como a criança e o adulto. As mais parecidas vêm primeiro.',
     acao: 'Juntar',
-    itens: itens.map(({ outra, dela }) => ({
+    varios: true,
+    busca: true,
+    itens: outras.map(({ outra, dela }) => ({
       valor: outra.id,
       rosto: outra.capa?.rosto,
       nome: nomeDe(outra),
       detalhe: logica.mesmaFoto(perfil, dela) ? 'aparecem juntas em uma foto' : resumoDe(outra),
     })),
-    vazio: 'Escolha uma pessoa.',
-    aoConfirmar: ([id]) => () => {
-      const outra = acervo.acharPessoa(id);
-      return !pessoa.nome && outra.nome ? juntarEm(outra, pessoa) : juntarEm(pessoa, outra);
+    vazio: 'Marque ao menos uma pessoa.',
+    aoMarcar: (ids) => {
+      $('escolha-salvar').textContent = ids.length > 1 ? `Juntar ${ids.length}` : 'Juntar';
+      $('escolha-resumo').textContent = resumoDaJuncao(pessoa, achar(ids));
+    },
+    aoConfirmar: (ids) => () => {
+      const marcadas = achar(ids);
+      const fica = quemFica(pessoa, marcadas);
+      return juntarEm(fica, [pessoa, ...marcadas].filter((outra) => outra !== fica));
     },
   });
 }
@@ -1169,7 +1233,7 @@ function ligarTela() {
   }));
   $('escolha-form').addEventListener('submit', protegido(async (evento) => {
     evento.preventDefault();
-    const resultado = aoEscolher([...$('escolha-lista').querySelectorAll('input:checked')].map((campo) => campo.value));
+    const resultado = aoEscolher(marcadosNaEscolha());
     if (typeof resultado === 'string') {
       $('escolha-erro').textContent = resultado;
       return;
@@ -1179,7 +1243,14 @@ function ligarTela() {
       await resultado();
     });
   }));
-  $('escolha-lista').addEventListener('change', protegido(() => ($('escolha-erro').textContent = '')));
+  $('escolha-lista').addEventListener('change', protegido(() => {
+    $('escolha-erro').textContent = '';
+    opcoes.aoMarcar(marcadosNaEscolha());
+  }));
+  $('escolha-procurar').addEventListener('input', protegido(procurarOpcoes));
+  $('escolha-procurar').addEventListener('keydown', protegido((evento) => {
+    if (evento.key === 'Enter') evento.preventDefault();
+  }));
   $('pessoa-anos').addEventListener('click', protegido((evento) => {
     const botao = evento.target.closest('[data-abrir]');
     if (botao) deps.abrirFoto(botao.dataset.abrir);
@@ -1207,7 +1278,7 @@ function ligarTela() {
     }));
     dialogo.addEventListener('click', protegido(async (evento) => {
       const fora = evento.target === dialogo && evento.clientY < dialogo.getBoundingClientRect().top;
-      const perdeTexto = id === 'quem' && $('quem-nome').value !== nomeAoAbrir;
+      const perdeTexto = (id === 'quem' && $('quem-nome').value !== nomeAoAbrir) || (id === 'escolha' && !$('escolha-busca').hidden && marcadosNaEscolha().length > 0);
       if (evento.target.closest('[data-fechar]') || (fora && abreEmFolha(dialogo) && !salvando && !perdeTexto)) await fecharDialogo(dialogo);
     }));
   }
@@ -1264,6 +1335,7 @@ export async function sair() {
   for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
+  opcoes = semOpcoes();
   fotosMostradas.clear();
   await acervo.limpar();
   await analise.pausar();
