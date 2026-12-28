@@ -1217,7 +1217,7 @@ function abrirEscolha({ titulo, ajuda, acao, varios = false, fotos = false, busc
   aoEscolher = (valores) => (valores.length === 0 ? vazio : aoConfirmar(valores));
   abrirDialogo($('escolha'));
   desenharOpcoes(busca ? itens.slice(0, ITENS_NA_ESCOLHA) : itens);
-  $('escolha-titulo').focus({ preventScroll: true });
+  $(busca ? 'escolha-procurar' : 'escolha-titulo').focus({ preventScroll: true });
 }
 
 const opcaoDoRosto = (rosto) => ({ valor: rosto.id, rosto: rosto.id, detalhe: rosto.foto.dia.slice(0, 4) });
