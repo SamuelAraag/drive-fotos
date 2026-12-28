@@ -3433,6 +3433,19 @@ body.modo-selecao .dia__selecao {
   }
 }
 
+.duvida__par--varias {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--e3);
+}
+
+#diferentes .duvida__nome {
+  margin-top: var(--e2);
+}
+
+#diferentes-resto:empty {
+  display: none;
+}
+
 .duvida__outros {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));

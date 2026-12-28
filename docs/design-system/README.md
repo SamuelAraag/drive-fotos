@@ -30,7 +30,7 @@ teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão
 
 | Peça | Classe | Onde já vale |
 | --- | --- | --- |
-| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, separar e papel de parede, na página da pessoa |
+| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, aviso de rostos diferentes, separar e papel de parede, na página da pessoa |
 | Menu | `mais mais--folha` | Três pontos e papel de parede, na página da pessoa |
 
 As outras telas ainda usam o diálogo comum. A troca nelas vem depois.

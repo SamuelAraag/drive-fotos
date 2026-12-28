@@ -42,6 +42,8 @@ let relogio = null;
 let aoDesfazer = null;
 let fechandoRecado = null;
 let aoEscolher = null;
+let aoConferirDiferentes = null;
+const ROSTOS_NO_AVISO = 6;
 let avulsas = [];
 let fechandoAvulsas = false;
 const emLotes = new Map();
@@ -1142,8 +1144,43 @@ function abrirNome() {
 
 const parDe = (fica, sai) => ({ tipo: 'juntar', a: fica.id, b: sai.id, rosto_a: fica.capa?.rosto, rosto_b: sai.capa?.rosto });
 
-async function juntarEm(fica, saem, antes = []) {
+function retratoDa(pessoa) {
+  const lado = criar('div', 'duvida__lado');
+  const capa = imagemDa(pessoa, `Rosto de ${nomeDe(pessoa)}`);
+  capa.className = 'duvida__capa';
+  lado.append(capa, criar('p', 'duvida__nome', nomeDe(pessoa)), criar('p', 'texto-suave texto-pequeno', resumoDe(pessoa)));
+  return lado;
+}
+
+function textoDosDiferentes(fica, diferentes) {
+  if (diferentes.length > 1) return `Estas ${diferentes.length} pessoas são bem diferentes de ${nomeDe(fica)}. Confira antes de juntar.`;
+  const [outra] = diferentes;
+  const juntas = logica.fotosJuntas(logica.perfilDe(fica, acervo.rostos()), logica.perfilDe(outra, acervo.rostos()));
+  const naFoto = juntas > 0 ? ` Os dois rostos aparecem juntos em ${contar(juntas, 'foto', 'fotos')}.` : '';
+  return `${nomeDe(outra)} e ${nomeDe(fica)} podem não ser a mesma pessoa.${naFoto}`;
+}
+
+async function podeJuntar(fica, saem) {
+  const diferentes = logica.muitoDiferentes(fica, saem, acervo.rostos());
+  if (diferentes.length === 0) return true;
+  const varias = diferentes.length > 1;
+  $('diferentes-texto').textContent = textoDosDiferentes(fica, diferentes);
+  $('diferentes-rostos').classList.toggle('duvida__par--varias', varias);
+  $('diferentes-rostos').replaceChildren(...(varias ? diferentes.slice(0, ROSTOS_NO_AVISO) : [diferentes[0], fica]).map(retratoDa));
+  $('diferentes-resto').textContent = diferentes.length > ROSTOS_NO_AVISO ? `E mais ${diferentes.length - ROSTOS_NO_AVISO}.` : '';
+  const resposta = new Promise((resolver) => (aoConferirDiferentes = resolver));
+  abrirDialogo($('diferentes'));
+  $('diferentes-titulo').focus({ preventScroll: true });
+  return resposta;
+}
+
+async function juntarEm(fica, saem, { antes = [], voltarPara } = {}) {
   if (saem.length === 0) return;
+  const rota = location.hash;
+  if (!(await podeJuntar(fica, saem))) {
+    if (pronta && location.hash === rota) abrirDialogo(voltarPara);
+    return;
+  }
   await mudar([...antes, ...saem.map((sai) => parDe(fica, sai))], `Tudo junto em ${nomeDe(fica)}.`);
   if (saem.some(({ id }) => id === idDaRota())) location.replace(`${ROTA}/${fica.id}`);
 }
@@ -1169,7 +1206,7 @@ async function salvarNome() {
   if (igual) {
     const comAno = texto && !igual.nascimento ? [{ tipo: 'nomear', pessoa: igual.id, rosto: igual.capa?.rosto, nome: igual.nome, nascimento: ano }] : [];
     parteAtual = null;
-    await juntarEm(igual, [pessoa], comAno);
+    await juntarEm(igual, [pessoa], { antes: comAno, voltarPara: $('quem') });
     return;
   }
   await mudar([{ tipo: 'nomear', pessoa: pessoa.id, rosto: pessoa.capa?.rosto, nome, nascimento: texto ? ano : null }], 'Nome salvo.');
@@ -1328,7 +1365,7 @@ function escolherPessoa() {
     aoConfirmar: (ids) => () => {
       const marcadas = achar(ids);
       const fica = quemFica(pessoa, marcadas);
-      return juntarEm(fica, [pessoa, ...marcadas].filter((outra) => outra !== fica));
+      return juntarEm(fica, [pessoa, ...marcadas].filter((outra) => outra !== fica), { voltarPara: $('escolha') });
     },
   });
 }
@@ -1432,6 +1469,18 @@ function ligarTela() {
       await resultado();
     });
   }));
+  $('diferentes-form').addEventListener('submit', protegido(async (evento) => {
+    evento.preventDefault();
+    const responder = aoConferirDiferentes;
+    aoConferirDiferentes = null;
+    await fecharDialogo($('diferentes'));
+    responder?.(true);
+  }));
+  addEventListener('hashchange', protegido(() => $('diferentes').close()));
+  $('diferentes').addEventListener('close', protegido(() => {
+    if (!$('diferentes').open) aoConferirDiferentes?.(false);
+    aoConferirDiferentes = null;
+  }));
   $('escolha-lista').addEventListener('change', protegido(() => {
     $('escolha-erro').textContent = '';
     opcoes.aoMarcar(marcadosNaEscolha());
@@ -1459,16 +1508,17 @@ function ligarTela() {
   $('marcar-tamanho').addEventListener('input', protegido(() => ($('marcar-erro').textContent = '')));
   $('marcar-continuar').addEventListener('click', protegido(() => comTrava(botoesDe('marcar'), continuarMarcacao)));
   $('quem').addEventListener('close', protegido(() => (marcando = null)));
-  for (const id of ['quem', 'escolha', 'marcar']) {
+  for (const id of ['quem', 'escolha', 'marcar', 'diferentes']) {
     const dialogo = $(id);
+    const preso = () => salvando && id !== 'diferentes';
     dialogo.addEventListener('cancel', protegido(async (evento) => {
       evento.preventDefault();
-      if (!salvando) await fecharDialogo(dialogo);
+      if (!preso()) await fecharDialogo(dialogo);
     }));
     dialogo.addEventListener('click', protegido(async (evento) => {
       const fora = evento.target === dialogo && evento.clientY < dialogo.getBoundingClientRect().top;
       const perdeTexto = (id === 'quem' && $('quem-nome').value !== nomeAoAbrir) || (id === 'escolha' && !$('escolha-busca').hidden && marcadosNaEscolha().length > 0);
-      if (evento.target.closest('[data-fechar]') || (fora && abreEmFolha(dialogo) && !salvando && !perdeTexto)) await fecharDialogo(dialogo);
+      if (evento.target.closest('[data-fechar]') || (fora && abreEmFolha(dialogo) && !preso() && !perdeTexto)) await fecharDialogo(dialogo);
     }));
   }
   $('pessoas-lista').addEventListener('click', protegido((evento) => {
@@ -1523,7 +1573,7 @@ export async function sair() {
   $('pessoas-avulsas').open = false;
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
-  for (const id of ['quem', 'escolha']) if ($(id).open) $(id).close();
+  for (const id of ['quem', 'escolha', 'diferentes']) if ($(id).open) $(id).close();
   for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
