@@ -298,7 +298,7 @@ const anel = { elemento: null, quadro: null, x: 0, y: 0, l: 0, a: 0, vivo: false
 function alvoDoAnel() {
   const foco = document.activeElement;
   if (visorAberto() || !document.documentElement.classList.contains('teclado-ativo')) return null;
-  if (!foco?.matches?.('.grade__botao, #favoritas-faixa button')) return null;
+  if (!foco?.matches?.('.grade__botao, #favoritas-faixa button') || foco.getClientRects().length === 0) return null;
   return foco;
 }
 
@@ -338,7 +338,7 @@ function passoDoAnel() {
   anel.quadro = requestAnimationFrame(passoDoAnel);
 }
 
-function seguirFoco() {
+export function seguirFoco() {
   if (!anel.elemento || anel.quadro) return;
   anel.quadro = requestAnimationFrame(passoDoAnel);
 }
@@ -537,6 +537,7 @@ export function ligarAtalhos(dependencias) {
   $('favoritas-faixa').addEventListener('focusin', seguirFoco);
   addEventListener('scroll', () => anel.vivo && seguirFoco(), { passive: true, capture: true });
   addEventListener('resize', () => anel.vivo && seguirFoco());
+  document.addEventListener('focusout', () => anel.vivo && seguirFoco());
 
   document.addEventListener(
     'keydown',
@@ -550,7 +551,14 @@ export function ligarAtalhos(dependencias) {
     },
     true,
   );
-  document.addEventListener('pointerdown', () => document.documentElement.classList.remove('teclado-ativo'), true);
+  document.addEventListener(
+    'pointerdown',
+    () => {
+      document.documentElement.classList.remove('teclado-ativo');
+      if (anel.vivo) seguirFoco();
+    },
+    true,
+  );
   document.addEventListener('keydown', (evento) => {
     try {
       aoApertar(evento);

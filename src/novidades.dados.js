@@ -1,5 +1,27 @@
 export const NOVIDADES = [
   {
+    versao: '1.23.0',
+    quando: '2026-12-27T20:00',
+    titulo: 'Pessoas',
+    mudancas: [
+      'O menu Mais tem a tela Pessoas. Ela reúne as fotos em que a mesma pessoa aparece.',
+      'Analisar agora procura os rostos nas fotos. A leitura acontece no navegador, dá para pausar, e ela continua de onde parou.',
+      'Em foto de grupo, quando os rostos ficam pequenos na miniatura, o app lê a foto original para achar todo mundo que der.',
+      'Quem ainda não tem nome aparece como Pessoa 1, Pessoa 2 e assim por diante. Ao escrever um nome que já existe, o app completa e junta as duas.',
+      'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa. De vez em quando a pergunta também aparece na tela principal.',
+      'Os botões mudaram: azul cheio para a ação principal, azul suave para as de apoio e sem fundo para voltar e cancelar. Muitos ganharam ícone.',
+      'Em cada pessoa, o lápis ao lado do nome edita, e os três pontos guardam Separar rostos e Não é uma pessoa. No celular, o menu Mais virou só o ícone.',
+      'No celular, editar nome, trocar rosto, juntar e separar abrem em uma folha que sobe da parte de baixo da tela.',
+      'As telas entram com um movimento curto, e as fotos que ainda não carregaram mostram um bloco com brilho.',
+      'Pergunta respondida não volta. As respostas ficam guardadas no repositório das fotos.',
+      'Cada pessoa pode ter um papel de parede no topo da página. Ele começa com a foto do rosto. Você pode escolher outra e ajustar a posição, e ele aparece igual no computador e no celular.',
+      'Em cada pessoa dá para trocar o rosto, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
+      'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa, e o rosto cresce na tela antes de ir para o topo da página.',
+      'Se o app não achou um rosto, o botão de mais na foto aberta deixa marcar esse rosto e dizer quem é.',
+      'O que você faz em Pessoas fica guardado junto das fotos: nomes, rostos trocados, quem você juntou ou separou. Em outro computador ou celular, tudo aparece pronto.',
+    ],
+  },
+  {
     versao: '1.22.0',
     quando: '2026-12-17T11:00',
     titulo: 'Backup pela Fototeca do celular',

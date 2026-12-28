@@ -1,0 +1,53 @@
+.rosto {
+  display: grid;
+  width: 112px;
+  height: 112px;
+  place-items: center;
+  border-radius: var(--raio);
+  background: linear-gradient(140deg, color-mix(in srgb, var(--azul) 45%, var(--trilho)), var(--superficie));
+  color: var(--foco);
+}
+
+.rosto .icone {
+  width: 55%;
+  height: 55%;
+  stroke-width: 1.25;
+}
+
+.fotos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(116px, 1fr));
+  gap: var(--e1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fotos li {
+  display: grid;
+  aspect-ratio: 1;
+  place-items: center;
+  background: linear-gradient(calc(var(--n) * 47deg), color-mix(in srgb, var(--azul) calc(var(--n) * 4%), var(--trilho)), var(--superficie));
+  color: var(--texto-suave);
+}
+
+.icone {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.fotos .icone {
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 560px) {
+  .pessoa__topo:has(.pessoa__outras) .rosto {
+    width: 80px;
+    height: 80px;
+  }
+}

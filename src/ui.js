@@ -1,12 +1,12 @@
 import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
-import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, temTeclado } from './atalhos.js';
+import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
 import { VERSAO_ATUAL } from './novidades.dados.js';
 
 const $ = (id) => document.getElementById(id);
 
-const TELAS = ['carregando', 'erro', 'principal', 'sem-data'];
+const TELAS = ['carregando', 'erro', 'principal', 'sem-data', 'pessoas'];
 const FIM_PUXAR = 64;
 const TELAS_ATE_O_BOTAO_DE_INICIO = 2;
 const TELAS_COM_ROLAGEM_SUAVE = 5;
@@ -18,6 +18,17 @@ $('base-de-testes').hidden = !BASE_DE_TESTES;
 $('versao').textContent = VERSAO_ATUAL;
 if ($('mais-versao')) $('mais-versao').textContent = VERSAO_ATUAL;
 
+const ENTRADA_DA_TELA = { duration: 200, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' };
+let telaNaFrente = null;
+
+function entrarNaTela(nome) {
+  const chave = nome === 'principal' ? `${nome} ${location.hash === '#favoritas'}` : nome;
+  if (chave === telaNaFrente) return;
+  telaNaFrente = chave;
+  if (!nome || nome === 'carregando' || nome === 'pessoas' || !podeAnimar()) return;
+  $(`tela-${nome}`).animate([{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], ENTRADA_DA_TELA);
+}
+
 export function mostrarTela(nome) {
   if (nome && nome !== 'carregando' && !$('tela-carregando').hidden) voarLogoParaOTopo();
   for (const tela of TELAS) $(`tela-${tela}`).hidden = tela !== nome;
@@ -25,13 +36,17 @@ export function mostrarTela(nome) {
   if ($('mais-abrir')) $('mais-abrir').hidden = !lerToken();
   else $('sair').hidden = !lerToken();
 
+  entrarNaTela(nome);
   if (nome !== 'principal') $('uso').hidden = true;
+  seguirFoco();
 }
 
 export function atualizarOcupado(ocupado) {
   atualizacaoOcupada = ocupado;
   $('atualizar').disabled = ocupado || document.body.classList.contains('modo-selecao');
-  $('atualizar').textContent = ocupado ? 'Atualizando...' : 'Atualizar';
+  $('atualizar').classList.toggle('botao--girando', ocupado);
+  $('atualizar').setAttribute('aria-label', ocupado ? 'Atualizando' : 'Atualizar');
+  $('atualizar-texto').textContent = ocupado ? 'Atualizando...' : 'Atualizar';
 }
 
 export function mostrarSincronia(texto) {
@@ -124,6 +139,10 @@ function ligarPuxar(aoSoltar, podePuxarAgora) {
   });
 }
 
+export function usarMiniaturas(baixar) {
+  baixarAtual = baixar;
+}
+
 export function focarTela(nome) {
   $(`tela-${nome}`).querySelector('h2').focus();
 }
@@ -172,7 +191,7 @@ function carregarQuadro(quadro) {
   const pedido = baixarDoQuadro.get(quadro);
   const { foto, baixar } = pedido;
   pedido.pedida = true;
-  quadro.classList.add('grade__quadro--carregando');
+  quadro.classList.add('brilho');
   baixar(foto.miniatura).then(
     (url) => {
       if (!quadro.isConnected) return;
@@ -181,7 +200,7 @@ function carregarQuadro(quadro) {
       imagem.alt = '';
       imagem.decoding = 'async';
       imagem.src = url;
-      quadro.classList.remove('grade__quadro--carregando');
+      quadro.classList.remove('brilho');
       quadro.querySelector('.grade__botao').append(imagem);
       pedido.carregada = true;
       quadrosComMiniatura.push(quadro);
@@ -195,7 +214,7 @@ function carregarQuadro(quadro) {
       }
 
       pedido.pedida = false;
-      quadro.classList.remove('grade__quadro--carregando');
+      quadro.classList.remove('brilho');
       if (observador && quadro.isConnected) {
         observador.unobserve(quadro);
         observador.observe(quadro);
@@ -225,7 +244,7 @@ function aliviarGrade() {
 }
 
 function marcarSemMiniatura(quadro, foto) {
-  quadro.classList.remove('grade__quadro--carregando');
+  quadro.classList.remove('brilho');
   quadro.classList.add('grade__quadro--vazio');
   quadro.querySelector('.grade__botao').setAttribute('aria-label', `${descricaoDaFoto(foto)}, sem miniatura`);
 }
@@ -598,15 +617,17 @@ function itemDaFaixa(foto) {
   botao.setAttribute('aria-label', `Abrir favorita, ${descricaoDaFoto(foto)}`);
   botao.append(el('span', 'favoritas__data', tituloDoDia(foto.dia)));
   if (foto.miniatura && baixarAtual) {
+    item.classList.add('brilho');
     baixarAtual(foto.miniatura).then(
       (url) => {
-        const imagem = el('img');
+        item.classList.remove('brilho');
+        const imagem = el('img', 'grade__imagem--nova');
         imagem.alt = '';
         imagem.decoding = 'async';
         imagem.src = url;
         botao.prepend(imagem);
       },
-      () => {},
+      () => item.classList.remove('brilho'),
     );
   }
   item.append(botao);
@@ -795,7 +816,7 @@ export function atualizarSelecao(ativa, ids, total, todasFavoritas = false) {
   const favoritar = $('favoritar-selecionadas');
   if (favoritar) {
     favoritar.disabled = ids.size === 0;
-    favoritar.textContent = todasFavoritas ? 'Tirar das favoritas' : 'Favoritar';
+    $('favoritar-selecionadas-texto').textContent = todasFavoritas ? 'Tirar das favoritas' : 'Favoritar';
   }
   document.body.classList.toggle('modo-selecao', ativa);
   $('grade').classList.toggle('grade--selecao', ativa);
@@ -972,7 +993,10 @@ function trocarAmbiente(url) {
 
 let abertoPelaFaixa = false;
 
-const quadroDoVisor = (id) => (abertoPelaFaixa && $('favoritas-faixa')?.querySelector(`[data-id="${id}"]`)) || quadroDe(id);
+const quadroDoVisor = (id) => {
+  if (!$('tela-pessoas').hidden) return $('tela-pessoas').querySelector(`[data-foto="${id}"]`);
+  return (abertoPelaFaixa && $('favoritas-faixa')?.querySelector(`[data-id="${id}"]`)) || quadroDe(id);
+};
 
 function tirarDaGrade(id) {
   devolverParaAGrade();
@@ -1177,6 +1201,72 @@ async function fecharComEfeito() {
   limparGestos();
   for (const animacao of saida) animacao.cancel();
   fechando = false;
+}
+
+const TEMPOS_DO_ROSTO = { cresce: 480, escurece: 600, para: 180, pousa: 600 };
+const DESFOQUE = { backdropFilter: 'blur(28px)', webkitBackdropFilter: 'blur(28px)' };
+const NITIDO = { backdropFilter: 'blur(0px)', webkitBackdropFilter: 'blur(0px)' };
+
+async function mostrarRostoNitido(rosto, grande) {
+  const endereco = await Promise.resolve(grande).catch(() => null);
+  if (!endereco) return;
+  const nitida = el('img');
+  Object.assign(nitida, { src: endereco, alt: '' });
+  await nitida.decode();
+  if (!rosto.isConnected) return;
+  rosto.append(nitida);
+  animar(nitida, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease' });
+}
+
+export async function levarRosto(origem, destino, trocar, grande) {
+  if (!origem?.naturalWidth || !podeAnimar() || !HTMLElement.prototype.showPopover) return trocar();
+  const raiz = document.documentElement;
+  const palco = el('div', 'rosto-grande');
+  const veu = el('div', 'rosto-grande__veu');
+  const sombra = el('div', 'rosto-grande__sombra');
+  const rosto = el('div', 'rosto-grande__rosto');
+  const imagem = el('img');
+  const lado = Math.round(Math.min(innerWidth * 0.9, innerHeight * 0.74));
+  const esquerda = (innerWidth - lado) / 2;
+  const topo = (innerHeight - lado) / 2;
+  const situar = (quadro) => `translate(${quadro.left - esquerda}px, ${quadro.top - topo}px) scale(${quadro.width / lado})`;
+  const partida = situar(origem.getBoundingClientRect());
+  Object.assign(imagem, { src: origem.src, alt: '' });
+  rosto.append(imagem);
+  Object.assign(rosto.style, { left: `${esquerda}px`, top: `${topo}px`, width: `${lado}px`, height: `${lado}px` });
+  mostrarRostoNitido(rosto, grande).catch((erro) => console.error(erro));
+  palco.setAttribute('aria-hidden', 'true');
+  palco.popover = 'manual';
+  palco.append(veu, sombra, rosto);
+  document.body.append(palco);
+  raiz.classList.add('levando-rosto');
+  const terminou = (animacao) => animacao.finished.catch(() => {});
+  try {
+    await imagem.decode().catch(() => {});
+    palco.showPopover();
+    origem.style.visibility = 'hidden';
+    animar(veu, [NITIDO, DESFOQUE], { duration: 420, easing: 'ease', fill: 'forwards' });
+    const escureceu = terminou(animar(sombra, [{ opacity: 0 }, { opacity: 1 }], { duration: TEMPOS_DO_ROSTO.escurece, easing: 'ease-in-out', fill: 'forwards' }));
+    await terminou(animar(rosto, [{ transform: partida, borderRadius: '50%' }, { transform: 'none', borderRadius: '24px' }], { duration: TEMPOS_DO_ROSTO.cresce, fill: 'forwards' }));
+    await escureceu;
+    veu.remove();
+    destino.style.visibility = 'hidden';
+    await Promise.all([trocar(), new Promise((pronto) => setTimeout(pronto, TEMPOS_DO_ROSTO.para))]);
+    const quadro = destino.getBoundingClientRect();
+    const clareou = terminou(animar(sombra, [{ opacity: 1 }, { opacity: 0 }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'ease-in-out', fill: 'forwards' }));
+    if (quadro.width === 0) {
+      animar(rosto, [{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'ease', fill: 'forwards' });
+      await clareou;
+      return;
+    }
+    const raio = parseFloat(getComputedStyle(destino).borderRadius) * (lado / quadro.width);
+    await terminou(animar(rosto, [{ transform: 'none', borderRadius: '24px' }, { transform: situar(quadro), borderRadius: `${raio}px` }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' }));
+  } finally {
+    origem.style.visibility = '';
+    destino.style.visibility = '';
+    palco.remove();
+    raiz.classList.remove('levando-rosto');
+  }
 }
 
 export function fecharVisor({ efeito = false } = {}) {
@@ -2263,9 +2353,9 @@ export function loginOcupado(ocupado) {
   $('login-entrar').textContent = ocupado ? 'Verificando...' : 'Entrar';
 }
 
-function ligarMenuMais() {
-  const abrir = $('mais-abrir');
-  const menu = $('mais');
+function ligarMenu(idDoBotao, idDoMenu) {
+  const abrir = $(idDoBotao);
+  const menu = $(idDoMenu);
   if (!abrir || !menu) return;
   const nativo = typeof menu.showPopover === 'function';
   const aberto = () => (nativo ? menu.matches(':popover-open') : !menu.hidden);
@@ -2279,8 +2369,8 @@ function ligarMenuMais() {
   };
   const posicionar = () => {
     const caixa = abrir.getBoundingClientRect();
-    menu.style.top = `${caixa.bottom + 8}px`;
-    menu.style.right = `${Math.max(16, innerWidth - caixa.right)}px`;
+    menu.style.setProperty('--menu-topo', `${caixa.bottom + 8}px`);
+    menu.style.setProperty('--menu-direita', `${Math.max(16, innerWidth - caixa.right)}px`);
   };
   const aoMudar = (abriu) => {
     abrir.setAttribute('aria-expanded', String(abriu));
@@ -2295,6 +2385,7 @@ function ligarMenuMais() {
   } else {
     menu.hidden = true;
     abrir.addEventListener('click', () => {
+      if (!abrir.hasAttribute('popovertarget')) return;
       if (aberto()) {
         fechar();
         return;
@@ -2336,6 +2427,7 @@ function ligarIrAoInicio() {
     },
     { passive: true },
   );
+  new IntersectionObserver(([{ isIntersecting: noRodape }]) => $('uso').classList.toggle('uso--no-rodape', noRodape), { rootMargin: '0px 0px -24px 0px' }).observe(document.querySelector('.rodape'));
   botao.addEventListener('click', () => {
     const perto = scrollY < innerHeight * TELAS_COM_ROLAGEM_SUAVE;
     scrollTo({ top: 0, behavior: perto && !semMovimento.matches ? 'smooth' : 'auto' });
@@ -2352,7 +2444,9 @@ export function ligarEventos(acoes) {
     podeEnviar: acoes.podeEnviar,
   });
   ligarIrAoInicio();
-  ligarMenuMais();
+  ligarMenu('mais-abrir', 'mais');
+  ligarMenu('pessoa-outras', 'pessoa-menu');
+  ligarMenu('pessoa-papel', 'papel-menu');
   const entrada = $('zona-entrada');
   $('zona').addEventListener('click', () => entrada.click());
   entrada.addEventListener('change', () => {
@@ -2366,7 +2460,7 @@ export function ligarEventos(acoes) {
   $('fila-limpar').addEventListener('click', acoes.limparFila);
   $('atalho-ver').addEventListener('click', verPeloAtalho);
   $('atalho-fechar').addEventListener('click', fecharAtalho);
-  ligarPuxar(acoes.atualizar, () => Boolean(lerToken()) && !acoes.estaEmSelecao());
+  ligarPuxar(acoes.atualizar, () => Boolean(lerToken()) && !acoes.estaEmSelecao() && !document.querySelector('.faixa--ajuste'));
   $('atualizar').addEventListener('click', acoes.atualizar);
   $('atualizar-de-novo').addEventListener('click', acoes.atualizar);
   ligarArraste(acoes);
@@ -2421,12 +2515,37 @@ export function ligarEventos(acoes) {
   });
 
   const confirmarSair = $('confirmar-sair');
-  $('sair').addEventListener('click', () => confirmarSair.showModal());
+  let sairMesmoAssim = false;
+  $('sair').addEventListener('click', () => {
+    sairMesmoAssim = false;
+    $('confirmar-sair-guardado').hidden = false;
+    $('confirmar-sair-erro').hidden = true;
+    confirmarSair.showModal();
+  });
   confirmarSair.addEventListener('click', (evento) => {
     if (evento.target === confirmarSair) confirmarSair.close('cancelar');
   });
-  confirmarSair.querySelector('form').addEventListener('submit', (evento) => {
-    if (evento.submitter?.value === 'sair') acoes.sair();
+  confirmarSair.querySelector('form').addEventListener('submit', async (evento) => {
+    if (evento.submitter?.value !== 'sair') return;
+    evento.preventDefault();
+    const botao = evento.submitter;
+    botao.disabled = true;
+    try {
+      const guardou = sairMesmoAssim || (await acoes.guardarAntesDeSair());
+      if (!confirmarSair.open) return;
+      if (guardou) {
+        confirmarSair.close('sair');
+        acoes.sair();
+        return;
+      }
+      sairMesmoAssim = true;
+      $('confirmar-sair-guardado').hidden = true;
+      $('confirmar-sair-erro').hidden = false;
+    } catch (erro) {
+      console.error(erro);
+    } finally {
+      botao.disabled = false;
+    }
   });
   $('erro-recarregar').addEventListener('click', acoes.recarregar);
   $('erro-trocar-token').addEventListener('click', acoes.trocarToken);

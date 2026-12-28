@@ -1,0 +1,67 @@
+# Design system do Drive Fotos
+
+Referência visual do app. Comece por aqui antes de criar ou mudar um botão. Para ver, rode o app
+localmente e abra `/docs/design-system/`.
+
+A página compara o antes e o depois da tela de uma pessoa. O Depois usa `src/style.css`, então
+acompanha o app. O Antes é uma cópia do CSS antigo, em `antes.css`.
+
+## Botões
+
+| Tipo | Classe | Quando usar |
+| --- | --- | --- |
+| Principal | `botao--primario` | A ação mais importante. No máximo um por tela |
+| Apoio | `botao--secundario` | Ações que ajudam, com ícone quando facilita reconhecer |
+| Navegação | `botao--fantasma` | Voltar, atualizar, cancelar e abrir menus |
+| Só ícone | `botao--fantasma botao--so-icone` | Lápis e três pontos. Exige `aria-label` e `title` |
+| Perigo | `botao--perigo` | Só para apagar e sair |
+
+## Posição
+
+1. Na tela, as ações ficam à direita, com a principal depois das de apoio.
+2. Os três pontos ficam na ponta direita, depois da principal.
+3. Em diálogo e folha, a principal fica à esquerda e Cancelar à direita.
+4. No celular, Atualizar e Mais mostram só o ícone (`botao--encolhe`).
+
+## Folha no celular
+
+Até 560 px de largura, uma ação abre em folha: sobe da base, ocupa a largura toda e acompanha o
+teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão.
+
+| Peça | Classe | Onde já vale |
+| --- | --- | --- |
+| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, separar e papel de parede, na página da pessoa |
+| Menu | `mais mais--folha` | Três pontos e papel de parede, na página da pessoa |
+
+As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
+
+## Entrada das telas
+
+1. Toda tela entra em 200 ms, com opacidade e subindo 12 px. Não há ícone girando nessa troca.
+2. A foto que ainda não carregou mostra um bloco com a classe `brilho`. A foto entra com opacidade.
+3. Da foto aberta para a página da pessoa, o rosto tocado cresce no centro até quase encher a tela,
+   enquanto a foto desfoca e escurece até o preto. A troca de tela acontece no escuro. Depois o preto
+   sai e o rosto vai para o lugar dele no topo. Leva cerca de 1,4 s. O rosto grande é recortado da
+   foto original. Os quatro primeiros são preparados com a foto aberta, menos na economia de dados.
+4. Com movimento reduzido, nada disso anima.
+
+## Papel de parede
+
+A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.
+
+1. Voltar fica à esquerda e Papel de parede à direita, por cima da foto, com fundo escuro para
+   dar leitura em qualquer imagem.
+2. O rosto da pessoa entra um pouco na faixa, sem moldura em volta, e a base da foto fica reta. Nome e ações ficam sempre abaixo dela.
+3. O ajuste de posição acontece na própria faixa, com arraste, botões ou setas do teclado.
+4. Remover não pede confirmação, porque o recado tem Desfazer.
+5. Sem papel de parede escolhido, a faixa usa a foto do rosto e acompanha a troca de rosto. Esse padrão
+   não é gravado e não mostra Remover.
+
+## Ícones
+
+Os ícones vêm do Lucide, copiados como SVG no HTML, com a classe `icone`. O de juntar pessoas foi
+desenhado para o app, no mesmo traço. A licença está em `lucide-licenca.txt`.
+
+## Como manter
+
+Botão novo ou tipo novo entra nesta tabela e na página no mesmo PR que muda o app.

@@ -1,0 +1,154 @@
+import { sobreposicao, mesmoLugar } from './pessoas.js';
+
+export const PASTA = 'pessoas/';
+export const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
+export const ARQUIVO_DO_ANO = /^pessoas\/rostos\/(\d{4})\.json$/;
+const ID_DO_ROSTO = /[0-9a-f]{12}-\d+/g;
+const VERSAO = 1;
+export const PASSE = 2;
+const MODELO = 'yunet-2023mar+sface-2021dec';
+const ESCALA = 127;
+
+const arredondar = (valor) => Math.round(valor * 10000) / 10000;
+const emTexto = (dados) => `${JSON.stringify(dados)}\n`;
+
+export const idDoRosto = (sha, ordem) => `${sha.slice(0, 12)}-${ordem + 1}`;
+export const fotoDoRosto = (id) => id.slice(0, 12);
+
+export function vetorParaTexto(vetor) {
+  let maior = 0;
+  for (const valor of vetor) maior = Math.max(maior, Math.abs(valor));
+  return btoa(String.fromCharCode(...Uint8Array.from(vetor, (valor) => Math.round((valor / (maior || 1)) * ESCALA))));
+}
+
+export function textoParaVetor(texto) {
+  const bytes = Int8Array.from(atob(texto), (letra) => letra.charCodeAt(0));
+  const tamanho = Math.hypot(...bytes) || 1;
+  return Float32Array.from(bytes, (valor) => valor / tamanho);
+}
+
+export const trocarIds = (dados, novos) => JSON.parse(JSON.stringify(dados).replace(ID_DO_ROSTO, (id) => novos.get(id) ?? id));
+
+export function maisParecido(rostos, caixa) {
+  let melhor = null;
+  for (const rosto of rostos) if (mesmoLugar(rosto.caixa, caixa) && (!melhor || sobreposicao(rosto.caixa, caixa) > sobreposicao(melhor.caixa, caixa))) melhor = rosto;
+  return melhor;
+}
+
+export const passeDe = (leitura) => leitura.passe ?? 1;
+
+export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
+  return {
+    sha,
+    passe: PASSE,
+    tamanho: [largura, altura],
+    rostos: rostos.map((rosto, ordem) => ({
+      id: idDoRosto(sha, jaTem + ordem),
+      caixa: rosto.caixa.map(arredondar),
+      certeza: arredondar(rosto.certeza),
+      vetor: vetorParaTexto(rosto.vetor),
+    })),
+  };
+}
+
+export function montarArquivos({ leituras, estado, fotos }) {
+  const anos = new Map();
+  for (const { sha, dia } of fotos) {
+    const leitura = leituras.get(sha);
+    if (!leitura || leitura.falhou) continue;
+    const ano = dia.slice(0, 4);
+    if (!anos.has(ano)) anos.set(ano, []);
+    anos.get(ano).push(leitura);
+  }
+  const arquivos = [];
+  for (const [ano, lista] of [...anos].sort()) {
+    lista.sort((a, b) => (a.sha < b.sha ? -1 : 1));
+    arquivos.push({
+      caminho: `${PASTA}rostos/${ano}.json`,
+      texto: emTexto({
+        versao: VERSAO,
+        modelo: MODELO,
+        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza }) => [...caixa, certeza]) }])),
+      }),
+    });
+  }
+  const pessoas = [...estado.pessoas].sort((a, b) => (a.id < b.id ? -1 : 1));
+  arquivos.push({
+    caminho: ARQUIVO_DAS_PESSOAS,
+    texto: emTexto({
+      versao: VERSAO,
+      ultimo_numero: estado.ultimo_numero,
+      pessoas: pessoas.map(({ rostos, ...pessoa }) => {
+        const com = (situacao) => Object.keys(rostos).filter((id) => rostos[id] === situacao).sort();
+        return { ...pessoa, confirmados: com('confirmado'), sugeridos: com('sugerido') };
+      }),
+      ocultos: [...estado.ocultos].sort(),
+      marcados: Object.fromEntries(Object.entries(estado.marcados ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, marca]) => [id, { ...marca, vetor: null }])),
+      sem_resposta: [...(estado.sem_resposta ?? [])].sort(),
+    }),
+  });
+  return arquivos;
+}
+
+function lerPessoas(dados) {
+  return {
+    versao: VERSAO,
+    ultimo_numero: dados.ultimo_numero ?? 0,
+    pessoas: dados.pessoas.map(({ confirmados, sugeridos, ...pessoa }) => ({
+      ...pessoa,
+      rostos: Object.fromEntries([...confirmados.map((id) => [id, 'confirmado']), ...sugeridos.map((id) => [id, 'sugerido'])]),
+    })),
+    ocultos: dados.ocultos ?? [],
+    marcados: dados.marcados ?? {},
+    sem_resposta: dados.sem_resposta ?? [],
+  };
+}
+
+function conciliar(sha, foto, local) {
+  const meus = local && !local.falhou ? local.rostos : [];
+  const livres = new Set(meus);
+  const novosIds = new Map();
+  let semVetor = false;
+  const rostos = foto.rostos.map(([x, y, largura, altura, certeza], ordem) => {
+    const id = idDoRosto(sha, ordem);
+    const caixa = [x, y, largura, altura];
+    const meu = maisParecido(livres, caixa);
+    livres.delete(meu);
+    if (!meu) semVetor = true;
+    else if (meu.id !== id) novosIds.set(meu.id, id);
+    return { id, caixa, certeza, vetor: meu?.vetor ?? null };
+  });
+  for (const rosto of livres) {
+    const id = idDoRosto(sha, rostos.length);
+    if (rosto.id !== id) novosIds.set(rosto.id, id);
+    rostos.push({ ...rosto, id });
+  }
+  const passe = Math.max(passeDe(foto), local && !local.falhou ? passeDe(local) : 1);
+  const igual = local && !local.falhou && !semVetor && novosIds.size === 0 && passe === passeDe(local);
+  return { igual, novosIds, leitura: { sha, passe, tamanho: foto.tamanho, rostos, faltaVetor: semVetor || Boolean(local?.faltaVetor) } };
+}
+
+export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, pessoasLidas }) {
+  const arquivoDasPessoas = arvore.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS) ?? null;
+  const leituras = [];
+  const novosIds = new Map();
+  const anos = {};
+  for (const { caminho, sha: marca } of arvore) {
+    const [, ano] = ARQUIVO_DO_ANO.exec(caminho) ?? [];
+    if (!ano) continue;
+    if (anosLidos[ano] !== marca) {
+      const dados = JSON.parse(await lerTexto(marca));
+      if (dados.modelo !== MODELO) continue;
+      for (const [sha, foto] of Object.entries(dados.fotos)) {
+        const conciliada = conciliar(sha, foto, conhecidas.get(sha));
+        if (conciliada.igual) continue;
+        leituras.push(conciliada.leitura);
+        for (const [antigo, novo] of conciliada.novosIds) novosIds.set(antigo, novo);
+      }
+    }
+    anos[ano] = marca;
+  }
+  const mudaram = (arquivoDasPessoas?.sha ?? null) !== pessoasLidas;
+  const estado = mudaram && arquivoDasPessoas ? lerPessoas(JSON.parse(await lerTexto(arquivoDasPessoas.sha))) : null;
+  return { leituras, novosIds, anos, estado, pessoas: arquivoDasPessoas?.sha ?? null };
+}
