@@ -241,6 +241,7 @@ const MUDANCAS = {
     fica.nome ??= sai.nome;
     fica.nascimento ??= sai.nascimento;
     fica.numero ??= sai.numero;
+    if (sai.principal) fica.principal = true;
     if (!fica.capa?.escolhida && sai.capa?.escolhida) fica.capa = sai.capa;
     Object.assign(fica.rostos, sai.rostos);
     confirmar(fica);
@@ -298,6 +299,12 @@ const MUDANCAS = {
   },
   vetor(estado, { rosto, vetor }, porId) {
     if (estado.marcados?.[rosto]) darVetor(estado, rosto, vetor, porId);
+  },
+  principal(estado, { pessoa: id, rosto, marcada }) {
+    const pessoa = acharPessoa(estado, id, rosto);
+    if (!pessoa) return;
+    for (const uma of estado.pessoas) delete uma.principal;
+    if (marcada) pessoa.principal = true;
   },
   capa(estado, { pessoa: id, rosto }) {
     const pessoa = acharPessoa(estado, id, rosto);

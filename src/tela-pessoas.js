@@ -243,6 +243,52 @@ function deslizar(antes) {
   }
 }
 
+const COROA = `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" /> <path d="M5 21h14" /></svg>`;
+let pessoaDesenhada = null;
+
+function coroa(classe) {
+  const selo = criar('span', classe);
+  selo.innerHTML = COROA;
+  selo.setAttribute('aria-hidden', 'true');
+  return selo;
+}
+
+const partesDoSelo = () => [$('pessoa-selo'), $('pessoa-capa').querySelector('.coroa')].filter((parte) => parte && !parte.hidden);
+
+const alturas = () => new Map(['pessoa-detalhe', 'pessoa-anos'].map((id) => [id, $(id).getBoundingClientRect().top]));
+
+function desenharSelo(pessoa) {
+  const mesma = pessoaDesenhada === pessoa.id && !$('pessoas-uma').hidden;
+  const antes = mesma ? alturas() : new Map();
+  const tinha = !$('pessoa-selo').hidden;
+  const tem = Boolean(pessoa.principal);
+  pessoaDesenhada = pessoa.id;
+  $('pessoa-principal').hidden = !pessoa.nome;
+  $('pessoa-principal-texto').textContent = tem ? 'Tirar de pessoa principal' : 'Marcar como pessoa principal';
+  $('pessoa-convite').hidden = !pessoa.nome || acervo.estado().pessoas.some(({ principal }) => principal);
+  $('pessoa-selo').hidden = !tem;
+  if (tem) $('pessoa-capa').append(coroa('coroa'));
+  for (const [id, de] of antes) {
+    const distancia = de - $(id).getBoundingClientRect().top;
+    if (Math.abs(distancia) > 1) animar($(id), [{ transform: `translateY(${distancia}px)` }, { transform: 'none' }], 360);
+  }
+  if (!mesma || tinha === tem) return;
+  for (const parte of tem ? partesDoSelo() : [$('pessoa-convite')]) animar(parte, [{ opacity: 0, transform: 'scale(0.8)' }, { opacity: 1, transform: 'none' }], 260);
+}
+
+async function alternarPrincipal() {
+  const pessoa = pessoaAberta();
+  const marcada = !pessoa.principal;
+  const outra = acervo.estado().pessoas.find((uma) => uma.principal && uma !== pessoa);
+  if (!marcada) await Promise.all(partesDoSelo().map((parte) => animar(parte, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.8)' }], 160, 'ease-in')));
+  const texto = marcada
+    ? outra
+      ? `O selo de pessoa principal passou de ${nomeDe(outra)} para ${nomeDe(pessoa)}.`
+      : `${nomeDe(pessoa)} recebeu o selo de pessoa principal.`
+    : `Selo de pessoa principal retirado de ${nomeDe(pessoa)}.`;
+  await mudar([{ tipo: 'principal', pessoa: pessoa.id, rosto: pessoa.capa?.rosto, marcada }], texto);
+}
+
 function cartao(pessoa) {
   const item = criar('li');
   item.dataset.chave = pessoa.id;
@@ -250,6 +296,10 @@ function cartao(pessoa) {
   link.href = `${ROTA}/${pessoa.id}`;
   link.title = nomeDe(pessoa);
   link.append(imagemDa(pessoa), criar('span', 'pessoa-cartao__nome', nomeDe(pessoa)), criar('span', 'so-leitor', `, ${resumoDe(pessoa)}`));
+  if (pessoa.principal) {
+    link.title = `${nomeDe(pessoa)}, pessoa principal`;
+    link.append(coroa('coroa coroa--cartao'), criar('span', 'so-leitor', ', pessoa principal'));
+  }
   if (!pessoa.nome) {
     link.classList.add('pessoa-cartao--falta');
     link.append(criar('span', 'pessoa-cartao__falta', 'Sem nome'));
@@ -499,7 +549,7 @@ function desenharPessoa(pessoa) {
   $('pessoa-lapis').hidden = !pessoa.nome;
   $('pessoa-esconder').hidden = Boolean(pessoa.nome);
   $('pessoa-separar').hidden = rostos.length < 2;
-  $('pessoa-outras').hidden = Boolean(pessoa.nome) && rostos.length < 2;
+  desenharSelo(pessoa);
   $('pessoa-trocar-capa').hidden = rostos.length < 2;
   const porAno = new Map();
   const capa = rostos.find((rosto) => rosto.id === pessoa.capa?.rosto);
@@ -1310,6 +1360,12 @@ function ligarTela() {
   $('pessoa-lapis').addEventListener('click', protegido(abrirNome));
   $('pessoa-trocar-capa').addEventListener('click', protegido(escolherCapa));
   $('pessoa-separar').addEventListener('click', protegido(escolherSeparados));
+  for (const id of ['pessoa-principal', 'pessoa-convite']) {
+    $(id).addEventListener('click', protegido(async () => {
+      await comTrava([$('pessoa-principal'), $('pessoa-convite')], alternarPrincipal);
+      $('pessoa-outras').focus({ preventScroll: true });
+    }));
+  }
   $('pessoa-juntar').addEventListener('click', protegido(escolherPessoa));
   $('pessoa-esconder').addEventListener('click', protegido(() => comTrava([$('pessoa-esconder')], async () => {
     const rostos = Object.keys(pessoaAberta().rostos);
