@@ -78,6 +78,7 @@ export function montarArquivos({ leituras, estado, porId, fotos }) {
       }),
       ocultos: [...estado.ocultos].sort(),
       marcados: Object.fromEntries(Object.entries(estado.marcados ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))),
+      sem_resposta: [...(estado.sem_resposta ?? [])].sort(),
     }),
   });
   const resumo = pessoas
@@ -101,6 +102,7 @@ function lerPessoas(dados) {
     })),
     ocultos: dados.ocultos ?? [],
     marcados: dados.marcados ?? {},
+    sem_resposta: dados.sem_resposta ?? [],
   };
 }
 

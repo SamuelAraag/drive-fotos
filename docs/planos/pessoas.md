@@ -8,10 +8,11 @@ Reconhece rostos no navegador e reúne as fotos de cada pessoa. Tarefa: #56.
    e o descritor é o SFace, os dois rodando no ONNX Runtime Web dentro de um worker.
 2. O motor e os modelos (54 MB) são baixados na primeira análise, em versões fixas. Cada
    arquivo só é usado se o SHA-256 bater com o que está no código.
-3. Rostos com menos de 36 px na miniatura ficam de fora.
+3. Rostos com menos de 36 px na miniatura são lidos na foto original (ver Rostos pequenos).
 4. Os rostos novos são agrupados e comparados com as pessoas que já existem, por períodos de
    quatro anos. Dois rostos da mesma foto nunca viram a mesma pessoa.
-5. Quando a semelhança não basta para juntar, a tela pergunta.
+5. Quando a semelhança não basta para juntar, a tela pergunta. Pergunta respondida não volta:
+   "Pessoas diferentes" guarda o par em `diferente_de`, e "Não sei" guarda em `sem_resposta`.
 
 A API do GitHub aceita 5.000 pedidos por hora, e cada miniatura é um pedido. A análise guarda
 500 para o resto do app e espera a hora virar.

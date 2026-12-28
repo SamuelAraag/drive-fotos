@@ -18,7 +18,6 @@ const { nomeDe } = logica;
 const rostosDe = (pessoa) => logica.rostosDe(pessoa, acervo.rostos());
 const fotosDe = (pessoa) => logica.perfilDe(pessoa, acervo.rostos()).fotos.size;
 const contar = (n, um, varios) => `${n.toLocaleString('pt-BR')} ${n === 1 ? um : varios}`;
-const chaveDo = (pergunta) => [pergunta.a, pergunta.b].sort().join(' ');
 const idDaRota = () => location.hash.slice(ROTA.length + 1);
 const pessoaAberta = () => (naRota() ? acervo.acharPessoa(idDaRota()) : null);
 
@@ -37,7 +36,6 @@ let aoEscolher = null;
 let avulsasVisiveis = AVULSAS_POR_VEZ;
 const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
-const puladas = new Set();
 const enderecos = new Map();
 
 export const naRota = () => location.hash === ROTA || location.hash.startsWith(`${ROTA}/`);
@@ -231,7 +229,7 @@ function cartao(pessoa) {
 
 function duvidasAbertas() {
   perguntas ??= logica.perguntas(acervo.estado(), acervo.rostos());
-  return perguntas.filter((pergunta) => !puladas.has(chaveDo(pergunta)));
+  return perguntas;
 }
 
 function ladoDaDuvida(pessoa) {
@@ -641,10 +639,11 @@ async function responder(resposta) {
     } else await animar($('duvida-par'), [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-32px)', opacity: 0 }], 200, 'ease-in');
     const [uma, outra] = [acervo.acharPessoa(pergunta.a), acervo.acharPessoa(pergunta.b)];
     const par = { a: pergunta.a, b: pergunta.b, rosto_a: uma?.capa?.rosto, rosto_b: outra?.capa?.rosto };
-    if (resposta === 'pular' || !uma || !outra) {
-      puladas.add(chaveDo(pergunta));
+    if (!uma || !outra) {
+      perguntas = null;
       desenhar();
-    } else if (resposta === 'mesma') await mudar([{ tipo: 'juntar', ...par }], `Tudo junto em ${nomeDe(uma)}.`);
+    } else if (resposta === 'pular') await mudar([{ tipo: 'pular', ...par }], 'O app não pergunta mais sobre essas duas.');
+    else if (resposta === 'mesma') await mudar([{ tipo: 'juntar', ...par }], `Tudo junto em ${nomeDe(uma)}.`);
     else await mudar([{ tipo: 'diferentes', ...par }], 'Marcadas como pessoas diferentes.');
     animar($('duvida-par'), [{ transform: 'translateX(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
   } finally {
@@ -1050,7 +1049,6 @@ export async function sair() {
   parteAtual = null;
   rolagemDaLista = 0;
   avulsasVisiveis = AVULSAS_POR_VEZ;
-  puladas.clear();
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
   for (const id of ['quem', 'escolha']) if ($(id).open) $(id).close();

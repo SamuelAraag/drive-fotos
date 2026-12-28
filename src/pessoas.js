@@ -13,7 +13,9 @@ const MAXIMO_DE_SOLTOS = 200;
 
 export const novoId = () => `p-${[...crypto.getRandomValues(new Uint8Array(4))].map((byte) => byte.toString(16).padStart(2, '0')).join('')}`;
 
-export const estadoVazio = () => ({ versao: 1, ultimo_numero: 0, pessoas: [], ocultos: [], marcados: {} });
+export const estadoVazio = () => ({ versao: 1, ultimo_numero: 0, pessoas: [], ocultos: [], marcados: {}, sem_resposta: [] });
+
+export const chaveDoPar = (a, b) => [a, b].sort().join(' ');
 
 export const nomeDe = (pessoa) => pessoa.nome ?? (pessoa.numero ? `Pessoa ${pessoa.numero}` : 'Pessoa sem nome');
 
@@ -200,11 +202,13 @@ export function perguntas(estado, porId) {
   const fortes = itens.filter(forte);
   const fracos = itens.filter((item) => !forte(item));
   const achadas = [];
+  const semResposta = new Set(estado.sem_resposta ?? []);
   const conferir = (a, b) => {
     if (a.pessoa.nome && b.pessoa.nome) return;
     const { nota, separados } = comparar(a.perfil.periodos, b.perfil.periodos);
     if (nota < (separados ? MINIMA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) return;
     if (a.pessoa.diferente_de.includes(b.pessoa.id) || b.pessoa.diferente_de.includes(a.pessoa.id)) return;
+    if (semResposta.has(chaveDoPar(a.pessoa.id, b.pessoa.id))) return;
     if (mesmaFoto(a.perfil, b.perfil)) return;
     const [maior, menor] = b.pessoa.nome || (!a.pessoa.nome && b.perfil.rostos.length > a.perfil.rostos.length) ? [b, a] : [a, b];
     achadas.push({ a: maior.pessoa.id, b: menor.pessoa.id, nota, idades: separados });
@@ -245,7 +249,14 @@ const MUDANCAS = {
     for (const pessoa of estado.pessoas) {
       if (pessoa !== fica && pessoa.diferente_de.includes(sai.id)) pessoa.diferente_de = [...new Set(pessoa.diferente_de.map((id) => (id === sai.id ? fica.id : id)))];
     }
+    const pares = (estado.sem_resposta ?? []).map((par) => par.split(' ').map((id) => (id === sai.id ? fica.id : id)));
+    estado.sem_resposta = [...new Set(pares.filter(([uma, outra]) => uma !== outra).map(([uma, outra]) => chaveDoPar(uma, outra)))];
     acertar(estado, fica, porId);
+  },
+  pular(estado, { a, b, rosto_a: rostoA, rosto_b: rostoB }) {
+    const uma = acharPessoa(estado, a, rostoA);
+    const outra = acharPessoa(estado, b, rostoB);
+    if (uma && outra && uma !== outra) estado.sem_resposta = [...new Set([...(estado.sem_resposta ?? []), chaveDoPar(uma.id, outra.id)])];
   },
   diferentes(estado, { a, b, rosto_a: rostoA, rosto_b: rostoB }) {
     const uma = acharPessoa(estado, a, rostoA);
@@ -318,6 +329,7 @@ export function tirarRostos(estado, sai, porId, { tambemOcultos = true } = {}) {
   estado.pessoas = estado.pessoas.filter((pessoa) => Object.keys(pessoa.rostos).length > 0);
   const ficam = new Set(estado.pessoas.map((pessoa) => pessoa.id));
   for (const pessoa of estado.pessoas) pessoa.diferente_de = pessoa.diferente_de.filter((id) => ficam.has(id));
+  estado.sem_resposta = (estado.sem_resposta ?? []).filter((par) => par.split(' ').every((id) => ficam.has(id)));
   return true;
 }
 
