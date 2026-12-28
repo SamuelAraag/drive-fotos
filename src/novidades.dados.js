@@ -1,5 +1,13 @@
 export const NOVIDADES = [
   {
+    versao: '1.29.1',
+    quando: '2026-12-28T19:27',
+    titulo: 'Fotos sem ninguém também ficam prontas',
+    mudancas: [
+      'Quando a análise termina ou é pausada, as fotos sem rosto também ficam guardadas na hora. Os outros aparelhos não pedem para ler essas fotos de novo.',
+    ],
+  },
+  {
     versao: '1.29.0',
     quando: '2026-12-28T16:14',
     titulo: 'Pessoas prontas em todos os aparelhos',
