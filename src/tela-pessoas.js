@@ -555,6 +555,22 @@ export function fotosNaTela() {
   return pessoa ? [...new Set(rostosEmOrdem(pessoa).map((rosto) => rosto.foto.id))] : null;
 }
 
+const ESPERAS_DO_TOPO = [0, 80, 200, 400];
+const GESTOS_DE_ROLAGEM = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
+
+export function irParaOTopo() {
+  const rota = location.hash;
+  const relogios = ESPERAS_DO_TOPO.map((espera) => setTimeout(protegido(() => {
+    if (location.hash === rota && scrollY !== 0) scrollTo(0, 0);
+  }), espera));
+  const parar = () => {
+    for (const espera of relogios) clearTimeout(espera);
+    for (const gesto of GESTOS_DE_ROLAGEM) removeEventListener(gesto, parar);
+  };
+  for (const gesto of GESTOS_DE_ROLAGEM) addEventListener(gesto, parar, { passive: true });
+  setTimeout(parar, ESPERAS_DO_TOPO.at(-1) + 50);
+}
+
 export function desenhar() {
   if (!naRota()) {
     if (parteAtual) papel.fechar();

@@ -1639,6 +1639,7 @@ function sairDaFotoPara(rota) {
   const comHistorico = Boolean(history.state?.visor);
   const ir = () => {
     if (location.hash !== rota) location.hash = rota;
+    pessoas.irParaOTopo();
   };
   if (comHistorico) window.addEventListener('popstate', () => setTimeout(ir), { once: true });
   ui.fecharVisor();
