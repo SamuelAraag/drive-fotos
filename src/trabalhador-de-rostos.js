@@ -120,14 +120,15 @@ function preparar(avisar = () => {}) {
   return leitor;
 }
 
-async function recortar(imagem, { x, y, largura, altura }) {
+async function recortar(imagem, { x, y, largura, altura }, tamanho = LADO_DA_AMOSTRA) {
   const lado = Math.min(Math.max(largura, altura) * (1 + FOLGA * 2), imagem.width, imagem.height);
+  const saida = tamanho === LADO_DA_AMOSTRA ? tamanho : Math.round(Math.max(LADO_DA_AMOSTRA, Math.min(tamanho, lado)));
   const caber = (inicio, total) => Math.max(0, Math.min(inicio, total - lado));
-  const recorte = new OffscreenCanvas(LADO_DA_AMOSTRA, LADO_DA_AMOSTRA);
+  const recorte = new OffscreenCanvas(saida, saida);
   const pincel = recorte.getContext('2d');
   pincel.imageSmoothingQuality = 'high';
-  pincel.drawImage(imagem, caber(x + largura / 2 - lado / 2, imagem.width), caber(y + altura / 2 - lado / 2, imagem.height), lado, lado, 0, 0, LADO_DA_AMOSTRA, LADO_DA_AMOSTRA);
-  return recorte.convertToBlob({ type: 'image/jpeg', quality: 0.82 });
+  pincel.drawImage(imagem, caber(x + largura / 2 - lado / 2, imagem.width), caber(y + altura / 2 - lado / 2, imagem.height), lado, lado, 0, 0, saida, saida);
+  return recorte.convertToBlob({ type: 'image/jpeg', quality: 0.86 });
 }
 
 async function abrirImagem(arquivo, ladoMenor = LADO_MENOR_DA_FOTO) {
@@ -257,10 +258,10 @@ async function descrever(arquivo, [x, y, largura, altura]) {
   }
 }
 
-async function recortarDe(arquivo, [x, y, largura, altura]) {
+async function recortarDe(arquivo, [x, y, largura, altura], tamanho) {
   const imagem = await createImageBitmap(arquivo);
   try {
-    return await recortar(imagem, { x: x * imagem.width, y: y * imagem.height, largura: largura * imagem.width, altura: altura * imagem.height });
+    return await recortar(imagem, { x: x * imagem.width, y: y * imagem.height, largura: largura * imagem.width, altura: altura * imagem.height }, tamanho);
   } finally {
     imagem.close();
   }
@@ -273,7 +274,7 @@ self.addEventListener('message', async ({ data }) => {
     else if (data.tipo === 'ler') resultado = await ler(data.arquivo);
     else if (data.tipo === 'detalhar') resultado = await lerDetalhe(data.arquivo);
     else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
-    else resultado = await recortarDe(data.arquivo, data.caixa);
+    else resultado = await recortarDe(data.arquivo, data.caixa, data.tamanho);
     self.postMessage({ n: data.n, pronto: true, resultado });
   } catch (erro) {
     self.postMessage({ n: data.n, erro: String(erro?.message ?? erro) });

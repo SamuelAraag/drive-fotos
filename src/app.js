@@ -1640,7 +1640,7 @@ async function baixarParaLeitura(item) {
 
 let saindoDaFoto = false;
 
-async function sairDaFotoPara(rota, rosto) {
+async function sairDaFotoPara(rota, rosto, grande) {
   if (saindoDaFoto) return;
   saindoDaFoto = true;
   try {
@@ -1652,13 +1652,15 @@ async function sairDaFotoPara(rota, rosto) {
         else history.pushState(null, '', endereco);
       }
       indoParaPessoa = ui.visorAberto();
-      ui.fecharVisor();
       aplicarRota();
+      scrollTo(0, 0);
+      await pessoas.capaPronta();
+      ui.fecharVisor();
       document.getElementById('pessoa-nome').focus({ preventScroll: true });
       scrollTo(0, 0);
       pessoas.irParaOTopo();
       await pessoas.capaPronta();
-    });
+    }, grande);
   } finally {
     saindoDaFoto = false;
   }
@@ -1674,6 +1676,7 @@ pessoas.ligar({
   baixar: baixarParaLeitura,
   baixarOriginal: async ({ sha }) => (await armazem.ler(sha)) ?? github.lerBlob(sha),
   recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa),
+  rostoGrande: async ({ foto: { sha }, caixa }) => leitor.recortar(await obterBlob(sha, { original: true }), caixa, 1080),
   descrever: leitor.descrever,
   original: (item) => obterBlob(item.sha, { original: true }),
   enderecoDoOriginal: baixarOriginal,

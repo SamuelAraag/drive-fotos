@@ -1203,23 +1203,63 @@ async function fecharComEfeito() {
   fechando = false;
 }
 
-export async function levarRosto(origem, destino, trocar) {
-  if (!origem?.naturalWidth || !podeAnimar() || !document.startViewTransition) return trocar();
+const TEMPOS_DO_ROSTO = { cresce: 480, escurece: 600, para: 180, pousa: 600 };
+const DESFOQUE = { backdropFilter: 'blur(28px)', webkitBackdropFilter: 'blur(28px)' };
+const NITIDO = { backdropFilter: 'blur(0px)', webkitBackdropFilter: 'blur(0px)' };
+
+async function mostrarRostoNitido(rosto, grande) {
+  const endereco = await Promise.resolve(grande).catch(() => null);
+  if (!endereco) return;
+  const nitida = el('img');
+  Object.assign(nitida, { src: endereco, alt: '' });
+  await nitida.decode();
+  if (!rosto.isConnected) return;
+  rosto.append(nitida);
+  animar(nitida, [{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: 'ease' });
+}
+
+export async function levarRosto(origem, destino, trocar, grande) {
+  if (!origem?.naturalWidth || !podeAnimar() || !HTMLElement.prototype.showPopover) return trocar();
   const raiz = document.documentElement;
+  const palco = el('div', 'rosto-grande');
+  const veu = el('div', 'rosto-grande__veu');
+  const sombra = el('div', 'rosto-grande__sombra');
+  const rosto = el('div', 'rosto-grande__rosto');
+  const imagem = el('img');
+  const lado = Math.round(Math.min(innerWidth * 0.9, innerHeight * 0.74));
+  const esquerda = (innerWidth - lado) / 2;
+  const topo = (innerHeight - lado) / 2;
+  const situar = (quadro) => `translate(${quadro.left - esquerda}px, ${quadro.top - topo}px) scale(${quadro.width / lado})`;
+  const partida = situar(origem.getBoundingClientRect());
+  Object.assign(imagem, { src: origem.src, alt: '' });
+  rosto.append(imagem);
+  Object.assign(rosto.style, { left: `${esquerda}px`, top: `${topo}px`, width: `${lado}px`, height: `${lado}px` });
+  mostrarRostoNitido(rosto, grande).catch((erro) => console.error(erro));
+  palco.setAttribute('aria-hidden', 'true');
+  palco.popover = 'manual';
+  palco.append(veu, sombra, rosto);
+  document.body.append(palco);
   raiz.classList.add('levando-rosto');
-  origem.style.viewTransitionName = 'rosto-da-pessoa';
+  const terminou = (animacao) => animacao.finished.catch(() => {});
   try {
-    const transicao = document.startViewTransition(async () => {
-      origem.style.viewTransitionName = '';
-      await trocar();
-      destino.style.viewTransitionName = 'rosto-da-pessoa';
-    });
-    transicao.ready.catch(() => {});
-    await transicao.updateCallbackDone;
-    await transicao.finished;
+    await imagem.decode().catch(() => {});
+    palco.showPopover();
+    origem.style.visibility = 'hidden';
+    animar(veu, [NITIDO, DESFOQUE], { duration: 420, easing: 'ease', fill: 'forwards' });
+    const escureceu = terminou(animar(sombra, [{ opacity: 0 }, { opacity: 1 }], { duration: TEMPOS_DO_ROSTO.escurece, easing: 'ease-in-out', fill: 'forwards' }));
+    await terminou(animar(rosto, [{ transform: partida, borderRadius: '50%' }, { transform: 'none', borderRadius: '24px' }], { duration: TEMPOS_DO_ROSTO.cresce, fill: 'forwards' }));
+    await escureceu;
+    veu.remove();
+    destino.style.visibility = 'hidden';
+    await Promise.all([trocar(), new Promise((pronto) => setTimeout(pronto, TEMPOS_DO_ROSTO.para))]);
+    const quadro = destino.getBoundingClientRect();
+    const raio = parseFloat(getComputedStyle(destino).borderRadius) * (lado / quadro.width);
+    animar(sombra, [{ opacity: 1 }, { opacity: 0 }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'ease-in-out', fill: 'forwards' });
+    await terminou(animar(rosto, [{ transform: 'none', borderRadius: '24px' }, { transform: situar(quadro), borderRadius: `${raio}px` }], { duration: TEMPOS_DO_ROSTO.pousa, easing: 'cubic-bezier(0.65, 0, 0.35, 1)', fill: 'forwards' }));
   } finally {
-    origem.style.viewTransitionName = '';
-    destino.style.viewTransitionName = '';
+    origem.style.visibility = '';
+    destino.style.visibility = '';
+    palco.remove();
     raiz.classList.remove('levando-rosto');
   }
 }

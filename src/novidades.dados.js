@@ -16,7 +16,7 @@ export const NOVIDADES = [
       'Pergunta respondida não volta. As respostas ficam guardadas no repositório das fotos.',
       'Cada pessoa pode ter um papel de parede no topo da página. Ele começa com a foto do rosto. Você pode escolher outra e ajustar a posição, e ele aparece igual no computador e no celular.',
       'Em cada pessoa dá para trocar o rosto, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
-      'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa, e o rosto cresce até o topo da página.',
+      'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa, e o rosto cresce na tela antes de ir para o topo da página.',
       'Se o app não achou um rosto, o botão de mais na foto aberta deixa marcar esse rosto e dizer quem é.',
       'O que você faz em Pessoas fica guardado junto das fotos: nomes, rostos trocados, quem você juntou ou separou. Em outro computador ou celular, tudo aparece pronto.',
     ],
