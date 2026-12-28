@@ -3258,6 +3258,74 @@ body.modo-selecao .dia__selecao {
   overflow-wrap: anywhere;
 }
 
+.folha {
+  width: 100%;
+  max-width: 560px;
+  max-height: calc(100dvh - var(--e6));
+  margin: auto auto 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 0;
+  border-radius: var(--e5) var(--e5) 0 0;
+  background: var(--superficie);
+  color: var(--texto);
+  transform: translateY(100%);
+  transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.folha--visivel {
+  transform: none;
+}
+
+.folha::backdrop {
+  background: color-mix(in srgb, var(--fundo) 80%, transparent);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.folha--visivel::backdrop {
+  opacity: 1;
+}
+
+.folha__conteudo {
+  display: grid;
+  gap: var(--e4);
+  padding: var(--e5) var(--e4) max(var(--e5), env(safe-area-inset-bottom));
+}
+
+.folha__conteudo > p:empty {
+  display: none;
+}
+
+.folha .duvida__par {
+  grid-template-columns: repeat(2, minmax(0, 168px));
+  gap: var(--e4);
+}
+
+.folha .duvida__nome {
+  margin-top: var(--e2);
+}
+
+.folha__acoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e2);
+}
+
+@media (max-width: 400px) {
+  .folha__acoes .botao--primario,
+  .folha__acoes .botao--secundario {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .folha,
+  .folha::backdrop {
+    transition: none;
+  }
+}
+
 .duvida__acoes,
 .pessoa__acoes {
   display: flex;

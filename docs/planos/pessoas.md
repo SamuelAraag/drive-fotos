@@ -25,6 +25,26 @@ baixa a foto original, reduz para 1200 px no lado menor e lê em pedaços de 640
 30 px ou mais. A leitura guarda `passe: 2`; foto lida antes disso volta para a fila, e os rostos que
 já tinham número continuam com ele.
 
+## Folha na tela principal
+
+A pergunta "É a mesma pessoa?" sobe em uma folha na listagem, no mesmo padrão do SongFrame. Regras:
+
+* aparece depois de 10 segundos de uso, quando a pessoa para de mexer, e no máximo uma vez a cada 4 horas;
+* mostra até 3 perguntas, e só as importantes: uma das duas já tem nome, ou as duas aparecem em mais de uma foto;
+* não aparece com foto aberta, seleção, envio, menu ou diálogo aberto;
+* nenhuma pergunta respondida volta.
+
+A listagem não analisa nada. A tela Pessoas deixa uma fila de até 30 perguntas em `fila-da-folha`, no
+IndexedDB, e o código da folha só é baixado na hora de abrir.
+
+## Respostas no repositório
+
+As respostas ficam em `pessoas/respostas.json`, mesmo com a gravação do resto de Pessoas desligada. Cada
+uma é um par de rostos (12 caracteres do SHA da foto e a posição do rosto), a resposta (`mesma`,
+`diferentes` ou `pular`) e a data. Não há nome nem vetor. O arquivo é lido ao abrir Pessoas ou a folha, só
+quando o SHA mudou, e é gravado 10 segundos depois da última resposta. Outro navegador aplica as
+respostas quando termina de analisar as fotos.
+
 ## Rosto marcado à mão
 
 Na foto aberta, o botão de mais abre um quadro para marcar um rosto que o app não achou e dizer
@@ -50,7 +70,7 @@ nas edições é um commit 5 segundos depois da última mudança. Se outro apare
 app lê a versão dele e reaplica as mudanças locais por cima.
 
 A gravação no repositório está desligada em `src/acervo-de-pessoas.js`, na constante
-`GRAVA_NO_REPOSITORIO`. Enquanto isso, tudo fica no navegador, e Sair apaga.
+`GRAVA_NO_REPOSITORIO`. Enquanto isso, só as respostas vão para o repositório. O resto fica no navegador, e Sair apaga.
 
 ## Falta
 

@@ -3,12 +3,16 @@ import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
 import * as logica from './pessoas.js';
+import * as respostas from './respostas.js';
 
 const GRAVA_NO_REPOSITORIO = false;
 const ESPERA_PARA_GRAVAR = 5000;
 const ESPERA_DEPOIS_DO_ERRO = 60000;
 const FOTOS_POR_GRAVACAO = 500;
 const CHAVE = 'pessoas';
+const CHAVE_DA_FILA = 'fila-da-folha';
+const TAMANHO_DA_FILA = 30;
+const TIPO_DA_RESPOSTA = { mesma: 'juntar', diferentes: 'diferentes', pular: 'pular' };
 
 let deps = null;
 let fotos = null;
@@ -26,11 +30,12 @@ let lidasSemGravar = 0;
 let vez = 0;
 
 function registroVazio() {
-  return { estado: logica.estadoVazio(), pendentes: [], pessoasLidas: null, anosLidos: {}, sujo: false };
+  return { estado: logica.estadoVazio(), pendentes: [], pessoasLidas: null, anosLidos: {}, sujo: false, respostasAplicadas: {} };
 }
 
 export function ligar(dependencias) {
   deps = dependencias;
+  respostas.ligar(dependencias);
 }
 
 export const estado = () => registro.estado;
@@ -100,6 +105,7 @@ function mapaDas(lista) {
 export function atualizarFotos(lista) {
   if (lista === fotos) return false;
   fotos = lista;
+  respostas.retomar();
   fotoDe = mapaDas(lista ?? []);
   refazerRostos();
   return true;
@@ -184,9 +190,13 @@ async function puxar(arvore, minha = vez) {
 
 export async function sincronizar() {
   const minha = vez;
-  const mudou = await puxar(await deps.lerArvore(), minha);
+  const arvore = await deps.lerArvore();
+  const mudou = await puxar(arvore, minha);
+  await respostas.puxar(arvore);
+  if (minha !== vez) return false;
+  const aplicadas = await aplicarRespostas();
   if (registro.sujo) agendar();
-  return mudou;
+  return mudou || aplicadas > 0;
 }
 
 export function semLeitura() {
@@ -259,8 +269,66 @@ export async function completar(mudanca) {
 export const rostosDaFoto = (sha) => [...porId.values()].filter((rosto) => rosto.foto.sha === sha);
 export const guardarRecorte = guardados.guardarRecorte;
 
+const rostoParaGuardar = ({ capa, rostos: doGrupo }) => {
+  const daMaquina = (id) => id && !id.includes('-m');
+  return daMaquina(capa?.rosto) ? capa.rosto : (Object.keys(doGrupo).find(daMaquina) ?? capa?.rosto ?? Object.keys(doGrupo)[0]);
+};
+
+const donoDoRosto = (id) => registro.estado.pessoas.find((pessoa) => pessoa.rostos[id]) ?? null;
+
+export const anotarResposta = (a, b, resposta) => respostas.anotar(rostoParaGuardar(a), rostoParaGuardar(b), resposta);
+
+export async function responder(a, b, resposta) {
+  const { chave, em } = anotarResposta(a, b, resposta);
+  registro.respostasAplicadas[chave] = em;
+  await mudar({ tipo: TIPO_DA_RESPOSTA[resposta], a: a.id, b: b.id, rosto_a: a.capa?.rosto, rosto_b: b.capa?.rosto });
+  anterior.respostas = [chave];
+}
+
+export async function aplicarRespostas() {
+  const novas = [];
+  for (const [chave, { resposta, em }] of respostas.todas()) {
+    if (registro.respostasAplicadas[chave] === em || !TIPO_DA_RESPOSTA[resposta]) continue;
+    const [rostoA, rostoB] = chave.split(' ');
+    const [a, b] = [donoDoRosto(rostoA), donoDoRosto(rostoB)];
+    if (!a || !b) continue;
+    const [fica, sai] = (b.nome && !a.nome) || (Boolean(a.nome) === Boolean(b.nome) && Object.keys(b.rostos).length > Object.keys(a.rostos).length) ? [b, a] : [a, b];
+    registro.respostasAplicadas[chave] = em;
+    novas.push([chave, { tipo: TIPO_DA_RESPOSTA[resposta], a: fica.id, b: sai.id, rosto_a: fica === a ? rostoA : rostoB, rosto_b: fica === a ? rostoB : rostoA }]);
+  }
+  if (novas.length === 0) return 0;
+  await mudar(...novas.map(([, mudanca]) => mudanca));
+  anterior.respostas = novas.map(([chave]) => chave);
+  return novas.length;
+}
+
+export function guardarFila(perguntas) {
+  const quantas = (pessoa) => logica.perfilDe(pessoa, porId).fotos.size;
+  const importantes = perguntas.filter(({ a, b }) => {
+    const [uma, outra] = [acharPessoa(a), acharPessoa(b)];
+    return uma && outra && (uma.nome || outra.nome || (quantas(uma) > 1 && quantas(outra) > 1));
+  });
+  return guardados.guardarEstado(CHAVE_DA_FILA, importantes.slice(0, TAMANHO_DA_FILA));
+}
+
+export async function filaDaFolha(arvore) {
+  const [fila] = await Promise.all([guardados.lerEstado(CHAVE_DA_FILA), lerRegistro()]);
+  if (!fila?.length) return [];
+  await respostas.puxar(arvore).catch((erro) => console.error(erro));
+  const respondidos = [...respostas.todas().keys()].map((chave) => chave.split(' '));
+  const semResposta = new Set(registro.estado.sem_resposta ?? []);
+  return fila.flatMap((pergunta) => {
+    const [a, b] = [acharPessoa(pergunta.a), acharPessoa(pergunta.b)];
+    if (!a?.capa?.rosto || !b?.capa?.rosto || (a.nome && b.nome)) return [];
+    if (a.diferente_de.includes(b.id) || b.diferente_de.includes(a.id) || semResposta.has(logica.chaveDoPar(a.id, b.id))) return [];
+    if (respondidos.some(([x, y]) => (a.rostos[x] && b.rostos[y]) || (a.rostos[y] && b.rostos[x]))) return [];
+    return [{ a: { pessoa: a, resumo: pergunta.resumo_a }, b: { pessoa: b, resumo: pergunta.resumo_b }, idades: pergunta.idades }];
+  });
+}
+
 export async function desfazer() {
   if (!anterior) return;
+  if (anterior.respostas) respostas.tirar(anterior.respostas);
   registro.estado = JSON.parse(anterior.estado);
   registro.pendentes.length = Math.min(registro.pendentes.length, anterior.quantas);
   anterior = null;
@@ -364,5 +432,6 @@ export async function limpar() {
   leituraDoRegistro = null;
   porFoto = null;
   lidasSemGravar = 0;
+  respostas.limpar();
   await guardados.limpar();
 }

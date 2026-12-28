@@ -4,6 +4,7 @@ import * as github from './github.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as pessoas from './tela-pessoas.js';
+import * as convite from './convite-de-pessoas.js';
 import * as ui from './ui.js';
 
 const MAX_DOWNLOADS = 6;
@@ -1649,9 +1650,53 @@ pessoas.ligar({
   enderecoDoOriginal: baixarOriginal,
   enderecoDaMiniatura: baixarMiniatura,
   tokenVenceu,
+  temToken: () => Boolean(github.lerToken()),
+  temPerguntas: convite.armar,
   visorAberto: ui.visorAberto,
   abrirFoto,
 });
+
+const podeMostrarFolha = () =>
+  Boolean(fotos && github.lerToken()) &&
+  location.hash === '' &&
+  document.visibilityState === 'visible' &&
+  !modoSelecao &&
+  !ui.visorAberto() &&
+  !document.querySelector('dialog[open], [popover]:popover-open') &&
+  !document.activeElement?.matches('input, textarea, select') &&
+  !fila.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado));
+
+let folha = null;
+
+async function mostrarFolha() {
+  folha ??= await import('./folha-de-pessoas.js');
+  return folha.abrir({ arvore: () => arvoreLida, podeMostrar: podeMostrarFolha, aoResponder: pessoas.receberRespostas });
+}
+
+function naFolha(tarefa) {
+  return async (evento) => {
+    try {
+      await tarefa(evento);
+    } catch (erro) {
+      console.error(erro);
+      document.getElementById('folha-nota').textContent = 'Não deu para concluir. Tente de novo.';
+    }
+  };
+}
+
+document.getElementById('folha').addEventListener('cancel', naFolha((evento) => {
+  evento.preventDefault();
+  return folha.fechar();
+}));
+document.getElementById('folha').addEventListener('click', naFolha(({ target }) => {
+  const { resposta } = target.closest('[data-resposta]')?.dataset ?? {};
+  if (resposta) return folha.responder(resposta);
+  if (target.id === 'folha' || target.closest('#folha-fechar')) return folha.fechar();
+  return null;
+}));
+
+convite.ligar({ podeMostrar: podeMostrarFolha, mostrar: mostrarFolha });
+convite.armar();
 
 window.addEventListener('beforeunload', (evento) => {
   if (apagandoSelecao || fila.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado))) evento.preventDefault();

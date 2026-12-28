@@ -158,6 +158,10 @@ const dataDe = ({ dia }) => new Date(Number(dia.slice(0, 4)), Number(dia.slice(4
 
 async function mudar(mudancas, texto) {
   await acervo.mudar(...mudancas);
+  mostrarMudanca(texto);
+}
+
+function mostrarMudanca(texto) {
   perguntas = null;
   desenhar();
   atualizarNaFoto();
@@ -228,7 +232,13 @@ function cartao(pessoa) {
 }
 
 function duvidasAbertas() {
-  perguntas ??= logica.perguntas(acervo.estado(), acervo.rostos());
+  if (!perguntas) {
+    perguntas = logica.perguntas(acervo.estado(), acervo.rostos());
+    const comResumo = perguntas.map((pergunta) => ({ ...pergunta, resumo_a: resumoDe(acervo.acharPessoa(pergunta.a)), resumo_b: resumoDe(acervo.acharPessoa(pergunta.b)) }));
+    acervo.guardarFila(comResumo).then(() => {
+      if (comResumo.length > 0) deps.temPerguntas();
+    }, (erro) => console.error(erro));
+  }
   return perguntas;
 }
 
@@ -564,6 +574,7 @@ export async function abrir() {
   if (pronta) return;
   try {
     await acervo.preparar();
+    await acervo.aplicarRespostas();
     pronta = true;
     perguntas = null;
   } catch (erro) {
@@ -592,7 +603,8 @@ function intocaveis() {
 const ocupada = () => respondendo || salvando || deps.visorAberto() || Boolean(document.querySelector('dialog[open]'));
 
 async function juntarNovos({ fim = false } = {}) {
-  const mudou = await acervo.agruparNovos(intocaveis(), { fim });
+  const agrupou = await acervo.agruparNovos(intocaveis(), { fim });
+  const mudou = (await acervo.aplicarRespostas()) > 0 || agrupou;
   if (mudou) perguntas = null;
   if (naRota() && parteAtual?.startsWith('pessoas-lista') && !ocupada()) desenhar();
 }
@@ -613,7 +625,10 @@ async function alternarAnalise() {
     aoLer: acervo.incluirLeitura,
     aoJuntar: juntarNovos,
     aoTerminar: async () => {
-      if (pronta) await juntarNovos({ fim: true });
+      if (pronta) {
+        await juntarNovos({ fim: true });
+        duvidasAbertas();
+      }
       desenharAnalise();
     },
   });
@@ -638,13 +653,14 @@ async function responder(resposta) {
       ]);
     } else await animar($('duvida-par'), [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-32px)', opacity: 0 }], 200, 'ease-in');
     const [uma, outra] = [acervo.acharPessoa(pergunta.a), acervo.acharPessoa(pergunta.b)];
-    const par = { a: pergunta.a, b: pergunta.b, rosto_a: uma?.capa?.rosto, rosto_b: outra?.capa?.rosto };
     if (!uma || !outra) {
       perguntas = null;
       desenhar();
-    } else if (resposta === 'pular') await mudar([{ tipo: 'pular', ...par }], 'O app não pergunta mais sobre essas duas.');
-    else if (resposta === 'mesma') await mudar([{ tipo: 'juntar', ...par }], `Tudo junto em ${nomeDe(uma)}.`);
-    else await mudar([{ tipo: 'diferentes', ...par }], 'Marcadas como pessoas diferentes.');
+    } else {
+      const textos = { mesma: `Tudo junto em ${nomeDe(uma)}.`, diferentes: 'Marcadas como pessoas diferentes.', pular: 'O app não pergunta mais sobre essas duas.' };
+      await acervo.responder(uma, outra, resposta);
+      mostrarMudanca(textos[resposta]);
+    }
     animar($('duvida-par'), [{ transform: 'translateX(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
   } finally {
     respondendo = false;
@@ -1032,6 +1048,16 @@ export function ligar(dependencias) {
 
 export function atualizarFotos(fotos) {
   if (acervo.atualizarFotos(fotos)) perguntas = null;
+}
+
+export async function receberRespostas(quantas) {
+  await acervo.preparar();
+  await acervo.aplicarRespostas();
+  pronta = true;
+  perguntas = null;
+  duvidasAbertas();
+  if (naRota()) desenhar();
+  avisar(quantas === 1 ? 'Resposta guardada.' : 'Respostas guardadas.');
 }
 
 export async function tirarFotos(shas) {

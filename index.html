@@ -254,6 +254,23 @@
     </div>
   </div>
 
+  <dialog class="folha" id="folha" aria-labelledby="folha-titulo">
+    <div class="folha__conteudo">
+      <div class="duvida__topo">
+        <h2 class="tela__titulo" id="folha-titulo" tabindex="-1">É a mesma pessoa?</h2>
+        <p class="texto-suave texto-pequeno" id="folha-conta" role="status"></p>
+      </div>
+      <div class="duvida__par" id="folha-par"></div>
+      <p class="texto-suave texto-pequeno" id="folha-nota"></p>
+      <div class="folha__acoes">
+        <button type="button" class="botao botao--primario" data-resposta="mesma">É a mesma pessoa</button>
+        <button type="button" class="botao botao--secundario" data-resposta="diferentes">São pessoas diferentes</button>
+        <button type="button" class="botao botao--fantasma" data-resposta="pular">Não sei</button>
+        <button type="button" class="botao botao--fantasma" id="folha-fechar">Agora não</button>
+      </div>
+    </div>
+  </dialog>
+
   <div class="recado" id="recado" role="status"><div class="recado__corpo" id="recado-corpo" hidden><span id="recado-texto"></span><button type="button" class="botao botao--fantasma" id="recado-desfazer">Desfazer</button></div></div>
 
   <dialog class="dialogo quem" id="quem" aria-labelledby="quem-titulo">
