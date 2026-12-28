@@ -1,5 +1,14 @@
 export const NOVIDADES = [
   {
+    versao: '1.30.1',
+    quando: '2026-12-28T20:40',
+    titulo: 'Fotos carregando sem imagem quebrada',
+    mudancas: [
+      'Em Pessoas e em Fotos sem data, cada foto que ainda não chegou mostra um bloco com brilho. Antes aparecia uma moldura de imagem quebrada.',
+      'Se uma miniatura não abrir, o lugar dela fica com uma borda tracejada.',
+    ],
+  },
+  {
     versao: '1.30.0',
     quando: '2026-12-28T20:29',
     titulo: 'Menos perguntas e um aviso ao juntar',

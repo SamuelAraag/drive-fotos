@@ -1645,8 +1645,7 @@ body.modo-selecao .dia__selecao {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .brilho:not(.grade__quadro--pousou)::after,
-  .rostinho:has(> img:not([src], [data-falhou]))::after {
+  .brilho:not(.grade__quadro--pousou)::after {
     content: '';
     position: absolute;
     inset: 0;
@@ -1656,9 +1655,35 @@ body.modo-selecao .dia__selecao {
     pointer-events: none;
   }
 
+  .miniatura[data-chegando]:not([src]) {
+    background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, var(--texto) 12%, transparent) 50%, transparent 70%);
+    background-repeat: no-repeat;
+    background-size: 200% 100%;
+    animation: brilhar 1.4s ease-in-out 0.12s infinite backwards;
+  }
+
   .pagina--entra {
     animation: pagina-entra 0.2s cubic-bezier(0.16, 1, 0.3, 1);
   }
+}
+
+@keyframes brilhar {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+.miniatura:not([src]) {
+  content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/%3E");
+}
+
+.miniatura[data-falhou]:not([src]) {
+  border: 1px dashed var(--trilho);
+  background: var(--superficie);
 }
 
 @keyframes pagina-entra {

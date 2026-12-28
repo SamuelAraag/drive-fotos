@@ -49,6 +49,8 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
 
 1. Toda tela entra em 200 ms, com opacidade e subindo 12 px. Não há ícone girando nessa troca.
 2. A foto que ainda não carregou mostra um bloco com a classe `brilho`. A foto entra com opacidade.
+   Quando a `img` já está na tela antes do arquivo, ela usa a classe `miniatura` e as funções de
+   `src/imagem.js`. O endereço só entra depois que o arquivo abre. Se falhar, fica o quadro tracejado.
 3. Da foto aberta para a página da pessoa, o rosto tocado cresce no centro até quase encher a tela,
    enquanto a foto desfoca e escurece até o preto. A troca de tela acontece no escuro. Depois o preto
    sai e o rosto vai para o lugar dele no topo. Leva cerca de 1,4 s. O rosto grande é recortado da

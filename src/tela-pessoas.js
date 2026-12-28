@@ -4,6 +4,7 @@ import * as logica from './pessoas.js';
 import * as marcador from './marcar-rosto.js';
 import * as papel from './papel-de-parede.js';
 import { vetorParaTexto } from './pessoas-arquivos.js';
+import { marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
 import { trocarPar } from './troca-de-duvida.js';
 
 const $ = (id) => document.getElementById(id);
@@ -106,15 +107,26 @@ async function adiantarRosto(rosto) {
   }
 }
 
+function naoCarregou(imagem, erro) {
+  if (erro?.name === 'AbortError') {
+    delete imagem.dataset.chegando;
+    if (imagem.isConnected) vigia.observe(imagem);
+    return;
+  }
+  console.error(erro);
+  marcarFalha(imagem);
+}
+
 async function carregarRosto(imagem) {
   const { rosto } = imagem.dataset;
+  marcarEspera(imagem);
   try {
-    imagem.src = await enderecoDoRosto(rosto);
+    await mostrarQuandoAbrir(imagem, await enderecoDoRosto(rosto));
     await imagem.decode().catch(() => {});
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   } catch (erro) {
-    console.error(erro);
     enderecos.delete(rosto);
+    naoCarregou(imagem, erro);
   }
 }
 
@@ -128,9 +140,12 @@ function esquecerRecortes(ids) {
 }
 
 function imagemDo(rosto, alt = '') {
-  const imagem = criar('img');
+  const imagem = criar('img', 'miniatura');
   Object.assign(imagem, { alt, width: 192, height: 192 });
-  if (!rosto) return imagem;
+  if (!rosto) {
+    marcarFalha(imagem);
+    return imagem;
+  }
   imagem.dataset.rosto = rosto;
   const pronto = enderecos.get(rosto)?.endereco;
   if (pronto) imagem.src = pronto;
@@ -150,25 +165,21 @@ function enderecoDaFoto({ sha, miniatura }) {
 
 async function carregarFoto(imagem) {
   const foto = fotoDaImagem.get(imagem);
+  marcarEspera(imagem);
   try {
-    imagem.src = await enderecoDaFoto(foto);
+    await mostrarQuandoAbrir(imagem, await enderecoDaFoto(foto));
     await imagem.decode().catch(() => {});
     if (fotosMostradas.has(foto.sha)) return;
     fotosMostradas.add(foto.sha);
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   } catch (erro) {
-    if (erro?.name === 'AbortError') {
-      if (imagem.isConnected) vigia.observe(imagem);
-      return;
-    }
-    console.error(erro);
-    imagem.dataset.falhou = '';
-    enderecos.delete(`foto:${foto.sha}`);
+    if (erro?.name !== 'AbortError') enderecos.delete(`foto:${foto.sha}`);
+    naoCarregou(imagem, erro);
   }
 }
 
 function imagemDaFoto(foto) {
-  const imagem = criar('img');
+  const imagem = criar('img', 'miniatura');
   Object.assign(imagem, { alt: '', width: 192, height: 192 });
   fotoDaImagem.set(imagem, foto);
   if (fotosMostradas.has(foto.sha)) carregarFoto(imagem);
@@ -378,7 +389,7 @@ function filaDeDuvidas() {
 function ladoDaDuvida(pessoa) {
   const lado = criar('div', 'duvida__lado');
   const capa = imagemDa(pessoa, `Rosto de ${nomeDe(pessoa)}`);
-  capa.className = 'duvida__capa';
+  capa.classList.add('duvida__capa');
   const outros = criar('div', 'duvida__outros');
   const demais = rostosDe(pessoa).filter((rosto) => rosto.id !== pessoa.capa?.rosto);
   outros.append(...demais.slice(0, 4).map((rosto) => botaoDeTirar(pessoa, rosto)));
@@ -1147,7 +1158,7 @@ const parDe = (fica, sai) => ({ tipo: 'juntar', a: fica.id, b: sai.id, rosto_a: 
 function retratoDa(pessoa) {
   const lado = criar('div', 'alerta__pessoa');
   const capa = imagemDa(pessoa, '');
-  capa.className = 'alerta__rosto';
+  capa.classList.add('alerta__rosto');
   lado.append(capa, criar('p', 'alerta__nome', nomeDe(pessoa)));
   return lado;
 }
