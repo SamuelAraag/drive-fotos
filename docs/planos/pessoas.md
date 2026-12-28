@@ -72,7 +72,7 @@ falta ler. As assinaturas ficam em arquivos separados para uma versão antiga do
 aparelho, não apagar nada ao gravar as posições.
 
 Grava quando alguém muda alguma coisa em Pessoas, quando a análise para ou termina, e ao abrir Pessoas se
-este navegador tiver assinatura que falta no repositório. É um commit 5 segundos depois, só com os
+este navegador tiver leitura ou assinatura que falta no repositório. Vale também para foto sem ninguém. É um commit 5 segundos depois, só com os
 arquivos que mudaram. Se outro aparelho gravou antes, o
 app lê a versão dele e reaplica as mudanças locais por cima.
 

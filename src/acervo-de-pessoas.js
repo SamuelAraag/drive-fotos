@@ -1,4 +1,4 @@
-import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, lerArquivos, maisParecido, montarArquivos, montarAssinaturas, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
+import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, lerArquivos, maisParecido, montarAnalise, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
@@ -198,18 +198,18 @@ function assinarMarcados(assinaturas) {
   return novas.length > 0;
 }
 
-async function temAssinaturaParaSubir(arvore) {
+async function temAnaliseParaSubir(arvore) {
   if (!deps.temToken() || registro.sujo || estaAtrasada(arvore)) return false;
   const noRepositorio = new Map(arvore.map(({ caminho, sha }) => [caminho, sha]));
-  const prontas = montarAssinaturas({ leituras, estado: registro.estado, fotos: [...mapaDas(deps.fotosDa(arvore)).values()] });
+  const prontas = montarAnalise({ leituras, estado: registro.estado, fotos: [...mapaDas(deps.fotosDa(arvore)).values()] });
   for (const { caminho, texto } of prontas) if (noRepositorio.get(caminho) !== (await shaDoGit(texto))) return true;
   return false;
 }
 
-export const subirAssinaturas = () =>
+export const subirAnalise = () =>
   umaPorVez(async () => {
     const minha = vez;
-    const falta = await temAssinaturaParaSubir(await deps.lerArvore());
+    const falta = await temAnaliseParaSubir(await deps.lerArvore());
     if (!falta || minha !== vez) return;
     registro.sujo = true;
     await guardar();
@@ -272,7 +272,7 @@ async function sincronizarAgora() {
   if (minha !== vez) return false;
   const tirouPapel = tirarPapeisOrfaos(arvore);
   const aplicadas = await aplicarRespostas();
-  if (await temAssinaturaParaSubir(arvore)) {
+  if (await temAnaliseParaSubir(arvore)) {
     if (minha !== vez) return false;
     registro.sujo = true;
     await guardar();

@@ -879,7 +879,7 @@ async function alternarAnalise() {
         duvidasAbertas();
       }
       desenharAnalise();
-      acervo.subirAssinaturas().catch((erro) => console.error(erro));
+      acervo.subirAnalise().catch((erro) => console.error(erro));
     },
   });
   desenharAnalise();

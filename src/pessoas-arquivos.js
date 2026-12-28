@@ -75,7 +75,7 @@ export function montarAssinaturas({ leituras, estado, fotos }) {
   }));
 }
 
-export function montarArquivos({ leituras, estado, fotos }) {
+export function montarLeituras({ leituras, fotos }) {
   const anos = new Map();
   for (const { sha, dia } of fotos) {
     const leitura = leituras.get(sha);
@@ -96,8 +96,14 @@ export function montarArquivos({ leituras, estado, fotos }) {
       }),
     });
   }
+  return arquivos;
+}
+
+export const montarAnalise = (dados) => [...montarLeituras(dados), ...montarAssinaturas(dados)];
+
+export function montarArquivos({ leituras, estado, fotos }) {
   const pessoas = [...estado.pessoas].sort((a, b) => (a.id < b.id ? -1 : 1));
-  arquivos.push({
+  const arquivo = {
     caminho: ARQUIVO_DAS_PESSOAS,
     texto: emTexto({
       versao: VERSAO,
@@ -110,8 +116,8 @@ export function montarArquivos({ leituras, estado, fotos }) {
       marcados: Object.fromEntries(Object.entries(estado.marcados ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, marca]) => [id, { ...marca, vetor: null }])),
       sem_resposta: [...(estado.sem_resposta ?? [])].sort(),
     }),
-  });
-  return [...arquivos, ...montarAssinaturas({ leituras, estado, fotos })];
+  };
+  return [...montarLeituras({ leituras, fotos }), arquivo, ...montarAssinaturas({ leituras, estado, fotos })];
 }
 
 function lerPessoas(dados) {
@@ -128,11 +134,14 @@ function lerPessoas(dados) {
   };
 }
 
+const mesmosNumeros = (a, b) => a.length === b.length && a.every((valor, i) => valor === b[i]);
+
 function conciliar(sha, foto, local) {
   const meus = local && !local.falhou ? local.rostos : [];
   const livres = new Set(meus);
   const novosIds = new Map();
   let semVetor = false;
+  let mudou = !mesmosNumeros(local?.tamanho ?? [], foto.tamanho);
   const rostos = foto.rostos.map(([x, y, largura, altura, certeza], ordem) => {
     const id = idDoRosto(sha, ordem);
     const caixa = [x, y, largura, altura];
@@ -140,6 +149,7 @@ function conciliar(sha, foto, local) {
     livres.delete(meu);
     if (!meu) semVetor = true;
     else if (meu.id !== id) novosIds.set(meu.id, id);
+    if (meu && (meu.certeza !== certeza || !mesmosNumeros(meu.caixa, caixa))) mudou = true;
     return { id, caixa, certeza, vetor: meu?.vetor ?? null };
   });
   for (const rosto of livres) {
@@ -148,7 +158,7 @@ function conciliar(sha, foto, local) {
     rostos.push({ ...rosto, id });
   }
   const passe = Math.max(passeDe(foto), local && !local.falhou ? passeDe(local) : 1);
-  const igual = local && !local.falhou && !semVetor && novosIds.size === 0 && passe === passeDe(local);
+  const igual = local && !local.falhou && !semVetor && !mudou && novosIds.size === 0 && passe === passeDe(local);
   return { igual, novosIds, leitura: { sha, passe, tamanho: foto.tamanho, rostos, faltaVetor: semVetor || Boolean(local?.faltaVetor) } };
 }
 
