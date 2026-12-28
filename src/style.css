@@ -2291,6 +2291,11 @@ body.modo-selecao .dia__selecao {
   white-space: nowrap;
 }
 
+.alerta .dialogo__acoes .botao--fantasma {
+  border: 1px solid var(--texto-suave);
+  color: var(--texto);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .alerta__sinal {
     animation: none;

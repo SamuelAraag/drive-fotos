@@ -41,7 +41,8 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
 
 1. O sinal de atenção vem no topo, em âmbar (`--atencao`), acima do título. Tudo fica centralizado.
 2. O texto é uma frase curta com o motivo. O que a imagem já mostra não vira texto.
-3. O botão principal é o seguro, à esquerda, e recebe o foco. Seguir mesmo assim fica à direita, sem destaque.
+3. O botão principal é o seguro, à esquerda, e recebe o foco. Seguir mesmo assim fica à direita, só com
+   borda, para parecer botão sem chamar mais que o seguro.
 4. Usa `role="alertdialog"`. Hoje vale para juntar rostos muito diferentes, com o sinal de diferente entre os dois.
 
 ## Entrada das telas
