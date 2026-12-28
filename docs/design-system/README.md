@@ -30,10 +30,20 @@ teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão
 
 | Peça | Classe | Onde já vale |
 | --- | --- | --- |
-| Diálogo | `dialogo dialogo--folha` | Nome, trocar capa, juntar e separar, na página da pessoa |
-| Menu | `mais mais--folha` | Três pontos, na página da pessoa |
+| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, separar e papel de parede, na página da pessoa |
+| Menu | `mais mais--folha` | Três pontos e papel de parede, na página da pessoa |
 
 As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
+
+## Papel de parede
+
+A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.
+
+1. Voltar fica à esquerda e Papel de parede à direita, por cima da foto, com fundo escuro para
+   dar leitura em qualquer imagem.
+2. O rosto da pessoa entra um pouco na faixa. Nome e ações ficam sempre abaixo dela.
+3. O ajuste de posição acontece na própria faixa, com arraste, botões ou setas do teclado.
+4. Remover não pede confirmação, porque o recado tem Desfazer.
 
 ## Ícones
 

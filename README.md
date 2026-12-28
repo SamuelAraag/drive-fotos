@@ -59,7 +59,10 @@ src/tela-pessoas.js            tela Pessoas
 src/marcar-rosto.js            quadro para marcar um rosto na foto
 src/folha-de-pessoas.js        pergunta em folha na tela principal
 src/convite-de-pessoas.js      quando a folha aparece
-src/respostas.js               respostas guardadas no repositório de dados
+src/arquivo-do-repositorio.js  guarda pequenas escolhas em um arquivo do repositório de dados
+src/respostas.js               respostas, em pessoas/respostas.json
+src/papeis-de-parede.js        papéis de parede, em pessoas/papeis-de-parede.json
+src/papel-de-parede.js         faixa do papel de parede na página da pessoa
 src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
 src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
 src/pessoas-arquivos.js        formato dos arquivos de pessoas

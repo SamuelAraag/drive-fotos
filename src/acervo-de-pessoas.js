@@ -3,6 +3,7 @@ import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
 import * as logica from './pessoas.js';
+import * as papeis from './papeis-de-parede.js';
 import * as respostas from './respostas.js';
 
 const GRAVA_NO_REPOSITORIO = false;
@@ -36,6 +37,7 @@ function registroVazio() {
 export function ligar(dependencias) {
   deps = dependencias;
   respostas.ligar(dependencias);
+  papeis.ligar(dependencias);
 }
 
 export const estado = () => registro.estado;
@@ -106,6 +108,7 @@ export function atualizarFotos(lista) {
   if (lista === fotos) return false;
   fotos = lista;
   respostas.retomar();
+  papeis.retomar();
   fotoDe = mapaDas(lista ?? []);
   refazerRostos();
   return true;
@@ -193,10 +196,14 @@ export async function sincronizar() {
   const arvore = await deps.lerArvore();
   const mudou = await puxar(arvore, minha);
   await respostas.puxar(arvore);
+  const trocouPapel = await papeis.puxar(arvore).catch((erro) => {
+    console.error(erro);
+    return false;
+  });
   if (minha !== vez) return false;
   const aplicadas = await aplicarRespostas();
   if (registro.sujo) agendar();
-  return mudou || aplicadas > 0;
+  return mudou || aplicadas > 0 || trocouPapel;
 }
 
 export function semLeitura() {
@@ -274,6 +281,24 @@ const rostoParaGuardar = ({ capa, rostos: doGrupo }) => {
   return daMaquina(capa?.rosto) ? capa.rosto : (Object.keys(doGrupo).find(daMaquina) ?? capa?.rosto ?? Object.keys(doGrupo)[0]);
 };
 
+const papeisDa = (pessoa) => [...papeis.todos()].filter(([rosto]) => pessoa.rostos[rosto]);
+
+export function papelDe(pessoa) {
+  const [ultimo] = papeisDa(pessoa).sort(([, a], [, b]) => (a.em < b.em ? 1 : -1));
+  if (!ultimo) return null;
+  const [, { foto: inicio, posicao }] = ultimo;
+  const foto = [...fotoDe.values()].find(({ sha }) => sha.startsWith(inicio));
+  return foto ? { foto, posicao: Math.min(100, Math.max(0, Number(posicao) || 0)) } : null;
+}
+
+export function definirPapel(pessoa, papel) {
+  const antigos = papeisDa(pessoa).map(([rosto]) => rosto);
+  const naFoto = papel && Object.keys(pessoa.rostos).find((id) => !id.includes('-m') && fotoDoRosto(id) === papel.foto.sha.slice(0, 12));
+  const dono = papel && (naFoto ?? rostoParaGuardar(pessoa));
+  papeis.tirar(antigos.filter((rosto) => rosto !== dono));
+  if (papel) papeis.anotar(dono, { foto: papel.foto.sha.slice(0, 12), posicao: papel.posicao });
+}
+
 const donoDoRosto = (id) => registro.estado.pessoas.find((pessoa) => pessoa.rostos[id]) ?? null;
 
 export const anotarResposta = (a, b, resposta) => respostas.anotar(rostoParaGuardar(a), rostoParaGuardar(b), resposta);
@@ -340,6 +365,8 @@ export async function desfazer() {
 }
 
 export async function tirarFotos(shas) {
+  const apagadas = new Set(shas.map((sha) => sha.slice(0, 12)));
+  papeis.tirar([...papeis.todos()].filter(([, { foto }]) => apagadas.has(foto)).map(([rosto]) => rosto));
   await preparar();
   const saem = shas.map((sha) => leituras.get(sha)).filter(Boolean);
   const marcados = Object.entries(registro.estado.marcados ?? {}).filter(([, marca]) => shas.includes(marca.foto));
@@ -433,5 +460,6 @@ export async function limpar() {
   porFoto = null;
   lidasSemGravar = 0;
   respostas.limpar();
+  papeis.limpar();
   await guardados.limpar();
 }

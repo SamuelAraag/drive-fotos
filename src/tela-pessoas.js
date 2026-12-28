@@ -2,6 +2,7 @@ import * as acervo from './acervo-de-pessoas.js';
 import * as analise from './analise-de-rostos.js';
 import * as logica from './pessoas.js';
 import * as marcador from './marcar-rosto.js';
+import * as papel from './papel-de-parede.js';
 import { vetorParaTexto } from './pessoas-arquivos.js';
 
 const $ = (id) => document.getElementById(id);
@@ -32,6 +33,7 @@ let salvando = false;
 let rolagemDaLista = 0;
 let parteAtual = null;
 let relogio = null;
+let aoDesfazer = null;
 let aoEscolher = null;
 let avulsasVisiveis = AVULSAS_POR_VEZ;
 const CICLO_DA_LUZ = 3600;
@@ -175,6 +177,7 @@ function avisar(texto, { desfazer = true } = {}) {
   const jaAberto = !$('recado-corpo').hidden;
   $('recado-texto').textContent = texto;
   $('recado-desfazer').hidden = !desfazer;
+  aoDesfazer = typeof desfazer === 'function' ? desfazer : null;
   $('recado-corpo').hidden = false;
   if (!jaAberto) animar($('recado-corpo'), [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 260);
   contarTempo();
@@ -368,7 +371,7 @@ function rostoNaPessoa(pessoa, rosto) {
   botao.dataset.abrir = rosto.foto.id;
   botao.setAttribute('aria-label', `Abrir foto de ${dataDe(rosto.foto)}`);
   botao.append(imagemDaFoto(rosto.foto));
-  if (rosto.id === pessoa.capa?.rosto) botao.append(criar('span', 'rostinho__capa', 'Capa'));
+  if (rosto.id === pessoa.capa?.rosto) botao.append(criar('span', 'rostinho__capa', 'Rosto'));
   item.append(botao);
   return item;
 }
@@ -545,6 +548,7 @@ export function fotosNaTela() {
 
 export function desenhar() {
   if (!naRota()) {
+    if (parteAtual) papel.fechar();
     parteAtual = null;
     return;
   }
@@ -554,9 +558,11 @@ export function desenhar() {
   const mesmaParte = parteAtual === chave;
   const antes = mesmaParte ? posicoes() : new Map();
   if (pessoa) desenharPessoa(pessoa);
-  else if (parte === 'pessoas-lista') desenharLista();
-  else desenharDuvida();
+  else papel.fechar();
+  if (parte === 'pessoas-lista') desenharLista();
+  else if (!pessoa) desenharDuvida();
   for (const nome of PARTES) $(nome).hidden = nome !== parte;
+  if (pessoa) papel.desenhar(pessoa);
   if (mesmaParte) {
     deslizar(antes);
     return;
@@ -600,7 +606,7 @@ function intocaveis() {
   return new Set(ids.filter(Boolean));
 }
 
-const ocupada = () => respondendo || salvando || deps.visorAberto() || Boolean(document.querySelector('dialog[open]'));
+const ocupada = () => respondendo || salvando || papel.ajustando() || deps.visorAberto() || Boolean(document.querySelector('dialog[open]'));
 
 async function juntarNovos({ fim = false } = {}) {
   const agrupou = await acervo.agruparNovos(intocaveis(), { fim });
@@ -871,24 +877,30 @@ async function salvarNome() {
   if (document.activeElement === document.body || document.activeElement?.hidden) $('pessoa-lapis').focus({ preventScroll: true });
 }
 
-function abrirEscolha({ titulo, ajuda, acao, varios = false, itens, marcado = null, vazio, aoConfirmar }) {
+function abrirEscolha({ titulo, ajuda, acao, varios = false, fotos = false, itens, marcado = null, vazio, aoConfirmar }) {
   $('escolha-titulo').textContent = titulo;
   $('escolha-ajuda').textContent = ajuda;
   $('escolha-salvar').textContent = acao;
   $('escolha-erro').textContent = '';
   $('escolha-lista').replaceChildren(
-    ...itens.map(({ valor, rosto, nome, detalhe }) => {
+    ...itens.map(({ valor, rosto, foto, posicao, nome, detalhe }) => {
       const item = criar('li');
       const rotulo = criar('label', 'opcao');
       const campo = criar('input', 'so-leitor');
       Object.assign(campo, { type: varios ? 'checkbox' : 'radio', name: 'opcao', value: valor, checked: valor === marcado });
-      rotulo.append(campo, imagemDo(rosto));
+      const imagem = foto ? imagemDaFoto(foto) : imagemDo(rosto);
+      if (foto) {
+        imagem.alt = `Foto de ${dataDe(foto)}`;
+        imagem.style.objectPosition = `50% ${posicao}%`;
+      }
+      rotulo.append(campo, imagem);
       if (nome) rotulo.append(criar('span', 'opcao__nome', nome));
       if (detalhe) rotulo.append(criar('span', 'texto-suave texto-pequeno', detalhe));
       item.append(rotulo);
       return item;
     }),
   );
+  $('escolha-lista').classList.toggle('opcoes--fotos', fotos);
   $('escolha-lista').scrollTop = 0;
   aoEscolher = (valores) => (valores.length === 0 ? vazio : aoConfirmar(valores));
   abrirDialogo($('escolha'));
@@ -897,16 +909,21 @@ function abrirEscolha({ titulo, ajuda, acao, varios = false, itens, marcado = nu
 
 const opcaoDoRosto = (rosto) => ({ valor: rosto.id, rosto: rosto.id, detalhe: rosto.foto.dia.slice(0, 4) });
 
+function rostosParaEscolher(pessoa) {
+  const umPorFoto = new Map(rostosDe(pessoa).map((rosto) => [rosto.foto.sha, rosto]));
+  return [...umPorFoto.values()];
+}
+
 function escolherCapa() {
   const pessoa = pessoaAberta();
   abrirEscolha({
-    titulo: 'Escolha a capa',
-    ajuda: 'A capa escolhida não muda quando entrarem fotos novas.',
-    acao: 'Usar como capa',
+    titulo: 'Escolha o rosto',
+    ajuda: 'O rosto escolhido não muda quando entrarem fotos novas.',
+    acao: 'Usar este rosto',
     itens: rostosEmOrdem(pessoa).map(opcaoDoRosto),
     marcado: pessoa.capa?.rosto,
     vazio: 'Escolha um rosto.',
-    aoConfirmar: ([rosto]) => () => mudar([{ tipo: 'capa', pessoa: pessoa.id, rosto }], 'Capa trocada.'),
+    aoConfirmar: ([rosto]) => () => mudar([{ tipo: 'capa', pessoa: pessoa.id, rosto }], 'Rosto trocado.'),
   });
 }
 
@@ -982,6 +999,13 @@ function ligarTela() {
     if (resposta) await responder(resposta);
   }));
   $('recado-desfazer').addEventListener('click', protegido(() => comTrava([$('recado-desfazer')], async () => {
+    if (aoDesfazer) {
+      const volta = aoDesfazer;
+      await fecharRecado();
+      await volta();
+      $('pessoa-papel').focus({ preventScroll: true });
+      return;
+    }
     await acervo.desfazer();
     perguntas = null;
     desenhar();
@@ -1066,6 +1090,7 @@ function ligarTela() {
 export function ligar(dependencias) {
   deps = dependencias;
   acervo.ligar(dependencias);
+  papel.ligar({ protegido, comTrava, animar, avisar, fecharRecado, abrirEscolha, nomeDe, rostosParaEscolher, enderecoDaMiniatura: deps.enderecoDaMiniatura, enderecoDoOriginal: deps.enderecoDoOriginal });
   ligarTela();
 }
 
@@ -1096,6 +1121,7 @@ export async function sair() {
   perguntas = null;
   perguntaAberta = null;
   parteAtual = null;
+  papel.fechar();
   rolagemDaLista = 0;
   avulsasVisiveis = AVULSAS_POR_VEZ;
   clearTimeout(relogio);

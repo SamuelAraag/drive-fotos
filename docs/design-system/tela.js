@@ -56,7 +56,7 @@ const pessoaDepois = `
     <span class="pessoa__capa"><span class="rosto">${icone('user')}</span></span>
     <div class="pessoa__texto"><div class="pessoa__nome"><h2 class="tela__titulo">${nome}</h2>${comNome ? lapis : ''}</div><p class="texto-suave">23 fotos, de 2019 a 2026</p></div>
     <div class="pessoa__acoes">
-      <button type="button" class="botao botao--secundario">${icone('image')}Trocar capa</button>
+      <button type="button" class="botao botao--secundario">${icone('user')}Trocar rosto</button>
       <button type="button" class="botao botao--secundario">${icone('juntar')}Juntar com outra</button>
       ${comNome ? '' : `<button type="button" class="botao botao--primario">${icone('pencil')}Dar nome</button>`}
     </div>

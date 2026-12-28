@@ -23,6 +23,9 @@
 
   --altura-uso: calc(var(--e2) * 2 + 1.5 * var(--fonte-pequena) + 2px);
 
+  --pe: calc(var(--e4) + env(safe-area-inset-bottom));
+  --sombra-do-pe: 0 12px 32px color-mix(in srgb, var(--fundo) 90%, transparent);
+
   --raio: 12px;
   --raio-pilula: 999px;
 
@@ -105,6 +108,13 @@ h2:focus {
   max-width: 1600px;
   margin: 0 auto;
   padding: 0 var(--margem);
+}
+
+@media (max-width: 760px) and (display-mode: browser) {
+  :root {
+    --pe: var(--e2);
+    --sombra-do-pe: 0 0 var(--e2) color-mix(in srgb, var(--fundo) 90%, transparent);
+  }
 }
 
 @media (min-width: 640px) {
@@ -307,7 +317,7 @@ body.modo-selecao .inicio {
 .botao.inicio {
   position: fixed;
   right: var(--margem);
-  bottom: calc(var(--e4) + var(--altura-uso) + var(--e2) + env(safe-area-inset-bottom));
+  bottom: calc(var(--pe) + var(--altura-uso) + var(--e2));
   z-index: 1;
   display: inline-flex;
   align-items: center;
@@ -321,7 +331,7 @@ body.modo-selecao .inicio {
 
 @media (min-width: 360px) {
   .botao.inicio {
-    bottom: calc(var(--e4) + env(safe-area-inset-bottom));
+    bottom: var(--pe);
   }
 }
 
@@ -459,7 +469,7 @@ body > .rodape {
 .uso {
   position: fixed;
   left: var(--margem);
-  bottom: calc(var(--e4) + env(safe-area-inset-bottom));
+  bottom: var(--pe);
   z-index: 5;
   display: flex;
   align-items: center;
@@ -468,7 +478,7 @@ body > .rodape {
   border: 1px solid var(--trilho);
   border-radius: var(--raio-pilula);
   background: var(--superficie);
-  box-shadow: 0 12px 32px color-mix(in srgb, var(--fundo) 90%, transparent);
+  box-shadow: var(--sombra-do-pe);
   font-size: var(--fonte-pequena);
   font-variant-numeric: tabular-nums;
 }
@@ -4083,5 +4093,256 @@ body.modo-selecao .dia__selecao {
   .opcao img,
   .leitura__barra::-webkit-progress-value {
     transition: none;
+  }
+}
+
+.pessoa__corpo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--e4);
+}
+
+.faixa {
+  --altura-faixa: min(clamp(180px, 24vw, 340px), 45dvh);
+
+  position: relative;
+}
+
+.faixa--com {
+  height: var(--altura-faixa);
+}
+
+body:has(.faixa--com) {
+  overflow-x: clip;
+}
+
+#tela-pessoas:has(.faixa--com) {
+  padding-top: var(--e2);
+}
+
+.faixa__fundo {
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  overflow: hidden;
+  background: var(--superficie);
+}
+
+.faixa__fundo img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.faixa__barra,
+.faixa__rodape {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--e2);
+}
+
+.faixa__barra--decidir {
+  justify-content: flex-end;
+}
+
+.faixa--com .faixa__barra {
+  position: relative;
+  padding-top: var(--e3);
+  pointer-events: none;
+}
+
+.faixa--com .faixa__barra > * {
+  pointer-events: auto;
+}
+
+.faixa__papel {
+  margin-right: calc(var(--e3) * -1);
+  white-space: nowrap;
+}
+
+.faixa--com .botao.voltar {
+  margin-left: 0;
+}
+
+.faixa--com .faixa__papel {
+  margin-right: 0;
+}
+
+.faixa--com .botao--fantasma {
+  background: color-mix(in srgb, var(--fundo) 82%, transparent);
+  color: var(--texto);
+}
+
+.faixa--com .botao--fantasma:not(.botao--so-icone) {
+  padding-inline: var(--e4);
+}
+
+.faixa--com .botao--fantasma[aria-expanded='true'] {
+  background: var(--fundo);
+}
+
+.faixa--com .botao[aria-disabled='true'] {
+  color: var(--texto-suave);
+}
+
+.faixa__resto {
+  display: inline-block;
+}
+
+.faixa--com .faixa__resto::first-letter {
+  text-transform: uppercase;
+}
+
+@media (hover: hover) {
+  .faixa--com .botao--fantasma:hover {
+    background: var(--fundo);
+  }
+}
+
+.faixa--com .botao:focus-visible,
+.faixa__fundo:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: -3px;
+}
+
+.faixa__rodape {
+  position: absolute;
+  right: 0;
+  bottom: var(--e3);
+  left: 0;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.faixa__rodape .botao {
+  pointer-events: auto;
+}
+
+.faixa__dica {
+  padding: var(--e1) var(--e3);
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--fundo) 82%, transparent);
+  font-size: var(--fonte-pequena);
+}
+
+.faixa--ajuste .faixa__fundo {
+  cursor: grab;
+  touch-action: none;
+}
+
+.faixa--ajuste .faixa__fundo:active {
+  cursor: grabbing;
+}
+
+.faixa__falha {
+  position: absolute;
+  inset: 56px 0 var(--e6);
+  display: flex;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+  gap: var(--e1) var(--e4);
+  text-align: center;
+}
+
+.faixa--carregando .faixa__fundo::after {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, var(--trilho) 50%, transparent 70%);
+  content: '';
+}
+
+.faixa--com ~ .pessoa__corpo .pessoa__topo {
+  align-items: flex-end;
+}
+
+.faixa--com ~ .pessoa__corpo .pessoa__capa {
+  position: relative;
+  flex: none;
+  margin-top: calc(var(--e6) * -1.5);
+  border-radius: calc(var(--raio) + var(--e1));
+  box-shadow: 0 0 0 var(--e1) var(--fundo);
+}
+
+.pessoa__texto,
+.pessoa__acoes,
+.pessoa__outras,
+.pessoa__anos {
+  transition: opacity var(--rapido);
+}
+
+.pessoa__corpo[inert] :is(.pessoa__texto, .pessoa__acoes, .pessoa__outras, .pessoa__anos) {
+  opacity: 0.4;
+}
+
+.opcoes--fotos {
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+}
+
+.opcoes--fotos .opcao img {
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+}
+
+@media (min-width: 640px) {
+  .opcoes--fotos {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .faixa--com ~ .pessoa__corpo .pessoa__capa {
+    align-self: flex-start;
+    margin-top: calc(var(--e6) * -1);
+  }
+}
+
+@media (max-width: 419px) {
+  .faixa__comeco {
+    display: none;
+  }
+
+  .faixa__resto::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+@media (max-width: 359px) {
+  .faixa__dica {
+    display: none;
+  }
+
+  .faixa--com .botao--fantasma:not(.botao--so-icone) {
+    padding-inline: var(--e3);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .faixa--carregando .faixa__fundo::after {
+    animation: luz-da-faixa 1.2s linear infinite;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pessoa__texto,
+  .pessoa__acoes,
+  .pessoa__outras,
+  .pessoa__anos {
+    transition: none;
+  }
+}
+
+@keyframes luz-da-faixa {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
   }
 }

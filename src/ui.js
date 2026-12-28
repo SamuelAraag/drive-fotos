@@ -2305,6 +2305,7 @@ function ligarMenu(idDoBotao, idDoMenu) {
   } else {
     menu.hidden = true;
     abrir.addEventListener('click', () => {
+      if (!abrir.hasAttribute('popovertarget')) return;
       if (aberto()) {
         fechar();
         return;
@@ -2365,6 +2366,7 @@ export function ligarEventos(acoes) {
   ligarIrAoInicio();
   ligarMenu('mais-abrir', 'mais');
   ligarMenu('pessoa-outras', 'pessoa-menu');
+  ligarMenu('pessoa-papel', 'papel-menu');
   const entrada = $('zona-entrada');
   $('zona').addEventListener('click', () => entrada.click());
   entrada.addEventListener('change', () => {
@@ -2378,7 +2380,7 @@ export function ligarEventos(acoes) {
   $('fila-limpar').addEventListener('click', acoes.limparFila);
   $('atalho-ver').addEventListener('click', verPeloAtalho);
   $('atalho-fechar').addEventListener('click', fecharAtalho);
-  ligarPuxar(acoes.atualizar, () => Boolean(lerToken()) && !acoes.estaEmSelecao());
+  ligarPuxar(acoes.atualizar, () => Boolean(lerToken()) && !acoes.estaEmSelecao() && !document.querySelector('.faixa--ajuste'));
   $('atualizar').addEventListener('click', acoes.atualizar);
   $('atualizar-de-novo').addEventListener('click', acoes.atualizar);
   ligarArraste(acoes);
