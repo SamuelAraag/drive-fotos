@@ -58,6 +58,7 @@ src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 src/tela-pessoas.js            tela Pessoas
 src/marcar-rosto.js            quadro para marcar um rosto na foto
 src/folha-de-pessoas.js        pergunta em folha na tela principal
+src/troca-de-duvida.js        efeito de juntar e trocar os rostos da pergunta
 src/convite-de-pessoas.js      quando a folha aparece
 src/arquivo-do-repositorio.js  guarda pequenas escolhas em um arquivo do repositório de dados
 src/respostas.js               respostas, em pessoas/respostas.json

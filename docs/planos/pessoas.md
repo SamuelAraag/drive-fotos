@@ -11,8 +11,12 @@ Reconhece rostos no navegador e reúne as fotos de cada pessoa. Tarefa: #56.
 3. Rostos com menos de 36 px na miniatura são lidos na foto original (ver Rostos pequenos).
 4. Os rostos novos são agrupados e comparados com as pessoas que já existem, por períodos de
    quatro anos. Dois rostos da mesma foto nunca viram a mesma pessoa.
-5. Quando a semelhança não basta para juntar, a tela pergunta. Pergunta respondida não volta:
+5. Quando a semelhança não basta para juntar, a tela pergunta, só se uma das duas pessoas já tem nome. Pergunta respondida não volta:
    "Pessoas diferentes" guarda o par em `diferente_de`, e "Não sei" guarda em `sem_resposta`.
+6. Ao juntar pelo nome repetido ou por "Juntar com outra", o app compara as assinaturas antes. Abaixo de
+   0,35 de semelhança, mostra os rostos e pede confirmação. "Voltar" reabre a tela anterior sem juntar.
+   Uma idade pode ligar as outras: se a criança parece com o adolescente e ele com o adulto, não há aviso.
+   Quem não tem assinatura junta sem aviso, porque não há o que comparar.
 
 A API do GitHub aceita 5.000 pedidos por hora, e cada miniatura é um pedido. A análise guarda
 500 para o resto do app e espera a hora virar.
@@ -30,7 +34,7 @@ já tinham número continuam com ele.
 A pergunta "É a mesma pessoa?" sobe em uma folha na listagem, no mesmo padrão do SongFrame. Regras:
 
 * aparece depois de 10 segundos de uso, quando a pessoa para de mexer, e no máximo uma vez a cada 4 horas;
-* mostra até 3 perguntas, e só as importantes: uma das duas já tem nome, ou as duas aparecem em mais de uma foto;
+* mostra até 3 perguntas, sempre com uma pessoa que já tem nome;
 * não aparece com foto aberta, seleção, envio, menu ou diálogo aberto;
 * nenhuma pergunta respondida volta.
 

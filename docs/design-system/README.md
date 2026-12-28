@@ -30,10 +30,20 @@ teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão
 
 | Peça | Classe | Onde já vale |
 | --- | --- | --- |
-| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, separar e papel de parede, na página da pessoa |
+| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, aviso de rostos diferentes, separar e papel de parede, na página da pessoa |
 | Menu | `mais mais--folha` | Três pontos e papel de parede, na página da pessoa |
 
 As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
+
+## Aviso
+
+A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de uma ação que costuma ser engano.
+
+1. O sinal de atenção vem no topo, em âmbar (`--atencao`), acima do título. Tudo fica centralizado.
+2. O texto é uma frase curta com o motivo. O que a imagem já mostra não vira texto.
+3. O botão principal é o seguro, à esquerda, e recebe o foco. Seguir mesmo assim fica à direita, só com
+   borda, para parecer botão sem chamar mais que o seguro.
+4. Usa `role="alertdialog"`. Hoje vale para juntar rostos muito diferentes, com o sinal de diferente entre os dois.
 
 ## Entrada das telas
 
@@ -75,3 +85,11 @@ desenhado para o app, no mesmo traço. A licença está em `lucide-licenca.txt`.
 ## Como manter
 
 Botão novo ou tipo novo entra nesta tabela e na página no mesmo PR que muda o app.
+
+## Troca de pergunta
+
+Em "É a mesma pessoa?", a resposta "Mesma pessoa" leva os dois rostos para o centro, e o segundo se
+desfaz no primeiro. O que saiu continua fora da tela até a próxima pergunta estar pronta, com os rostos
+já carregados. Se passar de 350 ms, ondas saem do rosto e o texto diz "Juntando os rostos...". Nas outras
+respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o texto muda. O código fica em
+`src/troca-de-duvida.js`, usado pela tela de dúvidas e pela folha da tela inicial.

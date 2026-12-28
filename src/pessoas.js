@@ -7,6 +7,9 @@ const MINIMA_DA_DUVIDA = 0.45;
 const MINIMA_AUTOMATICA = 0.6;
 const MINIMA_ENTRE_IDADES = 0.35;
 const LIMITE_DE_IDADES = 3;
+const MINIMA_DE_COESAO = 0.5;
+const ROSTOS_PARA_MEDIR = 400;
+const MENOR_GRUPO_MEDIDO = 10;
 const MESMO_ROSTO = 0.35;
 const ROSTOS_POR_VEZ = 300;
 const MAXIMO_DE_SOLTOS = 200;
@@ -105,6 +108,34 @@ export function comparar(periodosA, periodosB) {
   return { nota, separados: menor >= ANOS_DE_DISTANCIA };
 }
 
+function misturado({ rostos, periodos: doGrupo }) {
+  const comVetor = rostos.filter((rosto) => rosto.vetor);
+  if (comVetor.length < MENOR_GRUPO_MEDIDO) return false;
+  const passo = Math.max(1, Math.ceil(comVetor.length / ROSTOS_PARA_MEDIR));
+  const medidos = comVetor.filter((_, i) => i % passo === 0);
+  const soma = medidos.reduce((total, { vetor }) => total + Math.max(...doGrupo.map((periodo) => semelhanca(vetor, periodo.centro))), 0);
+  return soma / medidos.length < MINIMA_DE_COESAO;
+}
+
+export function muitoDiferentes(fica, saem, porId) {
+  const doDestino = perfilDe(fica, porId);
+  if (doDestino.periodos.length === 0) return [];
+  const destinoMisturado = misturado(doDestino);
+  const ligados = [doDestino];
+  let faltam = saem.filter((pessoa) => perfilDe(pessoa, porId).periodos.length > 0 && (pessoa.nome || !destinoMisturado));
+  for (let achou = true; achou; ) {
+    const parecidas = faltam.filter((pessoa) => ligados.some((perfil) => comparar(perfil.periodos, perfilDe(pessoa, porId).periodos).nota >= MINIMA_ENTRE_IDADES));
+    ligados.push(...parecidas.map((pessoa) => perfilDe(pessoa, porId)));
+    faltam = faltam.filter((pessoa) => !parecidas.includes(pessoa));
+    achou = parecidas.length > 0;
+  }
+  return faltam;
+}
+
+export function fotosJuntas(a, b) {
+  return [...a.fotos].filter((sha) => b.fotos.has(sha)).length;
+}
+
 export function mesmaFoto(a, b) {
   const [poucas, muitas] = a.fotos.size < b.fotos.size ? [a.fotos, b.fotos] : [b.fotos, a.fotos];
   for (const sha of poucas) if (muitas.has(sha)) return true;
@@ -198,25 +229,19 @@ export function incluirNovos(estado, porId, intocaveis = new Set()) {
 
 export function perguntas(estado, porId) {
   const itens = estado.pessoas.map((pessoa) => ({ pessoa, perfil: perfilDe(pessoa, porId) })).filter((item) => item.perfil.rostos.length > 0);
-  const forte = ({ pessoa, perfil }) => Boolean(pessoa.nome) || perfil.rostos.length > 1;
-  const fortes = itens.filter(forte);
-  const fracos = itens.filter((item) => !forte(item));
+  const comNome = itens.filter(({ pessoa }) => pessoa.nome);
+  const semNome = itens.filter(({ pessoa }) => !pessoa.nome);
   const achadas = [];
   const semResposta = new Set(estado.sem_resposta ?? []);
   const conferir = (a, b) => {
-    if (a.pessoa.nome && b.pessoa.nome) return;
     const { nota, separados } = comparar(a.perfil.periodos, b.perfil.periodos);
     if (nota < (separados ? MINIMA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) return;
     if (a.pessoa.diferente_de.includes(b.pessoa.id) || b.pessoa.diferente_de.includes(a.pessoa.id)) return;
     if (semResposta.has(chaveDoPar(a.pessoa.id, b.pessoa.id))) return;
     if (mesmaFoto(a.perfil, b.perfil)) return;
-    const [maior, menor] = b.pessoa.nome || (!a.pessoa.nome && b.perfil.rostos.length > a.perfil.rostos.length) ? [b, a] : [a, b];
-    achadas.push({ a: maior.pessoa.id, b: menor.pessoa.id, nota, idades: separados });
+    achadas.push({ a: a.pessoa.id, b: b.pessoa.id, nota, idades: separados });
   };
-  fortes.forEach((a, i) => {
-    for (let j = i + 1; j < fortes.length; j++) conferir(a, fortes[j]);
-    for (const b of fracos) conferir(a, b);
-  });
+  for (const a of comNome) for (const b of semNome) conferir(a, b);
   achadas.sort((x, y) => y.nota - x.nota);
   const quantas = new Map();
   return achadas.filter((pergunta) => {

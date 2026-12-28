@@ -1,8 +1,8 @@
 import * as acervo from './acervo-de-pessoas.js';
 import { nomeDe } from './pessoas.js';
+import { trocarPar } from './troca-de-duvida.js';
 
 const POR_VEZ = 3;
-const CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const DURACAO_DA_FOLHA = 400;
 const $ = (id) => document.getElementById(id);
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
@@ -13,8 +13,6 @@ let feitas = 0;
 let ocupada = false;
 let origem = null;
 let enderecos = [];
-
-const animar = (elemento, quadros, duracao, curva = CURVA) => (semMovimento.matches ? Promise.resolve() : elemento.animate(quadros, { duration: duracao, easing: curva }).finished.catch(() => {}));
 
 function criar(tag, classe, texto) {
   const elemento = document.createElement(tag);
@@ -97,17 +95,15 @@ export async function responder(resposta) {
     acervo.anotarResposta(atual.a.pessoa, atual.b.pessoa, resposta);
     fila.shift();
     feitas++;
-    const [lados] = await Promise.all([
-      proximaPronta(),
-      animar($('folha-par'), [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateX(-32px)' }], 180, 'ease-in'),
-    ]);
-    if (!lados) {
+    const trocou = await trocarPar($('folha-par'), resposta, async () => {
+      const lados = await proximaPronta();
+      return lados && (() => pintar(lados));
+    });
+    if (!trocou) {
       await fechar();
       return;
     }
-    pintar(lados);
     $('folha-titulo').focus({ preventScroll: true });
-    animar($('folha-par'), [{ opacity: 0, transform: 'translateX(32px)' }, { opacity: 1, transform: 'none' }], 260);
   } finally {
     ocupada = false;
     for (const botao of botoes) botao.disabled = false;

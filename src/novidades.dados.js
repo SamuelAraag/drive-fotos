@@ -1,5 +1,15 @@
 export const NOVIDADES = [
   {
+    versao: '1.30.0',
+    quando: '2026-12-28T20:29',
+    titulo: 'Menos perguntas e um aviso ao juntar',
+    mudancas: [
+      'O app só pergunta "É a mesma pessoa?" quando uma das duas já tem nome. Ao dar nome a mais alguém, podem vir outras perguntas.',
+      'Ao tocar em Mesma pessoa, os dois rostos se juntam no centro da tela antes da próxima pergunta.',
+      'Se você for juntar duas pessoas com rostos muito diferentes, o app mostra os dois e pede para conferir antes.',
+    ],
+  },
+  {
     versao: '1.29.1',
     quando: '2026-12-28T19:27',
     titulo: 'Fotos sem ninguém também ficam prontas',

@@ -4,6 +4,7 @@ import * as logica from './pessoas.js';
 import * as marcador from './marcar-rosto.js';
 import * as papel from './papel-de-parede.js';
 import { vetorParaTexto } from './pessoas-arquivos.js';
+import { trocarPar } from './troca-de-duvida.js';
 
 const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
@@ -41,12 +42,15 @@ let relogio = null;
 let aoDesfazer = null;
 let fechandoRecado = null;
 let aoEscolher = null;
+let aoConferirDiferentes = null;
+const ROSTOS_NO_AVISO = 6;
 let avulsas = [];
 let fechandoAvulsas = false;
 const emLotes = new Map();
 const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const enderecos = new Map();
+const MAIOR_ESPERA_DO_ROSTO = 4000;
 
 export const naRota = () => location.hash === ROTA || location.hash.startsWith(`${ROTA}/`);
 
@@ -84,13 +88,28 @@ const vigia = new IntersectionObserver(
   { rootMargin: '300px' },
 );
 
+async function enderecoDoRosto(rosto) {
+  if (!enderecos.has(rosto)) enderecos.set(rosto, acervo.recorteDe(rosto).then((recorte) => URL.createObjectURL(recorte)));
+  const espera = enderecos.get(rosto);
+  espera.endereco = await espera;
+  return espera.endereco;
+}
+
+async function adiantarRosto(rosto) {
+  try {
+    const imagem = new Image();
+    imagem.src = await enderecoDoRosto(rosto);
+    await imagem.decode();
+  } catch (erro) {
+    console.error(erro);
+    enderecos.delete(rosto);
+  }
+}
+
 async function carregarRosto(imagem) {
   const { rosto } = imagem.dataset;
   try {
-    if (!enderecos.has(rosto)) enderecos.set(rosto, acervo.recorteDe(rosto).then((recorte) => URL.createObjectURL(recorte)));
-    const espera = enderecos.get(rosto);
-    imagem.src = await espera;
-    espera.endereco = imagem.src;
+    imagem.src = await enderecoDoRosto(rosto);
     await imagem.decode().catch(() => {});
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   } catch (erro) {
@@ -376,7 +395,7 @@ function desenharDuvida() {
   $('duvida-conta').textContent = perguntaAberta ? contar(fila.length, 'pergunta', 'perguntas') : '';
   $('duvida-ajuda').textContent = '';
   if (!perguntaAberta) {
-    $('duvida-nota').textContent = 'Você ainda pode juntar ou separar rostos abrindo uma pessoa.';
+    $('duvida-nota').textContent = 'As perguntas aparecem para quem já tem nome. Ao dar nome a mais alguém, podem vir outras.';
     return;
   }
   $('duvida-nota').textContent = perguntaAberta.idades ? 'As fotos são de épocas distantes. Pode ser a mesma pessoa em outra idade.' : '';
@@ -886,33 +905,37 @@ async function alternarAnalise() {
   await andamento;
 }
 
+async function prepararProxima() {
+  const proxima = filaDeDuvidas()[0];
+  if (!proxima) return;
+  const capas = [proxima.a, proxima.b].map((id) => acervo.acharPessoa(id)?.capa?.rosto).filter(Boolean);
+  await Promise.race([Promise.all(capas.map(adiantarRosto)), new Promise((pronto) => setTimeout(pronto, MAIOR_ESPERA_DO_ROSTO))]);
+}
+
+async function guardarResposta(pergunta, resposta) {
+  const [uma, outra] = [acervo.acharPessoa(pergunta.a), acervo.acharPessoa(pergunta.b)];
+  const textos = { mesma: uma && `Tudo junto em ${nomeDe(uma)}.`, diferentes: 'Marcadas como pessoas diferentes.', pular: 'O app não pergunta mais sobre essas duas.' };
+  if (uma && outra) await acervo.responder(uma, outra, resposta);
+  perguntas = null;
+  await prepararProxima();
+  return () => {
+    desenhar();
+    if (!uma || !outra) return;
+    atualizarNaFoto();
+    avisar(textos[resposta]);
+  };
+}
+
 async function responder(resposta) {
   const pergunta = perguntaAberta;
   if (respondendo || salvando || !pergunta) return;
   respondendo = true;
   perguntaMantida = null;
-  const botoes = [...$('duvida-acoes').querySelectorAll('button')];
   const focado = document.activeElement;
+  const botoes = [...botoesDe('duvida-acoes'), ...botoesDe('duvida-par')];
   for (const botao of botoes) botao.disabled = true;
   try {
-    const [a, b] = $('duvida-par').children;
-    if (resposta === 'mesma') {
-      const distancia = (b.getBoundingClientRect().left - a.getBoundingClientRect().left) / 2;
-      await Promise.all([
-        animar(a, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${distancia}px)`, opacity: 0 }], 240),
-        animar(b, [{ transform: 'none', opacity: 1 }, { transform: `translateX(${-distancia}px)`, opacity: 0 }], 240),
-      ]);
-    } else await animar($('duvida-par'), [{ transform: 'none', opacity: 1 }, { transform: 'translateX(-32px)', opacity: 0 }], 200, 'ease-in');
-    const [uma, outra] = [acervo.acharPessoa(pergunta.a), acervo.acharPessoa(pergunta.b)];
-    if (!uma || !outra) {
-      perguntas = null;
-      desenhar();
-    } else {
-      const textos = { mesma: `Tudo junto em ${nomeDe(uma)}.`, diferentes: 'Marcadas como pessoas diferentes.', pular: 'O app não pergunta mais sobre essas duas.' };
-      await acervo.responder(uma, outra, resposta);
-      mostrarMudanca(textos[resposta]);
-    }
-    animar($('duvida-par'), [{ transform: 'translateX(32px)', opacity: 0 }, { transform: 'none', opacity: 1 }], 260);
+    await trocarPar($('duvida-par'), resposta, () => guardarResposta(pergunta, resposta));
   } finally {
     respondendo = false;
     for (const botao of botoes) botao.disabled = false;
@@ -1121,8 +1144,44 @@ function abrirNome() {
 
 const parDe = (fica, sai) => ({ tipo: 'juntar', a: fica.id, b: sai.id, rosto_a: fica.capa?.rosto, rosto_b: sai.capa?.rosto });
 
-async function juntarEm(fica, saem, antes = []) {
+function retratoDa(pessoa) {
+  const lado = criar('div', 'alerta__pessoa');
+  const capa = imagemDa(pessoa, '');
+  capa.className = 'alerta__rosto';
+  lado.append(capa, criar('p', 'alerta__nome', nomeDe(pessoa)));
+  return lado;
+}
+
+function textoDosDiferentes(fica, diferentes) {
+  if (diferentes.length > 1) return `Não se parecem com ${nomeDe(fica)}. Confira antes de juntar.`;
+  const juntas = logica.fotosJuntas(logica.perfilDe(fica, acervo.rostos()), logica.perfilDe(diferentes[0], acervo.rostos()));
+  if (juntas > 0) return `Aparecem juntos em ${contar(juntas, 'foto', 'fotos')}. Devem ser duas pessoas.`;
+  return 'Só junte se for a mesma pessoa em outra idade.';
+}
+
+async function podeJuntar(fica, saem) {
+  const diferentes = logica.muitoDiferentes(fica, saem, acervo.rostos());
+  if (diferentes.length === 0) return true;
+  const varias = diferentes.length > 1;
+  const resto = diferentes.length - ROSTOS_NO_AVISO;
+  $('diferentes-titulo').textContent = varias ? `${diferentes.length} pessoas são bem diferentes` : 'Os rostos são bem diferentes';
+  $('diferentes-texto').textContent = textoDosDiferentes(fica, diferentes);
+  $('diferentes-rostos').classList.toggle('alerta__rostos--varios', varias);
+  $('diferentes-rostos').replaceChildren(...(varias ? diferentes.slice(0, ROSTOS_NO_AVISO) : [diferentes[0], fica]).map(retratoDa));
+  if (resto > 0) $('diferentes-rostos').append(criar('p', 'alerta__resto texto-suave', `E mais ${resto}`));
+  const resposta = new Promise((resolver) => (aoConferirDiferentes = resolver));
+  abrirDialogo($('diferentes'));
+  $('diferentes-voltar').focus({ preventScroll: true });
+  return resposta;
+}
+
+async function juntarEm(fica, saem, { antes = [], voltarPara } = {}) {
   if (saem.length === 0) return;
+  const rota = location.hash;
+  if (!(await podeJuntar(fica, saem))) {
+    if (pronta && location.hash === rota) abrirDialogo(voltarPara);
+    return;
+  }
   await mudar([...antes, ...saem.map((sai) => parDe(fica, sai))], `Tudo junto em ${nomeDe(fica)}.`);
   if (saem.some(({ id }) => id === idDaRota())) location.replace(`${ROTA}/${fica.id}`);
 }
@@ -1148,7 +1207,7 @@ async function salvarNome() {
   if (igual) {
     const comAno = texto && !igual.nascimento ? [{ tipo: 'nomear', pessoa: igual.id, rosto: igual.capa?.rosto, nome: igual.nome, nascimento: ano }] : [];
     parteAtual = null;
-    await juntarEm(igual, [pessoa], comAno);
+    await juntarEm(igual, [pessoa], { antes: comAno, voltarPara: $('quem') });
     return;
   }
   await mudar([{ tipo: 'nomear', pessoa: pessoa.id, rosto: pessoa.capa?.rosto, nome, nascimento: texto ? ano : null }], 'Nome salvo.');
@@ -1307,7 +1366,7 @@ function escolherPessoa() {
     aoConfirmar: (ids) => () => {
       const marcadas = achar(ids);
       const fica = quemFica(pessoa, marcadas);
-      return juntarEm(fica, [pessoa, ...marcadas].filter((outra) => outra !== fica));
+      return juntarEm(fica, [pessoa, ...marcadas].filter((outra) => outra !== fica), { voltarPara: $('escolha') });
     },
   });
 }
@@ -1411,6 +1470,18 @@ function ligarTela() {
       await resultado();
     });
   }));
+  $('diferentes-form').addEventListener('submit', protegido(async (evento) => {
+    evento.preventDefault();
+    const responder = aoConferirDiferentes;
+    aoConferirDiferentes = null;
+    await fecharDialogo($('diferentes'));
+    responder?.(true);
+  }));
+  addEventListener('hashchange', protegido(() => $('diferentes').close()));
+  $('diferentes').addEventListener('close', protegido(() => {
+    if (!$('diferentes').open) aoConferirDiferentes?.(false);
+    aoConferirDiferentes = null;
+  }));
   $('escolha-lista').addEventListener('change', protegido(() => {
     $('escolha-erro').textContent = '';
     opcoes.aoMarcar(marcadosNaEscolha());
@@ -1438,16 +1509,17 @@ function ligarTela() {
   $('marcar-tamanho').addEventListener('input', protegido(() => ($('marcar-erro').textContent = '')));
   $('marcar-continuar').addEventListener('click', protegido(() => comTrava(botoesDe('marcar'), continuarMarcacao)));
   $('quem').addEventListener('close', protegido(() => (marcando = null)));
-  for (const id of ['quem', 'escolha', 'marcar']) {
+  for (const id of ['quem', 'escolha', 'marcar', 'diferentes']) {
     const dialogo = $(id);
+    const preso = () => salvando && id !== 'diferentes';
     dialogo.addEventListener('cancel', protegido(async (evento) => {
       evento.preventDefault();
-      if (!salvando) await fecharDialogo(dialogo);
+      if (!preso()) await fecharDialogo(dialogo);
     }));
     dialogo.addEventListener('click', protegido(async (evento) => {
       const fora = evento.target === dialogo && evento.clientY < dialogo.getBoundingClientRect().top;
       const perdeTexto = (id === 'quem' && $('quem-nome').value !== nomeAoAbrir) || (id === 'escolha' && !$('escolha-busca').hidden && marcadosNaEscolha().length > 0);
-      if (evento.target.closest('[data-fechar]') || (fora && abreEmFolha(dialogo) && !salvando && !perdeTexto)) await fecharDialogo(dialogo);
+      if (evento.target.closest('[data-fechar]') || (fora && abreEmFolha(dialogo) && !preso() && !perdeTexto)) await fecharDialogo(dialogo);
     }));
   }
   $('pessoas-lista').addEventListener('click', protegido((evento) => {
@@ -1502,7 +1574,7 @@ export async function sair() {
   $('pessoas-avulsas').open = false;
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
-  for (const id of ['quem', 'escolha']) if ($(id).open) $(id).close();
+  for (const id of ['quem', 'escolha', 'diferentes']) if ($(id).open) $(id).close();
   for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
