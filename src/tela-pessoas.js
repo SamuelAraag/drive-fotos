@@ -25,7 +25,9 @@ const pessoaAberta = () => (naRota() ? acervo.acharPessoa(idDaRota()) : null);
 let deps = null;
 let pronta = false;
 let falhou = false;
-let sincronizada = false;
+const TEMPO_ENTRE_CONFERENCIAS = 10000;
+let conferidaEm = 0;
+let desenhoAdiado = null;
 let perguntas = null;
 let perguntaAberta = null;
 let respondendo = false;
@@ -584,27 +586,39 @@ export function desenhar() {
 export async function abrir() {
   if (!pronta) falhou = false;
   desenhar();
-  if (pronta) return;
-  try {
-    await acervo.preparar();
-    await acervo.aplicarRespostas();
-    pronta = true;
-    perguntas = null;
-  } catch (erro) {
-    console.error(erro);
-    falhou = true;
+  if (!pronta) {
+    try {
+      await acervo.preparar();
+      await acervo.aplicarRespostas();
+      pronta = true;
+      perguntas = null;
+    } catch (erro) {
+      console.error(erro);
+      falhou = true;
+    }
+    desenhar();
   }
-  desenhar();
-  if (!pronta || sincronizada) return;
-  sincronizada = true;
+  if (pronta) await conferirRepositorio();
+}
+
+async function conferirRepositorio() {
+  if (Date.now() - conferidaEm < TEMPO_ENTRE_CONFERENCIAS) return;
+  conferidaEm = Date.now();
   try {
     if (!(await acervo.sincronizar())) return;
     perguntas = null;
-    if (!ocupada()) desenhar();
+    desenharQuandoDer();
   } catch (erro) {
-    sincronizada = false;
+    conferidaEm = 0;
     console.error(erro);
   }
+}
+
+function desenharQuandoDer() {
+  clearTimeout(desenhoAdiado);
+  if (!naRota() || !pronta) return;
+  if (ocupada()) desenhoAdiado = setTimeout(protegido(desenharQuandoDer), 1000);
+  else desenhar();
 }
 
 function intocaveis() {
@@ -1026,6 +1040,9 @@ async function comTrava(botoes, tarefa) {
 const botoesDe = (id) => [...$(id).querySelectorAll('button')];
 
 function ligarTela() {
+  document.addEventListener('visibilitychange', protegido(async () => {
+    if (document.visibilityState === 'visible' && pronta && naRota()) await conferirRepositorio();
+  }));
   $('pessoas-analise-botao').addEventListener('click', protegido(alternarAnalise));
   $('pessoas-de-novo').addEventListener('click', protegido(abrir));
   $('pessoas-avulsas').addEventListener('toggle', protegido(() => desenharLista()));
@@ -1141,7 +1158,9 @@ export function ligar(dependencias) {
 }
 
 export function atualizarFotos(fotos) {
-  if (acervo.atualizarFotos(fotos)) perguntas = null;
+  if (!acervo.atualizarFotos(fotos)) return;
+  perguntas = null;
+  conferidaEm = 0;
 }
 
 export async function receberRespostas(quantas) {
@@ -1165,7 +1184,8 @@ export const guardarTudo = acervo.guardarTudo;
 export async function sair() {
   pronta = false;
   falhou = false;
-  sincronizada = false;
+  conferidaEm = 0;
+  clearTimeout(desenhoAdiado);
   perguntas = null;
   perguntaAberta = null;
   parteAtual = null;

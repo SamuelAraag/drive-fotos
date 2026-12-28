@@ -25,7 +25,7 @@ export function posicaoDoRosto({ y, altura, foto }) {
 function papelNaPagina(pessoa) {
   const escolhido = acervo.papelDe(pessoa);
   if (escolhido) return escolhido;
-  const rosto = acervo.rostos().get(pessoa.capa?.rosto);
+  const rosto = acervo.rostoPrincipal(pessoa);
   return rosto ? { foto: rosto.foto, posicao: posicaoDoRosto(rosto), padrao: true } : null;
 }
 

@@ -1,7 +1,7 @@
 import { sobreposicao, mesmoLugar } from './pessoas.js';
 
 export const PASTA = 'pessoas/';
-const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
+export const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
 export const ARQUIVO_DO_ANO = /^pessoas\/rostos\/(\d{4})\.json$/;
 const ID_DO_ROSTO = /[0-9a-f]{12}-\d+/g;
 const VERSAO = 1;

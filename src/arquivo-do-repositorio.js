@@ -1,15 +1,49 @@
 import { shaDoGit } from './foto.js';
 
 const ESPERA_DEPOIS_DO_ERRO = 60000;
+const TEMPO_DO_RECENTE = 60000;
 const VERSAO = 1;
 
 export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, vale }) {
   let deps = null;
-  let lidos = new Map();
-  let lidosDe = null;
+  const chaveDosLidos = `${chaveLocal}.lidos`;
+  let { lidos, lidosDe } = lerLidos();
+  const recentes = new Map();
   let pendentes = lerPendentes();
   let relogio = null;
   let gravando = false;
+
+  function lerLidos() {
+    try {
+      const { sha, valores } = JSON.parse(localStorage.getItem(chaveDosLidos)) ?? {};
+      if (sha && Array.isArray(valores)) return { lidos: new Map(valores), lidosDe: sha };
+    } catch (erro) {
+      console.error(erro);
+    }
+    return { lidos: new Map(), lidosDe: null };
+  }
+
+  function guardarLidos(valores, sha) {
+    lidos = valores;
+    lidosDe = sha;
+    try {
+      if (sha) localStorage.setItem(chaveDosLidos, JSON.stringify({ sha, valores: [...valores] }));
+      else localStorage.removeItem(chaveDosLidos);
+    } catch (erro) {
+      console.error(erro);
+    }
+  }
+
+  function comRecentes(valores) {
+    for (const [chave, { valor, ate }] of recentes) {
+      if (Date.now() > ate) recentes.delete(chave);
+      else if (!((valores.get(chave)?.em ?? '') >= valor.em)) {
+        if (vale(valor)) valores.set(chave, valor);
+        else valores.delete(chave);
+      }
+    }
+    return valores;
+  }
 
   function lerPendentes() {
     try {
@@ -45,17 +79,16 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
 
   async function lerArquivo(arvore) {
     const arquivo = arvore.find((item) => item.caminho === caminho);
-    if (!arquivo) return { sha: null, valores: new Map() };
-    if (arquivo.sha === lidosDe) return { sha: lidosDe, valores: new Map(lidos) };
+    if (!arquivo) return { sha: null, valores: comRecentes(new Map()) };
+    if (arquivo.sha === lidosDe) return { sha: lidosDe, valores: comRecentes(new Map(lidos)) };
     const dados = JSON.parse(await deps.lerTexto(arquivo.sha));
-    return { sha: arquivo.sha, valores: new Map(Object.entries(dados[campo] ?? {})) };
+    return { sha: arquivo.sha, valores: comRecentes(new Map(Object.entries(dados[campo] ?? {}))) };
   }
 
   async function puxar(arvore) {
     const { sha, valores } = await lerArquivo(arvore);
     const mudou = sha !== lidosDe;
-    lidos = valores;
-    lidosDe = sha;
+    guardarLidos(valores, sha);
     return mudou;
   }
 
@@ -85,8 +118,8 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
       const texto = `${JSON.stringify({ versao: VERSAO, [campo]: Object.fromEntries(emOrdem) }, null, 1)}\n`;
       const novo = await shaDoGit(texto);
       if (novo !== sha && (sha || valores.size > 0)) await deps.gravar([{ caminho, texto }], mensagem);
-      lidos = valores;
-      lidosDe = sha || valores.size > 0 ? novo : null;
+      guardarLidos(valores, sha || valores.size > 0 ? novo : null);
+      for (const [chave, valor] of enviados) recentes.set(chave, { valor, ate: Date.now() + TEMPO_DO_RECENTE });
       for (const [chave, enviado] of enviados) if (pendentes.get(chave) === enviado) pendentes.delete(chave);
       guardarPendentes();
     } catch (erro) {
@@ -102,8 +135,8 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
   function limpar() {
     clearTimeout(relogio);
     relogio = null;
-    lidos = new Map();
-    lidosDe = null;
+    recentes.clear();
+    guardarLidos(new Map(), null);
   }
 
   return { ligar: (dependencias) => (deps = dependencias), todos, anotar, puxar, retomar, limpar };

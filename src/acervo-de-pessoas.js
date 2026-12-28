@@ -1,4 +1,4 @@
-import { ARQUIVO_DO_ANO, PASSE, lerArquivos, maisParecido, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
+import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, PASSE, lerArquivos, maisParecido, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
@@ -8,6 +8,7 @@ import * as respostas from './respostas.js';
 
 const ESPERA_PARA_GRAVAR = 5000;
 const ESPERA_DEPOIS_DO_ERRO = 60000;
+const TEMPO_DA_SUPERADA = 60000;
 const CHAVE = 'pessoas';
 const CHAVE_DA_FILA = 'fila-da-folha';
 const TAMANHO_DA_FILA = 30;
@@ -25,6 +26,8 @@ let leituraDoRegistro = null;
 let porFoto = null;
 let relogio = null;
 let gravando = null;
+let superada = null;
+let emFila = Promise.resolve();
 let aoTrocarRostos = () => {};
 let vez = 0;
 
@@ -180,7 +183,16 @@ function juntarRostosNovos(intocaveis) {
   return logica.incluirNovos(registro.estado, porId, intocaveis);
 }
 
+function umaPorVez(tarefa) {
+  const pronta = emFila.then(tarefa);
+  emFila = pronta.catch(() => {});
+  return pronta;
+}
+
+const estaAtrasada = (arvore) => superada && Date.now() < superada.ate && arvore.some(({ caminho, sha }) => caminho === ARQUIVO_DAS_PESSOAS && sha === superada.sha);
+
 async function puxar(arvore, minha = vez) {
+  if (estaAtrasada(arvore)) return false;
   const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, pessoasLidas: registro.pessoasLidas });
   if (minha !== vez) return false;
   if (lido.leituras.length > 0) {
@@ -211,7 +223,17 @@ async function puxar(arvore, minha = vez) {
   return true;
 }
 
-export async function sincronizar() {
+export const sincronizar = () => umaPorVez(sincronizarAgora);
+
+function tirarPapeisOrfaos(arvore) {
+  const existem = new Set(arvore.filter(({ caminho }) => caminho.startsWith('fotos/')).map(({ sha }) => sha.slice(0, 12)));
+  if (existem.size === 0) return false;
+  const orfaos = [...papeis.todos()].filter(([, { foto }]) => !existem.has(foto)).map(([rosto]) => rosto);
+  papeis.tirar(orfaos);
+  return orfaos.length > 0;
+}
+
+async function sincronizarAgora() {
   const minha = vez;
   const arvore = await deps.lerArvore();
   const mudou = await puxar(arvore, minha);
@@ -221,9 +243,10 @@ export async function sincronizar() {
     return false;
   });
   if (minha !== vez) return false;
+  const tirouPapel = tirarPapeisOrfaos(arvore);
   const aplicadas = await aplicarRespostas();
   if (registro.sujo) agendar();
-  return mudou || aplicadas > 0 || trocouPapel;
+  return mudou || aplicadas > 0 || trocouPapel || tirouPapel;
 }
 
 export function semLeitura() {
@@ -306,16 +329,26 @@ const rostoParaGuardar = ({ capa, rostos: doGrupo }) => {
 const papeisDa = (pessoa) => [...papeis.todos()].filter(([rosto]) => pessoa.rostos[rosto]);
 
 export function papelDe(pessoa) {
-  const [ultimo] = papeisDa(pessoa).sort(([, a], [, b]) => (a.em < b.em ? 1 : -1));
-  if (!ultimo) return null;
-  const [, { foto: inicio, posicao }] = ultimo;
-  const foto = [...fotoDe.values()].find(({ sha }) => sha.startsWith(inicio));
-  return foto ? { foto, posicao: Math.min(100, Math.max(0, Number(posicao) || 0)) } : null;
+  const emOrdem = papeisDa(pessoa).sort(([, a], [, b]) => (a.em < b.em ? 1 : -1));
+  for (const [, { foto: inicio, posicao }] of emOrdem) {
+    const foto = [...fotoDe.values()].find(({ sha }) => sha.startsWith(inicio));
+    if (foto) return { foto, posicao: Math.min(100, Math.max(0, Number(posicao) || 0)) };
+  }
+  return null;
+}
+
+export function rostoPrincipal(pessoa) {
+  return porId.get(pessoa.capa?.rosto) ?? porId.get(logica.melhorCapa(logica.rostosDe(pessoa, porId))) ?? null;
+}
+
+function rostoNaFoto(pessoa, inicio) {
+  const daFoto = Object.keys(pessoa.rostos).filter((id) => fotoDoRosto(id) === inicio);
+  return daFoto.find((id) => !id.includes('-m')) ?? daFoto[0];
 }
 
 export function definirPapel(pessoa, papel) {
   const antigos = papeisDa(pessoa).map(([rosto]) => rosto);
-  const naFoto = papel && Object.keys(pessoa.rostos).find((id) => !id.includes('-m') && fotoDoRosto(id) === papel.foto.sha.slice(0, 12));
+  const naFoto = papel && rostoNaFoto(pessoa, papel.foto.sha.slice(0, 12));
   const dono = papel && (naFoto ?? rostoParaGuardar(pessoa));
   papeis.tirar(antigos.filter((rosto) => rosto !== dono));
   if (papel) papeis.anotar(dono, { foto: papel.foto.sha.slice(0, 12), posicao: papel.posicao });
@@ -390,6 +423,13 @@ export async function tirarFotos(shas) {
   const apagadas = new Set(shas.map((sha) => sha.slice(0, 12)));
   papeis.tirar([...papeis.todos()].filter(([, { foto }]) => apagadas.has(foto)).map(([rosto]) => rosto));
   await preparar();
+  for (const [rosto, papel] of papeis.todos()) {
+    if (!apagadas.has(fotoDoRosto(rosto))) continue;
+    const pessoa = donoDoRosto(rosto);
+    const outro = pessoa && (rostoNaFoto(pessoa, papel.foto) ?? Object.keys(pessoa.rostos).find((id) => !apagadas.has(fotoDoRosto(id))));
+    papeis.tirar([rosto]);
+    if (outro && !papeis.todos().has(outro)) papeis.anotar(outro, papel);
+  }
   const saem = shas.map((sha) => leituras.get(sha)).filter(Boolean);
   const marcados = Object.entries(registro.estado.marcados ?? {}).filter(([, marca]) => shas.includes(marca.foto));
   if (saem.length + marcados.length === 0) return;
@@ -446,7 +486,9 @@ async function gravarAgora() {
     await deps.gravar([...mudaram.map(({ caminho, texto }) => ({ caminho, texto })), ...somem.map((caminho) => ({ caminho, apagar: true }))], 'pessoas: atualizar');
   }
   if (minha !== vez) return;
-  registro.pessoasLidas = prontos.find((arquivo) => arquivo.caminho === 'pessoas/pessoas.json').sha;
+  const antiga = shas.get(ARQUIVO_DAS_PESSOAS);
+  if (mudaram.some(({ caminho }) => caminho === ARQUIVO_DAS_PESSOAS) && antiga) superada = { sha: antiga, ate: Date.now() + TEMPO_DA_SUPERADA };
+  registro.pessoasLidas = prontos.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS).sha;
   registro.pendentes.splice(0, enviadas);
   if (anterior) anterior.quantas = Math.max(0, anterior.quantas - enviadas);
   await guardar();
@@ -455,7 +497,7 @@ async function gravarAgora() {
 async function gravar() {
   if (gravando || !registro.sujo || !deps.temToken()) return;
   const minha = vez;
-  gravando = gravarAgora();
+  gravando = umaPorVez(() => (minha === vez ? gravarAgora() : null));
   try {
     await gravando;
   } catch (erro) {
@@ -489,6 +531,7 @@ export async function limpar() {
   porId = new Map();
   registro = registroVazio();
   anterior = null;
+  superada = null;
   preparo = null;
   leituraDoRegistro = null;
   porFoto = null;

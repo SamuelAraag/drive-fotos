@@ -76,6 +76,18 @@ não termina, nenhum rosto novo é agrupado.
 A ordem dos rostos em uma foto pode mudar de um aparelho para outro. Ao ler o arquivo, o app compara as
 posições e acerta os ids locais.
 
+A tela confere o repositório ao abrir Pessoas, ao voltar para a aba e ao trocar de página, no máximo uma
+vez a cada 10 segundos.
+
+## Papel de parede
+
+O escolhido fica em `pessoas/papeis-de-parede.json`, ligado ao rosto da pessoa naquela foto. O último
+arquivo lido também fica no navegador, para aparecer na hora ao recarregar.
+
+Sem escolha, a faixa usa a foto do rosto, e nada é gravado. Se a foto escolhida for apagada, a faixa volta
+para a foto do rosto e a referência sai do arquivo, mesmo quando a foto foi apagada em outro aparelho. Se
+a foto do rosto também sair, o app escolhe outro rosto da pessoa.
+
 ## Falta
 
 1. Conferir a gravação na branch `testes` do repositório de dados.
