@@ -1146,6 +1146,15 @@ async function entrar(token) {
   }
 }
 
+async function guardarAntesDeSair() {
+  try {
+    return await pessoas.guardarTudo();
+  } catch (erro) {
+    console.error(erro);
+    return false;
+  }
+}
+
 function sair() {
   github.apagarToken();
   fotos = null;
@@ -1590,6 +1599,7 @@ function dispensarFalhas() {
 ui.ligarEventos({
   entrar,
   sair,
+  guardarAntesDeSair,
   recarregar: carregar,
   trocarToken: () => ui.abrirLogin(),
   arquivos: adicionarArquivos,

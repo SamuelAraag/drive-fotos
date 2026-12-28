@@ -1,4 +1,4 @@
-import { PASSE, lerArquivos, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor } from './pessoas-arquivos.js';
+import { ARQUIVO_DO_ANO, PASSE, lerArquivos, maisParecido, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
@@ -6,10 +6,8 @@ import * as logica from './pessoas.js';
 import * as papeis from './papeis-de-parede.js';
 import * as respostas from './respostas.js';
 
-const GRAVA_NO_REPOSITORIO = false;
 const ESPERA_PARA_GRAVAR = 5000;
 const ESPERA_DEPOIS_DO_ERRO = 60000;
-const FOTOS_POR_GRAVACAO = 500;
 const CHAVE = 'pessoas';
 const CHAVE_DA_FILA = 'fila-da-folha';
 const TAMANHO_DA_FILA = 30;
@@ -27,7 +25,7 @@ let leituraDoRegistro = null;
 let porFoto = null;
 let relogio = null;
 let gravando = null;
-let lidasSemGravar = 0;
+let aoTrocarRostos = () => {};
 let vez = 0;
 
 function registroVazio() {
@@ -36,6 +34,7 @@ function registroVazio() {
 
 export function ligar(dependencias) {
   deps = dependencias;
+  aoTrocarRostos = dependencias.aoTrocarRostos ?? aoTrocarRostos;
   respostas.ligar(dependencias);
   papeis.ligar(dependencias);
 }
@@ -53,7 +52,7 @@ function incluirRostos({ sha, tamanho, rostos: lidos }) {
   for (const { id, caixa, certeza, vetor } of lidos) {
     const [x, y, l, a] = caixa;
     const pequeno = Math.min(l * largura, a * altura) < MENOR_ROSTO;
-    porId.set(id, { id, caixa, certeza, pequeno, vetorEmTexto: vetor, vetor: textoParaVetor(vetor), x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
+    porId.set(id, { id, caixa, certeza, pequeno, vetorEmTexto: vetor, vetor: vetor ? textoParaVetor(vetor) : null, x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
   }
 }
 
@@ -111,7 +110,13 @@ export function atualizarFotos(lista) {
   papeis.retomar();
   fotoDe = mapaDas(lista ?? []);
   refazerRostos();
+  if (lista) retomar().catch((erro) => console.error(erro));
   return true;
+}
+
+async function retomar() {
+  await lerRegistro();
+  if (registro.sujo && relogio === null && !gravando) agendar();
 }
 
 function guardar() {
@@ -167,18 +172,33 @@ export function preparar() {
   return preparo;
 }
 
+function juntarRostosNovos(intocaveis) {
+  if ([...leituras.values()].some(({ sha, faltaVetor }) => faltaVetor && fotoDe.has(sha))) {
+    logica.numerar(registro.estado);
+    return false;
+  }
+  return logica.incluirNovos(registro.estado, porId, intocaveis);
+}
+
 async function puxar(arvore, minha = vez) {
   const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, pessoasLidas: registro.pessoasLidas });
   if (minha !== vez) return false;
   if (lido.leituras.length > 0) {
-    await guardados.guardarLeituras(lido.leituras);
-    for (const leitura of lido.leituras) {
-      leituras.set(leitura.sha, leitura);
-      incluirRostos(leitura);
+    if (lido.novosIds.size > 0) {
+      const trocados = [...lido.novosIds.keys(), ...lido.novosIds.values()];
+      registro = trocarIds(registro, lido.novosIds);
+      anterior = null;
+      await guardados.tirar(lido.leituras.map(({ sha }) => ({ sha, rostos: trocados.filter((id) => fotoDoRosto(id) === sha.slice(0, 12)).map((id) => ({ id })) })));
+      aoTrocarRostos(trocados);
     }
+    await guardados.guardarLeituras(lido.leituras);
+    for (const leitura of lido.leituras) leituras.set(leitura.sha, leitura);
+    refazerRostos();
   }
   registro.anosLidos = lido.anos;
   if (lido.estado) {
+    const marcados = registro.estado.marcados ?? {};
+    for (const [id, marca] of Object.entries(lido.estado.marcados)) marca.vetor ??= marcados[id]?.vetor ?? null;
     registro.estado = lido.estado;
     registro.pessoasLidas = lido.pessoas;
     anterior = null;
@@ -186,7 +206,7 @@ async function puxar(arvore, minha = vez) {
     for (const mudanca of registro.pendentes) aplicar(mudanca);
   }
   if (!lido.estado && lido.leituras.length === 0) return false;
-  logica.incluirNovos(registro.estado, porId);
+  juntarRostosNovos();
   await guardar();
   return true;
 }
@@ -209,7 +229,7 @@ export async function sincronizar() {
 export function semLeitura() {
   return [...fotoDe.values()].filter(({ sha }) => {
     const leitura = leituras.get(sha);
-    return !leitura || (!leitura.falhou && passeDe(leitura) < PASSE);
+    return !leitura || (!leitura.falhou && (passeDe(leitura) < PASSE || leitura.faltaVetor));
   });
 }
 
@@ -226,13 +246,17 @@ export async function esquecerFalhas() {
 function unirLeitura(sha, resultado) {
   const antiga = leituras.get(sha);
   const jaLidos = antiga && !antiga.falhou ? antiga.rostos : [];
-  if (!resultado) return { leitura: jaLidos.length > 0 ? { ...antiga, passe: PASSE } : { sha, falhou: true, tamanho: null, rostos: [] }, recortes: [] };
+  if (!resultado) return { leitura: jaLidos.length > 0 ? { ...antiga, passe: PASSE, faltaVetor: false } : { sha, falhou: true, tamanho: null, rostos: [] }, recortes: [] };
   const novos = resultado.rostos.filter(({ caixa }) => !jaLidos.some((rosto) => logica.mesmoLugar(rosto.caixa, caixa)));
   const montada = montarLeitura(sha, { ...resultado, rostos: novos }, jaLidos.length);
-  return {
-    leitura: { ...montada, rostos: [...jaLidos, ...montada.rostos] },
-    recortes: montada.rostos.map(({ id }, ordem) => [id, novos[ordem].amostra]),
-  };
+  const recortes = montada.rostos.map(({ id }, ordem) => [id, novos[ordem].amostra]);
+  const completos = jaLidos.map((rosto) => {
+    const achado = rosto.vetor ? null : maisParecido(resultado.rostos, rosto.caixa);
+    if (!achado) return rosto;
+    recortes.push([rosto.id, achado.amostra]);
+    return { ...rosto, vetor: vetorParaTexto(achado.vetor) };
+  });
+  return { leitura: { ...montada, rostos: [...completos, ...montada.rostos] }, recortes };
 }
 
 export async function incluirLeitura(foto, resultado) {
@@ -243,14 +267,12 @@ export async function incluirLeitura(foto, resultado) {
   leituras.set(foto.sha, leitura);
   if (!fotoDe.has(foto.sha)) return;
   incluirRostos(leitura);
-  registro.sujo = true;
-  lidasSemGravar++;
 }
 
-export async function agruparNovos(intocaveis, { fim = false } = {}) {
-  const mudou = logica.incluirNovos(registro.estado, porId, intocaveis);
+export async function agruparNovos(intocaveis) {
+  refazerRostos();
+  const mudou = juntarRostosNovos(intocaveis);
   await guardar();
-  if (fim || lidasSemGravar >= FOTOS_POR_GRAVACAO) agendar(0);
   return mudou;
 }
 
@@ -358,7 +380,7 @@ export async function desfazer() {
   registro.pendentes.length = Math.min(registro.pendentes.length, anterior.quantas);
   anterior = null;
   acertarMarcados();
-  logica.incluirNovos(registro.estado, porId);
+  juntarRostosNovos();
   registro.sujo = true;
   await guardar();
   agendar();
@@ -396,15 +418,16 @@ export async function recorteDe(id) {
 }
 
 function agendar(espera = ESPERA_PARA_GRAVAR) {
-  if (!GRAVA_NO_REPOSITORIO) return;
   clearTimeout(relogio);
   relogio = setTimeout(() => {
+    relogio = null;
     gravar().catch((erro) => console.error(erro));
   }, espera);
 }
 
 async function gravarAgora() {
   const minha = vez;
+  await preparar();
   const arvore = await deps.lerArvore();
   await puxar(arvore, minha);
   const doRepositorio = [...mapaDas(deps.fotosDa(arvore)).values()];
@@ -413,12 +436,11 @@ async function gravarAgora() {
   const copia = structuredClone(registro.estado);
   logica.tirarRostos(copia, (id) => !existem.has(fotoDoRosto(id)), porId);
   registro.sujo = false;
-  lidasSemGravar = 0;
   const shas = new Map(arvore.map((arquivo) => [arquivo.caminho, arquivo.sha]));
-  const prontos = await Promise.all(montarArquivos({ leituras, estado: copia, porId, fotos: doRepositorio }).map(async (arquivo) => ({ ...arquivo, sha: await shaDoGit(arquivo.texto) })));
+  const prontos = await Promise.all(montarArquivos({ leituras, estado: copia, fotos: doRepositorio }).map(async (arquivo) => ({ ...arquivo, sha: await shaDoGit(arquivo.texto) })));
   const atuais = new Set(prontos.map((arquivo) => arquivo.caminho));
   const mudaram = prontos.filter((arquivo) => shas.get(arquivo.caminho) !== arquivo.sha);
-  const somem = [...shas.keys()].filter((caminho) => /^pessoas\/(rostos|vetores)\//.test(caminho) && !atuais.has(caminho));
+  const somem = [...shas.keys()].filter((caminho) => ARQUIVO_DO_ANO.test(caminho) && !atuais.has(caminho));
   if (minha !== vez) return;
   if (mudaram.length + somem.length > 0) {
     await deps.gravar([...mudaram.map(({ caminho, texto }) => ({ caminho, texto })), ...somem.map((caminho) => ({ caminho, apagar: true }))], 'pessoas: atualizar');
@@ -431,12 +453,14 @@ async function gravarAgora() {
 }
 
 async function gravar() {
-  if (gravando || !registro.sujo) return;
+  if (gravando || !registro.sujo || !deps.temToken()) return;
+  const minha = vez;
   gravando = gravarAgora();
   try {
     await gravando;
   } catch (erro) {
     console.error(erro);
+    if (minha !== vez) return;
     registro.sujo = true;
     if (!deps.tokenVenceu(erro)) agendar(ESPERA_DEPOIS_DO_ERRO);
     return;
@@ -446,9 +470,19 @@ async function gravar() {
   if (registro.sujo) agendar();
 }
 
+export async function guardarTudo() {
+  await lerRegistro();
+  clearTimeout(relogio);
+  relogio = null;
+  if (gravando) await gravando.catch(() => {});
+  await gravar();
+  return !registro.sujo;
+}
+
 export async function limpar() {
   vez++;
   clearTimeout(relogio);
+  relogio = null;
   fotos = null;
   fotoDe = new Map();
   leituras = new Map();
@@ -458,7 +492,6 @@ export async function limpar() {
   preparo = null;
   leituraDoRegistro = null;
   porFoto = null;
-  lidasSemGravar = 0;
   respostas.limpar();
   papeis.limpar();
   await guardados.limpar();

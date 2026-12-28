@@ -3619,9 +3619,9 @@ body.modo-selecao .dia__selecao {
 .recado {
   position: fixed;
   right: var(--margem);
-  bottom: calc(var(--e4) + env(safe-area-inset-bottom));
+  bottom: var(--pe);
   left: var(--margem);
-  z-index: 5;
+  z-index: 10;
   display: flex;
   justify-content: center;
   pointer-events: none;
@@ -3637,7 +3637,7 @@ body.modo-selecao .dia__selecao {
   border: 1px solid var(--trilho);
   border-radius: var(--raio);
   background: var(--superficie);
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--fundo) 60%, transparent);
+  box-shadow: var(--sombra-do-pe);
   pointer-events: auto;
 }
 

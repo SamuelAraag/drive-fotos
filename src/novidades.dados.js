@@ -17,7 +17,7 @@ export const NOVIDADES = [
       'Em cada pessoa dá para trocar o rosto, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
       'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa.',
       'Se o app não achou um rosto, o botão de mais na foto aberta deixa marcar esse rosto e dizer quem é.',
-      'Os nomes ficam só neste navegador por enquanto. Já estamos trabalhando para guardar junto das fotos.',
+      'O que você faz em Pessoas fica guardado junto das fotos: nomes, rostos trocados, quem você juntou ou separou. Em outro computador ou celular, tudo aparece pronto.',
     ],
   },
   {

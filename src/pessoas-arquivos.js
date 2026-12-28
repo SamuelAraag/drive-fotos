@@ -1,9 +1,9 @@
-import { perfilDe } from './pessoas.js';
+import { sobreposicao, mesmoLugar } from './pessoas.js';
 
 export const PASTA = 'pessoas/';
 const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
-const ARQUIVO_DO_RESUMO = `${PASTA}resumo.json`;
-const ARQUIVO_DO_ANO = /^pessoas\/(rostos|vetores)\/(\d{4})\.json$/;
+export const ARQUIVO_DO_ANO = /^pessoas\/rostos\/(\d{4})\.json$/;
+const ID_DO_ROSTO = /[0-9a-f]{12}-\d+/g;
 const VERSAO = 1;
 export const PASSE = 2;
 const MODELO = 'yunet-2023mar+sface-2021dec';
@@ -27,6 +27,14 @@ export function textoParaVetor(texto) {
   return Float32Array.from(bytes, (valor) => valor / tamanho);
 }
 
+export const trocarIds = (dados, novos) => JSON.parse(JSON.stringify(dados).replace(ID_DO_ROSTO, (id) => novos.get(id) ?? id));
+
+export function maisParecido(rostos, caixa) {
+  let melhor = null;
+  for (const rosto of rostos) if (mesmoLugar(rosto.caixa, caixa) && (!melhor || sobreposicao(rosto.caixa, caixa) > sobreposicao(melhor.caixa, caixa))) melhor = rosto;
+  return melhor;
+}
+
 export const passeDe = (leitura) => leitura.passe ?? 1;
 
 export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
@@ -43,7 +51,7 @@ export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
   };
 }
 
-export function montarArquivos({ leituras, estado, porId, fotos }) {
+export function montarArquivos({ leituras, estado, fotos }) {
   const anos = new Map();
   for (const { sha, dia } of fotos) {
     const leitura = leituras.get(sha);
@@ -63,8 +71,6 @@ export function montarArquivos({ leituras, estado, porId, fotos }) {
         fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza }) => [...caixa, certeza]) }])),
       }),
     });
-    const vetores = Object.fromEntries(lista.flatMap(({ rostos }) => rostos.map(({ id, vetor }) => [id, vetor])));
-    arquivos.push({ caminho: `${PASTA}vetores/${ano}.json`, texto: emTexto({ versao: VERSAO, modelo: MODELO, rostos: vetores }) });
   }
   const pessoas = [...estado.pessoas].sort((a, b) => (a.id < b.id ? -1 : 1));
   arquivos.push({
@@ -77,18 +83,10 @@ export function montarArquivos({ leituras, estado, porId, fotos }) {
         return { ...pessoa, confirmados: com('confirmado'), sugeridos: com('sugerido') };
       }),
       ocultos: [...estado.ocultos].sort(),
-      marcados: Object.fromEntries(Object.entries(estado.marcados ?? {}).sort(([a], [b]) => (a < b ? -1 : 1))),
+      marcados: Object.fromEntries(Object.entries(estado.marcados ?? {}).sort(([a], [b]) => (a < b ? -1 : 1)).map(([id, marca]) => [id, { ...marca, vetor: null }])),
       sem_resposta: [...(estado.sem_resposta ?? [])].sort(),
     }),
   });
-  const resumo = pessoas
-    .map((pessoa) => ({ pessoa, quantas: perfilDe(pessoa, porId).fotos.size }))
-    .filter(({ pessoa, quantas }) => quantas > 1 || (pessoa.nome && quantas > 0))
-    .map(({ pessoa, quantas }) => {
-      const capa = porId.get(pessoa.capa?.rosto);
-      return { id: pessoa.id, numero: pessoa.numero, nome: pessoa.nome, fotos: quantas, capa: capa ? { foto: capa.foto.sha, caixa: capa.caixa } : null };
-    });
-  arquivos.push({ caminho: ARQUIVO_DO_RESUMO, texto: emTexto({ versao: VERSAO, pessoas: resumo }) });
   return arquivos;
 }
 
@@ -106,37 +104,51 @@ function lerPessoas(dados) {
   };
 }
 
-export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, pessoasLidas }) {
-  const doAno = new Map();
-  let arquivoDasPessoas = null;
-  for (const arquivo of arvore) {
-    if (arquivo.caminho === ARQUIVO_DAS_PESSOAS) arquivoDasPessoas = arquivo;
-    const partes = ARQUIVO_DO_ANO.exec(arquivo.caminho);
-    if (!partes) continue;
-    const [, tipo, ano] = partes;
-    if (!doAno.has(ano)) doAno.set(ano, {});
-    doAno.get(ano)[tipo] = arquivo.sha;
+function conciliar(sha, foto, local) {
+  const meus = local && !local.falhou ? local.rostos : [];
+  const livres = new Set(meus);
+  const novosIds = new Map();
+  let semVetor = false;
+  const rostos = foto.rostos.map(([x, y, largura, altura, certeza], ordem) => {
+    const id = idDoRosto(sha, ordem);
+    const caixa = [x, y, largura, altura];
+    const meu = maisParecido(livres, caixa);
+    livres.delete(meu);
+    if (!meu) semVetor = true;
+    else if (meu.id !== id) novosIds.set(meu.id, id);
+    return { id, caixa, certeza, vetor: meu?.vetor ?? null };
+  });
+  for (const rosto of livres) {
+    const id = idDoRosto(sha, rostos.length);
+    if (rosto.id !== id) novosIds.set(rosto.id, id);
+    rostos.push({ ...rosto, id });
   }
+  const passe = Math.max(passeDe(foto), local && !local.falhou ? passeDe(local) : 1);
+  const igual = local && !local.falhou && !semVetor && novosIds.size === 0 && passe === passeDe(local);
+  return { igual, novosIds, leitura: { sha, passe, tamanho: foto.tamanho, rostos, faltaVetor: semVetor || Boolean(local?.faltaVetor) } };
+}
+
+export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, pessoasLidas }) {
+  const arquivoDasPessoas = arvore.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS) ?? null;
   const leituras = [];
+  const novosIds = new Map();
   const anos = {};
-  for (const [ano, { rostos, vetores }] of doAno) {
-    if (!rostos || !vetores) continue;
-    const marca = `${rostos} ${vetores}`;
+  for (const { caminho, sha: marca } of arvore) {
+    const [, ano] = ARQUIVO_DO_ANO.exec(caminho) ?? [];
+    if (!ano) continue;
     if (anosLidos[ano] !== marca) {
-      const [caixas, assinaturas] = (await Promise.all([lerTexto(rostos), lerTexto(vetores)])).map((texto) => JSON.parse(texto));
-      if (caixas.modelo !== MODELO || assinaturas.modelo !== MODELO) continue;
-      for (const [sha, foto] of Object.entries(caixas.fotos)) {
-        if (conhecidas.has(sha) && passeDe(conhecidas.get(sha)) >= passeDe(foto)) continue;
-        const lidos = foto.rostos.map(([x, y, largura, altura, certeza], ordem) => {
-          const id = idDoRosto(sha, ordem);
-          return { id, caixa: [x, y, largura, altura], certeza, vetor: assinaturas.rostos[id] };
-        });
-        if (lidos.every((rosto) => rosto.vetor)) leituras.push({ sha, passe: passeDe(foto), tamanho: foto.tamanho, rostos: lidos });
+      const dados = JSON.parse(await lerTexto(marca));
+      if (dados.modelo !== MODELO) continue;
+      for (const [sha, foto] of Object.entries(dados.fotos)) {
+        const conciliada = conciliar(sha, foto, conhecidas.get(sha));
+        if (conciliada.igual) continue;
+        leituras.push(conciliada.leitura);
+        for (const [antigo, novo] of conciliada.novosIds) novosIds.set(antigo, novo);
       }
     }
     anos[ano] = marca;
   }
   const mudaram = (arquivoDasPessoas?.sha ?? null) !== pessoasLidas;
   const estado = mudaram && arquivoDasPessoas ? lerPessoas(JSON.parse(await lerTexto(arquivoDasPessoas.sha))) : null;
-  return { leituras, anos, estado, pessoas: arquivoDasPessoas?.sha ?? null };
+  return { leituras, novosIds, anos, estado, pessoas: arquivoDasPessoas?.sha ?? null };
 }

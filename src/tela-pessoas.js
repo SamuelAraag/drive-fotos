@@ -91,6 +91,13 @@ async function carregarRosto(imagem) {
   }
 }
 
+function esquecerRecortes(ids) {
+  for (const id of ids) {
+    enderecos.get(id)?.then(URL.revokeObjectURL, () => {});
+    enderecos.delete(id);
+  }
+}
+
 function imagemDo(rosto, alt = '') {
   const imagem = criar('img');
   Object.assign(imagem, { alt, width: 192, height: 192 });
@@ -608,8 +615,8 @@ function intocaveis() {
 
 const ocupada = () => respondendo || salvando || papel.ajustando() || deps.visorAberto() || Boolean(document.querySelector('dialog[open]'));
 
-async function juntarNovos({ fim = false } = {}) {
-  const agrupou = await acervo.agruparNovos(intocaveis(), { fim });
+async function juntarNovos() {
+  const agrupou = await acervo.agruparNovos(intocaveis());
   const mudou = (await acervo.aplicarRespostas()) > 0 || agrupou;
   if (mudou) perguntas = null;
   if (naRota() && parteAtual?.startsWith('pessoas-lista') && !ocupada()) desenhar();
@@ -632,7 +639,7 @@ async function alternarAnalise() {
     aoJuntar: juntarNovos,
     aoTerminar: async () => {
       if (pronta) {
-        await juntarNovos({ fim: true });
+        await juntarNovos();
         duvidasAbertas();
       }
       desenharAnalise();
@@ -1089,7 +1096,7 @@ function ligarTela() {
 
 export function ligar(dependencias) {
   deps = dependencias;
-  acervo.ligar(dependencias);
+  acervo.ligar({ ...dependencias, aoTrocarRostos: esquecerRecortes });
   papel.ligar({ protegido, comTrava, animar, avisar, fecharRecado, abrirEscolha, nomeDe, rostosParaEscolher, enderecoDaMiniatura: deps.enderecoDaMiniatura, enderecoDoOriginal: deps.enderecoDoOriginal });
   ligarTela();
 }
@@ -1113,6 +1120,8 @@ export async function tirarFotos(shas) {
   perguntas = null;
   if (naRota()) desenhar();
 }
+
+export const guardarTudo = acervo.guardarTudo;
 
 export async function sair() {
   pronta = false;

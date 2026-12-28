@@ -2435,12 +2435,37 @@ export function ligarEventos(acoes) {
   });
 
   const confirmarSair = $('confirmar-sair');
-  $('sair').addEventListener('click', () => confirmarSair.showModal());
+  let sairMesmoAssim = false;
+  $('sair').addEventListener('click', () => {
+    sairMesmoAssim = false;
+    $('confirmar-sair-guardado').hidden = false;
+    $('confirmar-sair-erro').hidden = true;
+    confirmarSair.showModal();
+  });
   confirmarSair.addEventListener('click', (evento) => {
     if (evento.target === confirmarSair) confirmarSair.close('cancelar');
   });
-  confirmarSair.querySelector('form').addEventListener('submit', (evento) => {
-    if (evento.submitter?.value === 'sair') acoes.sair();
+  confirmarSair.querySelector('form').addEventListener('submit', async (evento) => {
+    if (evento.submitter?.value !== 'sair') return;
+    evento.preventDefault();
+    const botao = evento.submitter;
+    botao.disabled = true;
+    try {
+      const guardou = sairMesmoAssim || (await acoes.guardarAntesDeSair());
+      if (!confirmarSair.open) return;
+      if (guardou) {
+        confirmarSair.close('sair');
+        acoes.sair();
+        return;
+      }
+      sairMesmoAssim = true;
+      $('confirmar-sair-guardado').hidden = true;
+      $('confirmar-sair-erro').hidden = false;
+    } catch (erro) {
+      console.error(erro);
+    } finally {
+      botao.disabled = false;
+    }
   });
   $('erro-recarregar').addEventListener('click', acoes.recarregar);
   $('erro-trocar-token').addEventListener('click', acoes.trocarToken);

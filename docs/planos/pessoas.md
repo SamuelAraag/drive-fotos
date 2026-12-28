@@ -39,11 +39,10 @@ IndexedDB, e o código da folha só é baixado na hora de abrir.
 
 ## Respostas no repositório
 
-As respostas ficam em `pessoas/respostas.json`, mesmo com a gravação do resto de Pessoas desligada. Cada
-uma é um par de rostos (12 caracteres do SHA da foto e a posição do rosto), a resposta (`mesma`,
-`diferentes` ou `pular`) e a data. Não há nome nem vetor. O arquivo é lido ao abrir Pessoas ou a folha, só
-quando o SHA mudou, e é gravado 10 segundos depois da última resposta. Outro navegador aplica as
-respostas quando termina de analisar as fotos.
+As respostas ficam em `pessoas/respostas.json`. Cada uma é um par de rostos (12 caracteres do SHA da
+foto e a posição do rosto), a resposta (`mesma`, `diferentes` ou `pular`) e a data. Não há nome nem
+vetor. O arquivo é lido ao abrir Pessoas ou a folha, só quando o SHA mudou, e é gravado 10 segundos
+depois da última resposta. Outro navegador aplica as respostas ao abrir Pessoas.
 
 ## Rosto marcado à mão
 
@@ -60,21 +59,26 @@ Os rostos são ligados ao SHA da foto. Mudar a data ou o nome da foto não desfa
 
 | Arquivo | Conteúdo |
 |---|---|
-| `pessoas/resumo.json` | nome, capa e total de fotos de cada pessoa |
-| `pessoas/pessoas.json` | pessoas, rostos confirmados e sugeridos, rostos escondidos |
+| `pessoas/pessoas.json` | pessoas, rostos confirmados e sugeridos, rostos escondidos e marcados à mão |
 | `pessoas/rostos/AAAA.json` | posição dos rostos em cada foto analisada |
-| `pessoas/vetores/AAAA.json` | descrição numérica de cada rosto |
 
-Só os arquivos que mudaram entram no commit. Durante a análise é um commit a cada 500 fotos, e
-nas edições é um commit 5 segundos depois da última mudança. Se outro aparelho gravou antes, o
+O vetor, que é a descrição numérica do rosto, nunca vai para o repositório. Ele fica só no navegador
+que analisou a foto.
+
+Só grava quando alguém muda alguma coisa em Pessoas: um commit 5 segundos depois da última mudança,
+só com os arquivos que mudaram. A análise sozinha não grava nada. Se outro aparelho gravou antes, o
 app lê a versão dele e reaplica as mudanças locais por cima.
 
-A gravação no repositório está desligada em `src/acervo-de-pessoas.js`, na constante
-`GRAVA_NO_REPOSITORIO`. Enquanto isso, só as respostas vão para o repositório. O resto fica no navegador, e Sair apaga.
+Outro aparelho mostra as pessoas sem analisar nada, porque a posição dos rostos vem do arquivo. Para
+reconhecer gente em fotos novas ele precisa dos vetores, então a tela oferece a análise. Enquanto ela
+não termina, nenhum rosto novo é agrupado.
+
+A ordem dos rostos em uma foto pode mudar de um aparelho para outro. Ao ler o arquivo, o app compara as
+posições e acerta os ids locais.
 
 ## Falta
 
-1. Confirmar e ligar a gravação, primeiro na branch `testes` do repositório de dados.
+1. Conferir a gravação na branch `testes` do repositório de dados.
 2. Testar em um celular de verdade.
 3. Avaliar domínio próprio.
 4. Mostrar pessoas na tela inicial, quando houver nomes.
