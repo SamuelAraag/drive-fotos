@@ -1,5 +1,14 @@
 export const NOVIDADES = [
   {
+    versao: '1.28.0',
+    quando: '2026-12-28T13:54',
+    titulo: 'Juntar com outra começa pela busca',
+    mudancas: [
+      'Juntar com outra abre com o cursor no campo de busca. É só digitar o nome.',
+      'Nos três pontos da página da pessoa, Marcar como pessoa principal vem depois de Separar rostos.',
+    ],
+  },
+  {
     versao: '1.27.0',
     quando: '2026-12-28T11:15',
     titulo: 'Quantidade de fotos em Falta dar nome',
