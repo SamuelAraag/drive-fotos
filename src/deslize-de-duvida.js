@@ -1,6 +1,7 @@
 const INICIO_DO_ARRASTE = 8;
 const JANELA_DA_VELOCIDADE = 100;
 const VELOCIDADE_QUE_DECIDE = 0.55;
+const MENOR_GESTO_RAPIDO = 24;
 const FRACAO_DO_LADO = 0.28;
 const SUBIDA_QUE_DECIDE = 112;
 const TEMPO_DA_SAIDA = 260;
@@ -39,6 +40,15 @@ function animar(elemento, quadros, duracao, curva = CURVA) {
   return elemento.animate(quadros, { duration: duracao, easing: curva, fill: 'forwards' }).finished.catch(() => {});
 }
 
+let vezDaCarta = 0;
+
+function aoTerminar(par, movimento) {
+  const vez = ++vezDaCarta;
+  return movimento.then(() => {
+    if (vez === vezDaCarta) soltarAnimacoes(par);
+  });
+}
+
 function soltarAnimacoes(par) {
   for (const animacao of par.getAnimations({ subtree: true })) animacao.cancel();
 }
@@ -59,9 +69,11 @@ function seguirDedo(area, { podeComecar, mover, soltar }) {
   let acabouDeArrastar = false;
 
   area.addEventListener('pointerdown', (evento) => {
-    if (arraste || (evento.pointerType === 'mouse' && evento.button !== 0) || !podeComecar(evento)) return;
+    if (arraste || (evento.pointerType === 'mouse' && evento.button !== 0)) return;
+    const alvo = podeComecar(evento);
+    if (!alvo) return;
     const ponto = { x: evento.clientX, y: evento.clientY, t: evento.timeStamp };
-    arraste = { id: evento.pointerId, x0: ponto.x, y0: ponto.y, dx: 0, dy: 0, ativo: false, amostras: [ponto] };
+    arraste = { alvo, id: evento.pointerId, x0: ponto.x, y0: ponto.y, dx: 0, dy: 0, ativo: false, amostras: [ponto] };
   });
 
   area.addEventListener('pointermove', (evento) => {
@@ -77,6 +89,7 @@ function seguirDedo(area, { podeComecar, mover, soltar }) {
         area.setPointerCapture(evento.pointerId);
       } catch {
       }
+      vezDaCarta++;
       soltarAnimacoes(area);
       area.classList.add('arrastando');
     }
@@ -98,6 +111,7 @@ function seguirDedo(area, { podeComecar, mover, soltar }) {
     const primeira = atual.amostras.find((amostra) => ultima.t - amostra.t <= JANELA_DA_VELOCIDADE) ?? ultima;
     const tempo = Math.max(1, ultima.t - primeira.t);
     soltar({
+      alvo: atual.alvo,
       dx: atual.dx,
       dy: atual.dy,
       vx: (ultima.x - primeira.x) / tempo,
@@ -119,7 +133,10 @@ function seguirDedo(area, { podeComecar, mover, soltar }) {
   );
 }
 
-const ladoDaCarta = (dx, dy) => (dy < 0 && -dy > Math.abs(dx) ? 'cima' : 'lado');
+function ladoDaCarta(dx, dy) {
+  if (Math.abs(dy) <= Math.abs(dx)) return 'lado';
+  return dy < 0 ? 'cima' : 'baixo';
+}
 
 function posicaoDaCarta(dx, dy) {
   if (ladoDaCarta(dx, dy) === 'cima') return `translate(${dx * 0.3}px, ${dy}px)`;
@@ -127,23 +144,30 @@ function posicaoDaCarta(dx, dy) {
 }
 
 function pintarSelosDaCarta(par, dx, dy) {
-  const deCima = ladoDaCarta(dx, dy) === 'cima';
+  const lado = ladoDaCarta(dx, dy);
   const largura = par.offsetWidth * FRACAO_DO_LADO;
-  seloDe(par, 'mesma').style.opacity = deCima ? 0 : limitar(dx / largura);
-  seloDe(par, 'diferentes').style.opacity = deCima ? 0 : limitar(-dx / largura);
-  seloDe(par, 'pular').style.opacity = deCima ? limitar(-dy / SUBIDA_QUE_DECIDE) : 0;
+  seloDe(par, 'mesma').style.opacity = lado === 'lado' ? limitar(dx / largura) : 0;
+  seloDe(par, 'diferentes').style.opacity = lado === 'lado' ? limitar(-dx / largura) : 0;
+  seloDe(par, 'pular').style.opacity = lado === 'cima' ? limitar(-dy / SUBIDA_QUE_DECIDE) : 0;
 }
 
 function decidirCarta(par, { dx, dy, vx }) {
-  if (ladoDaCarta(dx, dy) === 'cima') return -dy > SUBIDA_QUE_DECIDE ? 'pular' : null;
+  const lado = ladoDaCarta(dx, dy);
+  if (lado === 'baixo') return null;
+  if (lado === 'cima') return -dy > SUBIDA_QUE_DECIDE ? 'pular' : null;
   const largura = par.offsetWidth * FRACAO_DO_LADO;
-  if (dx > largura || (dx > 0 && vx > VELOCIDADE_QUE_DECIDE)) return 'mesma';
-  if (dx < -largura || (dx < 0 && vx < -VELOCIDADE_QUE_DECIDE)) return 'diferentes';
+  if (dx > largura || (dx > MENOR_GESTO_RAPIDO && vx > VELOCIDADE_QUE_DECIDE)) return 'mesma';
+  if (dx < -largura || (dx < -MENOR_GESTO_RAPIDO && vx < -VELOCIDADE_QUE_DECIDE)) return 'diferentes';
   return null;
 }
 
 export function sairDoPar(par, resposta, { dx = 0, dy = 0 } = {}) {
-  for (const nome of ['mesma', 'diferentes', 'pular']) seloDe(par, nome).style.opacity = nome === resposta ? 1 : 0;
+  vezDaCarta++;
+  for (const nome of ['mesma', 'diferentes', 'pular']) {
+    const marca = seloDe(par, nome);
+    for (const animacao of marca.getAnimations()) animacao.cancel();
+    marca.style.opacity = nome === resposta ? 1 : 0;
+  }
   const de = posicaoDaCarta(dx, dy);
   const largura = innerWidth;
   const destino = {
@@ -164,10 +188,11 @@ function voltarCarta(par, { dx, dy }) {
     marca.style.opacity = 0;
     animar(marca, [{ opacity: opacidade }, { opacity: 0 }], TEMPO_DA_VOLTA);
   }
-  return animar(par, [{ transform: de }, { transform: 'none' }], TEMPO_DA_VOLTA).then(() => soltarAnimacoes(par));
+  return aoTerminar(par, animar(par, [{ transform: de }, { transform: 'none' }], TEMPO_DA_VOLTA));
 }
 
 export function esperarNoPar(par) {
+  vezDaCarta++;
   soltarAnimacoes(par);
   const vagas = [0, 1].map(() => {
     const lado = criar('div', 'duvida__lado');
@@ -181,7 +206,7 @@ export function esperarNoPar(par) {
 export function entrarNoPar(par) {
   soltarAnimacoes(par);
   par.style.transform = '';
-  animar(par, [{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], TEMPO_DA_ENTRADA).then(() => soltarAnimacoes(par));
+  return aoTerminar(par, animar(par, [{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], TEMPO_DA_ENTRADA));
 }
 
 export function ligarDeslize(par, { podeComecar, responder }) {
@@ -193,7 +218,7 @@ export function ligarDeslize(par, { podeComecar, responder }) {
     },
     soltar: (gesto) => {
       const resposta = gesto.cancelado ? null : decidirCarta(par, gesto);
-      if (resposta) responder(resposta, { sair: () => sairDoPar(par, resposta, gesto), voltar: () => voltarCarta(par, gesto) });
+      if (resposta) responder(resposta, { alvo: gesto.alvo, sair: () => sairDoPar(par, resposta, gesto), voltar: () => voltarCarta(par, gesto) });
       else voltarCarta(par, gesto);
     },
   });

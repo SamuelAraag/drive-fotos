@@ -40,6 +40,7 @@ let avisoDaDuvida = '';
 let tiradasNaFolha = 0;
 let respondidas = [];
 let encerradas = false;
+let mudancaDoRecado = null;
 let rostosDoFim = '';
 let nomeando = null;
 let salvando = false;
@@ -244,6 +245,7 @@ function avisar(texto, { desfazer = true } = {}) {
   $('recado-texto').textContent = texto;
   $('recado-desfazer').hidden = !desfazer;
   aoDesfazer = typeof desfazer === 'function' ? desfazer : null;
+  mudancaDoRecado = desfazer ? acervo.ultimaMudanca() : null;
   $('recado-corpo').hidden = false;
   if (!jaAberto) animar($('recado-corpo'), [{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 260);
   contarTempo();
@@ -390,8 +392,7 @@ async function tirarDaDuvida(botao) {
     await animar(botao, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], 180, 'ease-in');
     perguntaMantida = perguntaAberta;
     await acervo.mudar({ tipo: 'separar', pessoa: pessoa.id, rostos: [rosto], nova: logica.novoId() });
-    acervo.lembrarPergunta(perguntaMantida);
-    respondidas.push(null);
+    acervo.lembrarPergunta(perguntaMantida, { respondidas, encerradas });
     perguntas = null;
     tiradasNaFolha++;
     avisoDaDuvida = `Rosto tirado de ${nomeDe(pessoa)}.`;
@@ -487,7 +488,7 @@ function fraseDoGanho(feitas) {
 }
 
 function desenharFim() {
-  const feitas = respondidas.filter(Boolean);
+  const feitas = respondidas;
   encerradas = true;
   const pessoas = acervo.estado().pessoas.filter((pessoa) => fotosDe(pessoa) > 0);
   const faltam = pessoas.filter(({ nome }) => !nome).length;
@@ -1013,7 +1014,7 @@ function intocaveis() {
   return new Set(ids.filter(Boolean));
 }
 
-const ocupada = () => respondendo || salvando || papel.ajustando() || deps.visorAberto() || Boolean(document.querySelector('dialog[open]'));
+const ocupada = () => respondendo || salvando || papel.ajustando() || deps.visorAberto() || $('duvida-par').classList.contains('arrastando') || Boolean(document.querySelector('dialog[open]'));
 
 async function juntarNovos() {
   const agrupou = await acervo.agruparNovos(intocaveis());
@@ -1064,10 +1065,10 @@ async function guardarResposta(pergunta, resposta, nomeacao) {
     const ganhou = nomeacao?.entrou ?? (resposta === 'mesma' ? uma.id : null);
     const antes = ganhou ? fotosDe(acervo.acharPessoa(ganhou)) : 0;
     await acervo.responder(uma, outra, resposta, nomeacao?.junto);
-    acervo.lembrarPergunta(pergunta);
-    if (encerradas) respondidas = [];
+    acervo.lembrarPergunta(pergunta, { respondidas, encerradas });
+    const feita = { resposta, quem: uma.id, ganhou, fotos: ganhou ? fotosDe(acervo.acharPessoa(ganhou)) - antes : 0, batizada: nomeacao?.batizada ?? null };
+    respondidas = encerradas ? [feita] : [...respondidas, feita];
     encerradas = false;
-    respondidas.push({ resposta, quem: uma.id, ganhou, fotos: ganhou ? fotosDe(acervo.acharPessoa(ganhou)) - antes : 0, batizada: nomeacao?.batizada ?? null });
   }
   perguntas = null;
   await prepararProxima();
@@ -1083,10 +1084,12 @@ function parMuitoDiferente({ a, b }) {
   return uma && outra && logica.muitoDiferentes(uma, [outra], acervo.rostos()).length > 0 ? [uma, outra] : null;
 }
 
+const mesmoPar = (x, y) => logica.chaveDoPar(x.a, x.b) === logica.chaveDoPar(y.a, y.b);
+
 async function responder(resposta, gesto, nomeacao) {
   const pergunta = perguntaAberta;
   const par = $('duvida-par');
-  if (respondendo || (salvando && !nomeacao) || !pergunta) {
+  if (respondendo || (salvando && !nomeacao) || !pergunta || (gesto && !mesmoPar(gesto.alvo, pergunta))) {
     gesto?.voltar();
     return;
   }
@@ -1099,6 +1102,7 @@ async function responder(resposta, gesto, nomeacao) {
     sair = () => sairDoPar(par, resposta);
   }
   respondendo = true;
+  fecharRecado().catch((erro) => console.error(erro));
   perguntaMantida = null;
   const focado = document.activeElement;
   const botoes = [...botoesDe('duvida-botoes'), ...botoesDe('duvida-par'), $('duvida-corrigir'), $('duvida-desfazer')];
@@ -1131,9 +1135,9 @@ async function desfazerNaDuvida() {
   if (respondendo || !pergunta) return;
   const noFim = !perguntaAberta;
   await comTrava([$('duvida-desfazer'), $('duvida-fim-desfazer'), ...botoesDe('corrigir')], async () => {
+    const { placar } = acervo.ultimaMudanca();
     await acervo.desfazer();
-    respondidas.pop();
-    encerradas = false;
+    ({ respondidas, encerradas } = placar);
     perguntas = null;
     perguntaMantida = pergunta;
     avisoDaDuvida = 'Desfeito.';
@@ -1191,17 +1195,23 @@ async function salvarNomeNaDuvida(nome) {
 }
 
 function teclaNaDuvida(evento) {
+  if (!pronta || location.hash !== ROTA_DAS_DUVIDAS) return;
+  if (evento.target !== document.body && !$('pessoas-duvidas').contains(evento.target)) return;
   if (evento.target.closest('input, textarea') || document.querySelector('dialog[open]')) return;
+  if (evento.repeat && evento.key === 'Enter' && $('duvida-botoes').contains(evento.target)) {
+    evento.preventDefault();
+    return;
+  }
   if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'z') {
     evento.preventDefault();
     evento.stopPropagation();
-    return desfazerNaDuvida();
+    return evento.repeat ? undefined : desfazerNaDuvida();
   }
   const resposta = TECLAS_DA_DUVIDA[evento.key];
   if (!resposta || evento.ctrlKey || evento.metaKey || evento.altKey || evento.shiftKey) return;
   evento.preventDefault();
   evento.stopPropagation();
-  return responder(resposta);
+  return evento.repeat ? undefined : responder(resposta);
 }
 
 let nomeAoAbrir = '';
@@ -1740,9 +1750,9 @@ function ligarTela() {
     for (const id of ['corrigir', 'quem']) if ($(id).open && comVoltar($(id))) await fecharDialogo($(id));
   }));
   $('duvida-desfazer').addEventListener('click', protegido(desfazerNaDuvida));
-  $('pessoas-duvidas').addEventListener('keydown', protegido(teclaNaDuvida));
+  document.addEventListener('keydown', protegido(teclaNaDuvida), true);
   ligarDeslize($('duvida-par'), {
-    podeComecar: () => Boolean(perguntaAberta) && !respondendo && !salvando,
+    podeComecar: () => (respondendo || salvando ? null : perguntaAberta),
     responder: protegido(responder),
   });
   $('recado-desfazer').addEventListener('click', protegido(() => comTrava([$('recado-desfazer')], async () => {
@@ -1751,6 +1761,10 @@ function ligarTela() {
       await fecharRecado();
       await volta();
       $('pessoa-papel').focus({ preventScroll: true });
+      return;
+    }
+    if (!mudancaDoRecado || acervo.ultimaMudanca() !== mudancaDoRecado) {
+      avisar('Não dá mais para desfazer isso por aqui.', { desfazer: false });
       return;
     }
     await acervo.desfazer();

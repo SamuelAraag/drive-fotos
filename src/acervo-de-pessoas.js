@@ -436,11 +436,13 @@ export async function filaDaFolha(arvore) {
   });
 }
 
-export function lembrarPergunta(pergunta) {
-  if (anteriores.length > 0) anteriores.at(-1).pergunta = pergunta;
+export function lembrarPergunta(pergunta, placar) {
+  if (anteriores.length > 0) Object.assign(anteriores.at(-1), { pergunta, placar });
 }
 
-export const perguntaAnterior = () => anteriores.at(-1)?.pergunta ?? null;
+export const ultimaMudanca = () => anteriores.at(-1) ?? null;
+
+export const perguntaAnterior = () => ultimaMudanca()?.pergunta ?? null;
 
 export async function desfazer() {
   const anterior = anteriores.pop();
