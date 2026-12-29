@@ -116,5 +116,8 @@ resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os 
    pergunta. O nome da pessoa ao lado junta as duas. Desfazer volta o nome e a resposta de uma vez.
 8. Corrigir rostos abre em folha, na classe `corrigir`, por cima da pergunta. Fecha em Pronto, no Voltar
    do aparelho ou arrastando o topo para baixo. No computador, é um diálogo no centro.
+9. Quando as perguntas acabam, a tela mostra um resumo, na classe `duvida__fim`: rostos de quem apareceu,
+   fotos que cada pessoa ganhou, total de cada resposta e um botão para dar nome a quem falta. Desfazer
+   continua no topo e corrige o resumo. A contagem recomeça ao sair da tela.
 
 O código do gesto fica em `src/deslize-de-duvida.js`.

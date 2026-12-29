@@ -3845,6 +3845,109 @@ body.modo-selecao .dia__selecao {
   padding-inline: var(--e4);
 }
 
+.duvida__fim {
+  display: grid;
+  justify-items: center;
+  gap: var(--e4);
+  padding: var(--e5) var(--e4) var(--e4);
+  border-radius: var(--e5);
+  background: var(--superficie);
+  text-align: center;
+}
+
+.duvida__fim[hidden],
+.duvida__fim > [hidden],
+.duvida__fim > p:empty {
+  display: none;
+}
+
+.duvida__fim-rostos {
+  display: flex;
+  justify-content: center;
+}
+
+.duvida__fim-rostos > * {
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--superficie);
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.duvida__fim-rostos > * + * {
+  margin-left: calc(var(--e4) * -1);
+}
+
+.duvida__fim-ganho {
+  font-size: var(--fonte-titulo);
+  font-weight: 600;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.duvida__placar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: 100%;
+  margin: 0;
+  padding: var(--e3) 0;
+  border-block: 1px solid var(--trilho);
+}
+
+.duvida__placar-item {
+  display: flex;
+  flex-direction: column-reverse;
+  justify-content: flex-end;
+}
+
+.duvida__placar-numero {
+  margin: 0;
+  font-size: var(--fonte-titulo);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.duvida__fim .botao {
+  width: 100%;
+  min-height: 48px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .duvida__fim {
+    animation: duvida-fim 0.4s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+
+  .duvida__fim-rostos > * {
+    animation: duvida-fim-rosto 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+  }
+
+  .duvida__fim-rostos > :nth-child(2) {
+    animation-delay: 0.2s;
+  }
+
+  .duvida__fim-rostos > :nth-child(3) {
+    animation-delay: 0.28s;
+  }
+
+  .duvida__fim-rostos > :nth-child(4) {
+    animation-delay: 0.36s;
+  }
+
+  @keyframes duvida-fim {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+  }
+
+  @keyframes duvida-fim-rosto {
+    from {
+      opacity: 0;
+      transform: scale(0.6);
+    }
+  }
+}
+
 .duvida__corrigir {
   justify-self: center;
 }
@@ -3922,6 +4025,16 @@ html:has(#corrigir[open]) {
 @media (max-width: 560px) and (max-height: 620px) {
   body:has(#pessoas-duvidas:not([hidden])) {
     padding-top: calc(var(--e2) + env(safe-area-inset-top));
+  }
+
+  .duvida__fim {
+    gap: var(--e3);
+    padding-top: var(--e4);
+  }
+
+  .duvida__fim-rostos > * {
+    width: 56px;
+    height: 56px;
   }
 
   .duvida--cartas .duvida__capa {
