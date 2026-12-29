@@ -98,27 +98,23 @@ respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o tex
 
 ## Responder por gesto
 
-Em "É a mesma pessoa?", um seletor no topo troca entre duas versões: Cartas e Arrastar. A escolha fica
-no navegador. As respostas vão para `pessoas/respostas.json`, e os nomes para `pessoas/pessoas.json`.
+Em "É a mesma pessoa?", os dois rostos ficam numa carta, que anda inteira com o dedo. Um selo mostra a
+resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os nomes para
+`pessoas/pessoas.json`.
 
-1. Nas duas, a direção é a mesma: para a direita é a mesma pessoa, para a esquerda são pessoas
-   diferentes e para cima é Não sei. Os botões ficam na posição do gesto e mostram a seta. As setas do
-   teclado também respondem, e Ctrl+Z desfaz.
-2. Cartas: os dois rostos ficam numa carta, que anda inteira. Um selo mostra a resposta durante o gesto.
-3. Arrastar: os rostos ficam lado a lado. O da esquerda se move, e quem tem nome fica parado à direita.
-   Soltar um sobre o outro junta os dois.
-4. Para cima, a resposta só vale depois de 112 px. Um movimento curto, mesmo rápido, volta ao lugar.
-5. O número de perguntas fica abaixo do título, e Desfazer fica à direita dos dois. Abaixo de 360 px,
+1. Para a direita é a mesma pessoa, para a esquerda são pessoas diferentes e para cima é Não sei. Os
+   botões ficam na posição do gesto e mostram a seta. As setas do teclado também respondem, e Ctrl+Z desfaz.
+2. Para cima, a resposta só vale depois de 112 px. Um movimento curto, mesmo rápido, volta ao lugar.
+3. O número de perguntas fica abaixo do título, e Desfazer fica à direita dos dois. Abaixo de 360 px,
    Desfazer mostra só o ícone. Ele volta até dez ações, uma por toque.
-6. O resultado de cada resposta aparece na linha de dica, acima dos rostos, sem recado por cima dos botões.
-7. Título, carta e botões usam a mesma largura, de até 460 px, sem cartão em volta.
-8. No celular, o seletor divide a linha com o botão de voltar. Em tela de até 700 px de altura, as
-   miniaturas da carta somem para as respostas caberem sem rolar.
-9. O seletor de versão é a classe `duvida__versoes`: partes iguais numa pílula, com a escolhida em azul.
-10. Quem não tem nome aparece com lápis, na classe `duvida__nomear`. Tocar no nome abre a folha "Quem é?".
-    Um nome novo, ou o de outra pessoa que já existe, responde Diferentes e segue para a próxima
-    pergunta. O nome da pessoa ao lado junta as duas. Desfazer volta o nome e a resposta de uma vez.
-11. Corrigir rostos abre em folha, na classe `corrigir`, por cima da pergunta. Fecha em Pronto, no Voltar
-    do aparelho ou arrastando o topo para baixo. No computador, é um diálogo no centro.
+4. O resultado de cada resposta aparece na linha de dica, acima dos rostos, sem recado por cima dos botões.
+5. Título, carta e botões usam a mesma largura, de até 460 px.
+6. No celular em tela de até 700 px de altura, as miniaturas da carta somem para as respostas caberem
+   sem rolar.
+7. Quem não tem nome aparece com lápis, na classe `duvida__nomear`. Tocar no nome abre a folha "Quem é?".
+   Um nome novo, ou o de outra pessoa que já existe, responde Diferentes e segue para a próxima
+   pergunta. O nome da pessoa ao lado junta as duas. Desfazer volta o nome e a resposta de uma vez.
+8. Corrigir rostos abre em folha, na classe `corrigir`, por cima da pergunta. Fecha em Pronto, no Voltar
+   do aparelho ou arrastando o topo para baixo. No computador, é um diálogo no centro.
 
 O código do gesto fica em `src/deslize-de-duvida.js`.

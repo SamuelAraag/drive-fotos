@@ -55,38 +55,14 @@ const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const enderecos = new Map();
 const MAIOR_ESPERA_DO_ROSTO = 4000;
-const CHAVE_DA_VERSAO = 'drive-fotos.versao-da-duvida';
-const VERSOES = ['cartas', 'arrastar'];
 const ESPERA_PARA_AVISAR = 350;
-const DICAS = {
-  cartas: 'Deslize a carta ou toque na resposta.',
-  arrastar: 'Arraste o rosto da esquerda ou toque na resposta.',
-};
+const DICA = 'Deslize a carta ou toque na resposta.';
 const TEXTOS_DA_RESPOSTA = { mesma: 'mesma pessoa', diferentes: 'pessoas diferentes', pular: 'não sei' };
 const ROSTOS_NA_CARTA = 4;
 const ROSTOS_PARA_CORRIGIR = 8;
 const ESPERA_DO_VOLTAR = 300;
 const LAPIS = '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />';
 const TECLAS_DA_DUVIDA = { ArrowRight: 'mesma', ArrowLeft: 'diferentes', ArrowUp: 'pular' };
-
-function versaoDaDuvida() {
-  try {
-    const guardada = localStorage.getItem(CHAVE_DA_VERSAO);
-    return VERSOES.includes(guardada) ? guardada : 'cartas';
-  } catch {
-    return 'cartas';
-  }
-}
-
-function escolherVersao(versao) {
-  try {
-    localStorage.setItem(CHAVE_DA_VERSAO, versao);
-  } catch {
-  }
-  avisoDaDuvida = '';
-  desenharDuvida();
-  entrarNoPar($('duvida-par'));
-}
 
 export const naRota = () => location.hash === ROTA || location.hash.startsWith(`${ROTA}/`);
 
@@ -470,14 +446,12 @@ function botaoDeNomear(pessoa) {
   return botao;
 }
 
-function ladoDaDuvida(pessoa, comAmostras) {
+function ladoDaDuvida(pessoa) {
   const lado = criar('div', 'duvida__lado');
   const capa = imagemDa(pessoa, `Rosto de ${nomeDe(pessoa)}`);
   capa.classList.add('duvida__capa');
   capa.draggable = false;
-  lado.append(capa);
-  if (comAmostras) lado.append(amostrasDe(pessoa));
-  lado.append(pessoa.nome ? criar('p', 'duvida__nome', pessoa.nome) : botaoDeNomear(pessoa), criar('p', 'texto-suave texto-pequeno', resumoDe(pessoa)));
+  lado.append(capa, amostrasDe(pessoa), pessoa.nome ? criar('p', 'duvida__nome', pessoa.nome) : botaoDeNomear(pessoa), criar('p', 'texto-suave texto-pequeno', resumoDe(pessoa)));
   return lado;
 }
 
@@ -492,11 +466,6 @@ function correcaoDe(pessoa) {
 function desenharDuvida() {
   const fila = filaDeDuvidas();
   perguntaAberta = fila[0] ?? null;
-  const versao = versaoDaDuvida();
-  for (const nome of VERSOES) $('duvida').classList.toggle(`duvida--${nome}`, versao === nome);
-  for (const botao of $('duvida-versoes').querySelectorAll('button')) botao.setAttribute('aria-pressed', String(botao.dataset.versao === versao));
-  $('duvida-versoes').hidden = !perguntaAberta;
-  $('duvida-par').dataset.versao = '';
   $('duvida-par').hidden = !perguntaAberta;
   $('duvida-botoes').hidden = !perguntaAberta;
   $('duvida-corrigir').hidden = !perguntaAberta;
@@ -504,17 +473,16 @@ function desenharDuvida() {
   acertarDesfazer();
   $('duvida-titulo').textContent = perguntaAberta ? 'É a mesma pessoa?' : 'Sem dúvidas por enquanto';
   $('duvida-conta').textContent = perguntaAberta ? contar(fila.length, 'pergunta', 'perguntas') : '';
-  $('duvida-dica').textContent = avisoDaDuvida || (perguntaAberta ? DICAS[versao] : '');
+  $('duvida-dica').textContent = avisoDaDuvida || (perguntaAberta ? DICA : '');
   if (!perguntaAberta) {
     $('duvida-nota').textContent = 'As perguntas aparecem para quem já tem nome. Ao dar nome a mais alguém, podem vir outras.';
     return;
   }
   $('duvida-nota').textContent = perguntaAberta.idades ? 'As fotos são de épocas distantes. Pode ser a mesma pessoa em outra idade.' : '';
   const par = [acervo.acharPessoa(perguntaAberta.a), acervo.acharPessoa(perguntaAberta.b)];
-  if (versao === 'arrastar') par.sort((uma, outra) => Number(Boolean(outra.nome)) - Number(Boolean(uma.nome)));
-  $('duvida-par').replaceChildren(...par.map((pessoa) => ladoDaDuvida(pessoa, versao === 'cartas')));
-  $('corrigir-lista').replaceChildren(...(versao === 'arrastar' ? [...par].reverse() : par).map(correcaoDe));
-  vestirPar($('duvida-par'), versao);
+  $('duvida-par').replaceChildren(...par.map(ladoDaDuvida));
+  $('corrigir-lista').replaceChildren(...par.map(correcaoDe));
+  vestirPar($('duvida-par'));
 }
 
 const vigiaDoFim = new IntersectionObserver(
@@ -1052,7 +1020,7 @@ async function responder(resposta, saida, nomeacao) {
   respondendo = true;
   perguntaMantida = null;
   const focado = document.activeElement;
-  const botoes = [...botoesDe('duvida-botoes'), ...botoesDe('duvida-versoes'), ...botoesDe('duvida-par'), $('duvida-corrigir'), $('duvida-desfazer')];
+  const botoes = [...botoesDe('duvida-botoes'), ...botoesDe('duvida-par'), $('duvida-corrigir'), $('duvida-desfazer')];
   for (const botao of botoes) botao.disabled = true;
   let espera = null;
   const saiu = (saida ?? sairDoPar(par, resposta)).then(() => {
@@ -1684,10 +1652,6 @@ function ligarTela() {
   addEventListener('popstate', protegido(async () => {
     if (history.state?.folha) return;
     for (const id of ['corrigir', 'quem']) if ($(id).open && comVoltar($(id))) await fecharDialogo($(id));
-  }));
-  $('duvida-versoes').addEventListener('click', protegido((evento) => {
-    const versao = evento.target.closest('button')?.dataset.versao;
-    if (versao && !respondendo) escolherVersao(versao);
   }));
   $('duvida-desfazer').addEventListener('click', protegido(desfazerNaDuvida));
   $('pessoas-duvidas').addEventListener('keydown', protegido(teclaNaDuvida));

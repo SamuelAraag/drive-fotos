@@ -3,8 +3,6 @@ const JANELA_DA_VELOCIDADE = 100;
 const VELOCIDADE_QUE_DECIDE = 0.55;
 const FRACAO_DO_LADO = 0.28;
 const SUBIDA_QUE_DECIDE = 112;
-const DISTANCIA_DO_ROSTO = 72;
-const FRACAO_DO_ENCONTRO = 0.6;
 const TEMPO_DA_SAIDA = 260;
 const TEMPO_DA_VOLTA = 320;
 const TEMPO_DA_ENTRADA = 300;
@@ -15,7 +13,6 @@ const ICONES = {
   mesma: '<path d="M20 6 9 17l-5-5" />',
   diferentes: '<path d="M18 6 6 18M6 6l12 12" />',
   pular: '<circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" />',
-  juntar: '<path d="m6 17 5-5-5-5" /><path d="m13 17 5-5-5-5" />',
 };
 
 const TEXTOS = { mesma: 'Mesma pessoa', diferentes: 'Diferentes', pular: 'Não sei' };
@@ -55,34 +52,16 @@ function selo(resposta) {
 
 const seloDe = (par, resposta) => par.querySelector(`.duvida__selo--${resposta}`);
 
-export function vestirPar(par, versao) {
-  par.dataset.versao = versao;
-  if (versao === 'cartas') {
-    par.append(selo('mesma'), selo('diferentes'), selo('pular'));
-    return;
-  }
-  if (versao !== 'arrastar' || par.children.length < 2) return;
-  const [fixo, movel] = par.children;
-  fixo.classList.add('duvida__lado--fixo');
-  movel.classList.add('duvida__lado--movel');
-  const seta = criar('div', 'duvida__seta');
-  seta.setAttribute('aria-hidden', 'true');
-  seta.innerHTML = icone('juntar');
-  movel.append(selo('diferentes'), selo('pular'));
-  fixo.append(selo('mesma'));
-  par.replaceChildren(movel, seta, fixo);
-}
+export const vestirPar = (par) => par.append(selo('mesma'), selo('diferentes'), selo('pular'));
 
-function seguirDedo(area, { podeComecar, alvo, comecar, mover, soltar }) {
+function seguirDedo(area, { podeComecar, mover, soltar }) {
   let arraste = null;
   let acabouDeArrastar = false;
 
   area.addEventListener('pointerdown', (evento) => {
     if (arraste || (evento.pointerType === 'mouse' && evento.button !== 0) || !podeComecar(evento)) return;
-    const elemento = alvo(evento);
-    if (!elemento) return;
     const ponto = { x: evento.clientX, y: evento.clientY, t: evento.timeStamp };
-    arraste = { id: evento.pointerId, elemento, x0: ponto.x, y0: ponto.y, dx: 0, dy: 0, ativo: false, amostras: [ponto] };
+    arraste = { id: evento.pointerId, x0: ponto.x, y0: ponto.y, dx: 0, dy: 0, ativo: false, amostras: [ponto] };
   });
 
   area.addEventListener('pointermove', (evento) => {
@@ -99,11 +78,10 @@ function seguirDedo(area, { podeComecar, alvo, comecar, mover, soltar }) {
       } catch {
       }
       soltarAnimacoes(area);
-      arraste.elemento.classList.add('arrastando');
-      comecar?.(arraste.elemento);
+      area.classList.add('arrastando');
     }
     evento.preventDefault();
-    mover(arraste.elemento, arraste.dx, arraste.dy);
+    mover(arraste.dx, arraste.dy);
   });
 
   function terminar(evento, cancelado) {
@@ -111,7 +89,7 @@ function seguirDedo(area, { podeComecar, alvo, comecar, mover, soltar }) {
     const atual = arraste;
     arraste = null;
     if (!atual.ativo) return;
-    atual.elemento.classList.remove('arrastando');
+    area.classList.remove('arrastando');
     acabouDeArrastar = true;
     setTimeout(() => {
       acabouDeArrastar = false;
@@ -119,7 +97,7 @@ function seguirDedo(area, { podeComecar, alvo, comecar, mover, soltar }) {
     const ultima = atual.amostras.at(-1);
     const primeira = atual.amostras.find((amostra) => ultima.t - amostra.t <= JANELA_DA_VELOCIDADE) ?? ultima;
     const tempo = Math.max(1, ultima.t - primeira.t);
-    soltar(atual.elemento, {
+    soltar({
       dx: atual.dx,
       dy: atual.dy,
       vx: (ultima.x - primeira.x) / tempo,
@@ -164,7 +142,7 @@ function decidirCarta(par, { dx, dy, vx }) {
   return null;
 }
 
-function sairDaCarta(par, resposta, { dx = 0, dy = 0 } = {}) {
+export function sairDoPar(par, resposta, { dx = 0, dy = 0 } = {}) {
   for (const nome of ['mesma', 'diferentes', 'pular']) seloDe(par, nome).style.opacity = nome === resposta ? 1 : 0;
   const de = posicaoDaCarta(dx, dy);
   const largura = innerWidth;
@@ -189,75 +167,6 @@ function voltarCarta(par, { dx, dy }) {
   return animar(par, [{ transform: de }, { transform: 'none' }], TEMPO_DA_VOLTA).then(() => soltarAnimacoes(par));
 }
 
-function medirEncontro(par, movel) {
-  const fixo = par.querySelector('.duvida__lado--fixo .duvida__capa').getBoundingClientRect();
-  const capa = movel.querySelector('.duvida__capa').getBoundingClientRect();
-  return {
-    dx: fixo.left + fixo.width / 2 - (capa.left + capa.width / 2),
-    dy: fixo.top + fixo.height / 2 - (capa.top + capa.height / 2),
-    raio: fixo.width * FRACAO_DO_ENCONTRO,
-  };
-}
-
-let encontro = null;
-
-const pertoDoFixo = (dx, dy) => Boolean(encontro) && Math.hypot(encontro.dx - dx, encontro.dy - dy) < encontro.raio;
-
-function moverRosto(par, movel, dx, dy) {
-  const perto = pertoDoFixo(dx, dy);
-  const deCima = ladoDaCarta(dx, dy) === 'cima';
-  movel.style.transform = `translate(${dx}px, ${dy}px) scale(${perto ? 0.85 : 1})`;
-  par.querySelector('.duvida__lado--fixo').classList.toggle('duvida__lado--perto', perto);
-  seloDe(par, 'mesma').style.opacity = 0;
-  seloDe(par, 'diferentes').style.opacity = perto || deCima ? 0 : limitar(-dx / DISTANCIA_DO_ROSTO);
-  seloDe(par, 'pular').style.opacity = !perto && deCima ? limitar(-dy / SUBIDA_QUE_DECIDE) : 0;
-}
-
-function decidirRosto({ dx, dy, vx }) {
-  if (pertoDoFixo(dx, dy)) return 'mesma';
-  if (ladoDaCarta(dx, dy) === 'cima') return -dy > SUBIDA_QUE_DECIDE ? 'pular' : null;
-  if (dx > 0 && vx > VELOCIDADE_QUE_DECIDE) return 'mesma';
-  if (dx < -DISTANCIA_DO_ROSTO || (dx < 0 && vx < -VELOCIDADE_QUE_DECIDE)) return 'diferentes';
-  return null;
-}
-
-function sairDoRosto(par, resposta, { dx = 0, dy = 0 } = {}) {
-  const movel = par.querySelector('.duvida__lado--movel');
-  const fixo = par.querySelector('.duvida__lado--fixo');
-  if (!movel || !fixo) return Promise.resolve();
-  const de = movel.style.transform || 'none';
-  movel.style.transform = '';
-  fixo.classList.remove('duvida__lado--perto');
-  for (const nome of ['mesma', 'diferentes', 'pular']) seloDe(par, nome).style.opacity = nome === resposta ? 1 : 0;
-  if (resposta === 'mesma') {
-    const alvo = medirEncontro(par, movel);
-    fixo.classList.add('duvida__lado--perto');
-    return Promise.all([
-      animar(movel, [{ transform: de, opacity: 1 }, { transform: `translate(${alvo.dx}px, ${alvo.dy}px) scale(0.3)`, opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in'),
-      animar(fixo, [{ transform: 'none' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], TEMPO_DA_SAIDA * 2),
-    ]);
-  }
-  const destino = resposta === 'diferentes' ? `translate(${-innerWidth}px, ${dy}px) rotate(-20deg)` : `translate(${dx * 0.3}px, ${-innerHeight / 2}px)`;
-  return Promise.all([
-    animar(movel, [{ transform: de, opacity: 1 }, { transform: destino, opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in'),
-    animar(fixo, [{ opacity: 1 }, { opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in'),
-  ]);
-}
-
-function voltarRosto(par, movel) {
-  const de = movel.style.transform || 'none';
-  movel.style.transform = '';
-  par.querySelector('.duvida__lado--fixo')?.classList.remove('duvida__lado--perto');
-  for (const nome of ['mesma', 'diferentes', 'pular']) seloDe(par, nome).style.opacity = 0;
-  return animar(movel, [{ transform: de }, { transform: 'none' }], TEMPO_DA_VOLTA).then(() => soltarAnimacoes(par));
-}
-
-export function sairDoPar(par, resposta, gesto) {
-  if (par.dataset.versao === 'cartas') return sairDaCarta(par, resposta, gesto);
-  if (par.dataset.versao === 'arrastar') return sairDoRosto(par, resposta, gesto);
-  return Promise.resolve();
-}
-
 export function esperarNoPar(par) {
   soltarAnimacoes(par);
   const vagas = [0, 1].map(() => {
@@ -272,39 +181,20 @@ export function esperarNoPar(par) {
 export function entrarNoPar(par) {
   soltarAnimacoes(par);
   par.style.transform = '';
-  const quadros = par.dataset.versao === 'cartas' ? [{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }] : [{ transform: 'translateY(12px)', opacity: 0 }, { transform: 'none', opacity: 1 }];
-  animar(par, quadros, TEMPO_DA_ENTRADA).then(() => soltarAnimacoes(par));
+  animar(par, [{ transform: 'scale(0.94)', opacity: 0 }, { transform: 'none', opacity: 1 }], TEMPO_DA_ENTRADA).then(() => soltarAnimacoes(par));
 }
 
 export function ligarDeslize(par, { podeComecar, responder }) {
-  const versao = () => par.dataset.versao;
   seguirDedo(par, {
-    podeComecar: (evento) => ['cartas', 'arrastar'].includes(versao()) && podeComecar(evento),
-    alvo: (evento) => {
-      if (versao() === 'cartas') return par;
-      if (!evento.target.closest('.duvida__lado--movel .duvida__capa')) return null;
-      return par.querySelector('.duvida__lado--movel');
+    podeComecar,
+    mover: (dx, dy) => {
+      par.style.transform = posicaoDaCarta(dx, dy);
+      pintarSelosDaCarta(par, dx, dy);
     },
-    comecar: (elemento) => {
-      encontro = versao() === 'arrastar' ? medirEncontro(par, elemento) : null;
-    },
-    mover: (elemento, dx, dy) => {
-      if (versao() === 'cartas') {
-        par.style.transform = posicaoDaCarta(dx, dy);
-        pintarSelosDaCarta(par, dx, dy);
-        return;
-      }
-      moverRosto(par, elemento, dx, dy);
-    },
-    soltar: (elemento, gesto) => {
-      const cartas = versao() === 'cartas';
-      const resposta = gesto.cancelado ? null : cartas ? decidirCarta(par, gesto) : decidirRosto(gesto);
-      if (!resposta) {
-        if (cartas) voltarCarta(par, gesto);
-        else voltarRosto(par, elemento);
-        return;
-      }
-      responder(resposta, cartas ? sairDaCarta(par, resposta, gesto) : sairDoRosto(par, resposta, gesto));
+    soltar: (gesto) => {
+      const resposta = gesto.cancelado ? null : decidirCarta(par, gesto);
+      if (resposta) responder(resposta, sairDoPar(par, resposta, gesto));
+      else voltarCarta(par, gesto);
     },
   });
 }
