@@ -3,6 +3,7 @@ import * as foto from './foto.js';
 import * as github from './github.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
+import * as analise from './analise-de-rostos.js';
 import * as pessoas from './tela-pessoas.js';
 import * as convite from './convite-de-pessoas.js';
 import * as ui from './ui.js';
@@ -12,6 +13,28 @@ const TETO_NA_MEMORIA = 150 * 1024 * 1024;
 const INTERVALO_DE_CONFERENCIA = 30000;
 
 const CAMINHO = /^(fotos|miniaturas|registros)\/(\d{4})\/((\d{8})T(\d{6})-[0-9a-z]+)\.([0-9a-z]+)$/i;
+
+function renderAnaliseGlobal({ fase = 'parada', segmento = 0, feitas = 0, total = 0, fila2 = 0, erro = null } = {}) {
+  const aviso = document.getElementById('analise-global');
+  if (!aviso) return;
+  if (erro) {
+    aviso.hidden = false;
+    aviso.textContent = `Análise de rostos: ${erro}`;
+    return;
+  }
+  if (fase === 'parada' && segmento === 0) {
+    aviso.hidden = true;
+    return;
+  }
+  aviso.hidden = false;
+  const etapa = segmento === 2 ? 'prioridade 2' : 'prioridade 1';
+  aviso.textContent = fase === 'parada'
+    ? `Análise de rostos pausada · ${etapa} · ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} · ${fila2.toLocaleString('pt-BR')} difíceis aguardando`
+    : `Análise de rostos · ${etapa} · ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
+}
+
+analise.observar(renderAnaliseGlobal);
+analise.carregar().catch((erro) => console.error(erro));
 
 let fotos = null;
 let modoSelecao = false;

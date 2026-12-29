@@ -197,27 +197,32 @@ async function lerOrientacao(imagem, graus, pecas) {
     const saidas = await pecas.detector.run({ [pecas.detector.inputNames[0]]: new pecas.ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
     const rostos = [];
     let pequenos = 0;
+    let pistas = 0;
+    let melhorCerteza = 0;
     for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_DE_PISTA)) {
+      pistas++;
+      melhorCerteza = Math.max(melhorCerteza, rosto.certeza);
       if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) pequenos++;
       else if (rosto.certeza >= CERTEZA_MINIMA) {
         const completo = await completar(orientada, rosto, pecas, imagem, graus);
         if (completo.forca >= FORCA_MINIMA) rostos.push(completo);
       }
     }
-    return { rostos, pequenos };
+    return { rostos, pequenos, pistas, melhorCerteza };
   } finally {
     if (graus !== 0) orientada.close?.();
   }
 }
 
-async function ler(arquivo) {
+async function ler(arquivo, modo = 'resgate') {
   const pecas = await preparar();
   const imagem = await abrirImagem(arquivo);
   try {
     const original = await lerOrientacao(imagem, 0, pecas);
-    if (original.rostos.length > 0) return { largura: imagem.width, altura: imagem.height, ...original };
-    const tentativas = await Promise.all([90, 270].map((graus) => lerOrientacao(imagem, graus, pecas)));
-    const resultado = tentativas.sort((a, b) => b.rostos.length - a.rostos.length || b.pequenos - a.pequenos)[0] ?? original;
+    if (modo === 'rapido' || (original.rostos.length > 0 && original.pistas === original.rostos.length && original.pequenos === 0)) return { largura: imagem.width, altura: imagem.height, ...original };
+    const tentativas = [];
+    for (const graus of [90, 270]) tentativas.push(await lerOrientacao(imagem, graus, pecas));
+    const resultado = [original, ...tentativas].sort((a, b) => b.rostos.length - a.rostos.length || b.pistas - a.pistas || b.pequenos - a.pequenos)[0] ?? original;
     return { largura: imagem.width, altura: imagem.height, ...resultado };
   } finally {
     imagem.close();
@@ -237,7 +242,8 @@ async function lerDetalhe(arquivo) {
   try {
     const original = await lerDetalheOrientacao(imagem, 0, pecas);
     if (original.length > 0) return original;
-    const tentativas = await Promise.all([90, 270].map((graus) => lerDetalheOrientacao(imagem, graus, pecas)));
+    const tentativas = [];
+    for (const graus of [90, 270]) tentativas.push(await lerDetalheOrientacao(imagem, graus, pecas));
     return tentativas.sort((a, b) => b.length - a.length)[0] ?? original;
   } finally {
     imagem.close();
@@ -320,7 +326,7 @@ self.addEventListener('message', async ({ data }) => {
   try {
     let resultado = null;
     if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
-    else if (data.tipo === 'ler') resultado = await ler(data.arquivo);
+    else if (data.tipo === 'ler') resultado = await ler(data.arquivo, data.modo);
     else if (data.tipo === 'detalhar') resultado = await lerDetalhe(data.arquivo);
     else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
     else resultado = await recortarDe(data.arquivo, data.caixa, data.tamanho);

@@ -609,6 +609,12 @@ const HORA = { hour: '2-digit', minute: '2-digit' };
 
 function textosDaAnalise() {
   const { fase, feitas, total, baixado, ate } = analise.situacao;
+  const salvo = analise.filaPendente();
+  if (fase === 'parada' && salvo) {
+    const segmento = salvo.resumo.segmento === 2 ? '2' : '1';
+    const pendentes = segmento === '2' ? salvo.fila2.length : salvo.fila1.length;
+    return { texto: `Prioridade ${segmento}: ${pendentes.toLocaleString('pt-BR')} fotos aguardando`, detalhe: 'A fila foi preservada. Você pode retomar a análise sem perder o progresso.', acao: 'Retomar análise' };
+  }
   const faltam = acervo.semLeitura().length;
   const deTotal = `${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} fotos analisadas`;
   if (fase === 'preparando') return { texto: 'Baixando o leitor de rostos', detalhe: 'São 54 MB, só na primeira vez neste navegador.', barra: baixado, acao: 'Pausar' };
@@ -977,6 +983,7 @@ export async function aprontar() {
   if (pronta) return;
   falhou = false;
   try {
+    await analise.carregar();
     await acervo.preparar();
     await acervo.aplicarRespostas();
     pronta = true;
@@ -1039,13 +1046,18 @@ async function alternarAnalise() {
     await parou;
     return;
   }
+  const salvo = analise.filaPendente();
+  const retomar = Boolean(salvo);
   const pendentes = acervo.semLeitura();
-  if (pendentes.length === 0) await acervo.esquecerFalhas();
-  const lista = pendentes.length > 0 ? pendentes : acervo.fotosSemNome();
+  if (!retomar && pendentes.length === 0) await acervo.esquecerFalhas();
+  const lista = retomar
+    ? (salvo.resumo.segmento === 1 ? salvo.fila1 : salvo.fila2).map((sha) => acervo.fotoPorSha(sha)).filter(Boolean)
+    : pendentes.length > 0 ? pendentes : acervo.fotosSemNome();
   if (lista.length === 0) return;
-  const substituir = pendentes.length === 0;
+  const substituir = retomar ? salvo.substituir : pendentes.length === 0;
   const andamento = analise.comecar(lista, {
     ...deps,
+    todasFotos: acervo.todasFotos,
     aoAndar: () => {
       if (naRota()) desenharAnalise();
     },
@@ -1059,7 +1071,7 @@ async function alternarAnalise() {
       desenharAnalise();
       acervo.subirAnalise().catch((erro) => console.error(erro));
     },
-  });
+  }, { substituir, retomar });
   desenharAnalise();
   await andamento;
 }
