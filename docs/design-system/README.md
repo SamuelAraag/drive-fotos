@@ -90,8 +90,39 @@ Botão novo ou tipo novo entra nesta tabela e na página no mesmo PR que muda o 
 
 ## Troca de pergunta
 
-Em "É a mesma pessoa?", a resposta "Mesma pessoa" leva os dois rostos para o centro, e o segundo se
+Na folha da tela inicial, a resposta "Mesma pessoa" leva os dois rostos para o centro, e o segundo se
 desfaz no primeiro. O que saiu continua fora da tela até a próxima pergunta estar pronta, com os rostos
 já carregados. Se passar de 350 ms, ondas saem do rosto e o texto diz "Juntando os rostos...". Nas outras
 respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o texto muda. O código fica em
-`src/troca-de-duvida.js`, usado pela tela de dúvidas e pela folha da tela inicial.
+`src/troca-de-duvida.js`.
+
+## Responder por gesto
+
+Em "É a mesma pessoa?", os dois rostos ficam numa carta, que anda inteira com o dedo. Um selo mostra a
+resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os nomes para
+`pessoas/pessoas.json`.
+
+1. Para a direita é a mesma pessoa, para a esquerda são pessoas diferentes e para cima é Não sei. Os
+   botões ficam na posição do gesto e mostram a seta. As setas do teclado também respondem, e Ctrl+Z desfaz.
+2. Para cima, a resposta só vale depois de 112 px. Um movimento curto, mesmo rápido, volta ao lugar.
+3. O número de perguntas fica abaixo do título, e Desfazer fica à direita dos dois. Abaixo de 360 px,
+   Desfazer mostra só o ícone. Ele volta até dez ações, uma por toque.
+4. O resultado de cada resposta aparece na linha de dica, acima dos rostos, sem recado por cima dos botões.
+5. Título, carta e botões usam a mesma largura, de até 460 px.
+6. No celular em tela de até 700 px de altura, as miniaturas da carta somem para as respostas caberem
+   sem rolar.
+7. Quem não tem nome aparece com lápis, na classe `duvida__nomear`. Tocar no nome abre a folha "Quem é?".
+   Um nome novo, ou o de outra pessoa que já existe, responde Diferentes e segue para a próxima
+   pergunta. O nome da pessoa ao lado junta as duas. Desfazer volta o nome e a resposta de uma vez.
+8. Corrigir rostos abre em folha, na classe `corrigir`, por cima da pergunta. Fecha em Pronto, no Voltar
+   do aparelho ou arrastando o topo para baixo. No computador, é um diálogo no centro.
+9. Quando as perguntas acabam, a tela mostra um cartão de concluído, na classe `duvida__fim`: rostos de quem
+   apareceu com um selo verde, fotos que cada pessoa ganhou e total de cada resposta. "Todos os rostos já
+   foram identificados" só aparece quando ninguém está sem nome; antes disso, o título é "Tudo resolvido".
+   Os botões são Voltar para Pessoas, Desfazer última e Ver fotos. Sair e voltar mostra o mesmo
+   cartão. A contagem recomeça na próxima leva de perguntas.
+10. Se os rostos forem muito diferentes, "Mesma pessoa" abre o mesmo aviso de Juntar com outra. A carta
+    volta ao lugar enquanto o aviso está aberto. Voltar mantém a pergunta, sem gravar resposta. Juntar
+    mesmo assim grava e segue para a próxima.
+
+O código do gesto fica em `src/deslize-de-duvida.js`.

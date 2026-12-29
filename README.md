@@ -59,6 +59,7 @@ src/tela-pessoas.js            tela Pessoas
 src/marcar-rosto.js            quadro para marcar um rosto na foto
 src/folha-de-pessoas.js        pergunta em folha na tela principal
 src/troca-de-duvida.js        efeito de juntar e trocar os rostos da pergunta
+src/deslize-de-duvida.js      responder às perguntas de rosto deslizando
 src/convite-de-pessoas.js      quando a folha aparece
 src/arquivo-do-repositorio.js  guarda pequenas escolhas em um arquivo do repositório de dados
 src/respostas.js               respostas, em pessoas/respostas.json

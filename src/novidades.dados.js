@@ -1,5 +1,17 @@
 export const NOVIDADES = [
   {
+    versao: '1.31.0',
+    quando: '2026-12-29T11:00',
+    titulo: 'Responder arrastando a carta',
+    mudancas: [
+      'Em "É a mesma pessoa?", os dois rostos ficam em uma carta. Arraste para a direita se for a mesma pessoa, para a esquerda se forem diferentes e para cima se não souber. Os botões continuam na tela.',
+      'Toque em quem está sem nome para dar o nome sem sair da pergunta.',
+      'Se os rostos forem muito diferentes, o app pede para conferir antes de juntar.',
+      'Desfazer volta até dez ações.',
+      'No fim das perguntas, a tela mostra o total de respostas e quantas fotos cada pessoa ganhou.',
+    ],
+  },
+  {
     versao: '1.30.1',
     quando: '2026-12-28T20:40',
     titulo: 'Fotos carregando sem imagem quebrada',
