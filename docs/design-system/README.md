@@ -119,6 +119,7 @@ resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os 
 9. Quando as perguntas acabam, a tela mostra um cartão de concluído, na classe `duvida__fim`: rostos de quem
    apareceu com um selo verde, fotos que cada pessoa ganhou e total de cada resposta. "Todos os rostos já
    foram identificados" só aparece quando ninguém está sem nome; antes disso, o título é "Tudo resolvido".
-   Os botões são Voltar para Pessoas, Desfazer última e Ver fotos. A contagem recomeça ao sair da tela.
+   Os botões são Voltar para Pessoas, Desfazer última e Ver fotos. Sair e voltar mostra o mesmo
+   cartão. A contagem recomeça na próxima leva de perguntas.
 
 O código do gesto fica em `src/deslize-de-duvida.js`.

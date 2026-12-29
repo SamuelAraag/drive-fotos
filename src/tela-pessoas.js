@@ -39,6 +39,7 @@ let respondendo = false;
 let avisoDaDuvida = '';
 let tiradasNaFolha = 0;
 let respondidas = [];
+let encerradas = false;
 let rostosDoFim = '';
 let nomeando = null;
 let salvando = false;
@@ -487,6 +488,7 @@ function fraseDoGanho(feitas) {
 
 function desenharFim() {
   const feitas = respondidas.filter(Boolean);
+  encerradas = true;
   const pessoas = acervo.estado().pessoas.filter((pessoa) => fotosDe(pessoa) > 0);
   const faltam = pessoas.filter(({ nome }) => !nome).length;
   const ids = [...new Set([...feitas.map(({ ganhou }) => ganhou), ...feitas.map(({ batizada }) => batizada), ...feitas.map(({ quem }) => quem)])];
@@ -942,7 +944,6 @@ export function desenhar() {
   if (!mesmaParte) {
     perguntaMantida = null;
     avisoDaDuvida = '';
-    respondidas = [];
   }
   if (pessoa) desenharPessoa(pessoa);
   else papel.fechar();
@@ -1064,6 +1065,8 @@ async function guardarResposta(pergunta, resposta, nomeacao) {
     const antes = ganhou ? fotosDe(acervo.acharPessoa(ganhou)) : 0;
     await acervo.responder(uma, outra, resposta, nomeacao?.junto);
     acervo.lembrarPergunta(pergunta);
+    if (encerradas) respondidas = [];
+    encerradas = false;
     respondidas.push({ resposta, quem: uma.id, ganhou, fotos: ganhou ? fotosDe(acervo.acharPessoa(ganhou)) - antes : 0, batizada: nomeacao?.batizada ?? null });
   }
   perguntas = null;
@@ -1114,6 +1117,7 @@ async function desfazerNaDuvida() {
   await comTrava([$('duvida-desfazer'), $('duvida-fim-desfazer'), ...botoesDe('corrigir')], async () => {
     await acervo.desfazer();
     respondidas.pop();
+    encerradas = false;
     perguntas = null;
     perguntaMantida = pergunta;
     avisoDaDuvida = 'Desfeito.';
@@ -1898,6 +1902,9 @@ export async function sair() {
   clearTimeout(relogio);
   $('recado-corpo').hidden = true;
   for (const id of ['quem', 'escolha', 'diferentes', 'corrigir']) if ($(id).open) $(id).close();
+  respondidas = [];
+  encerradas = false;
+  rostosDoFim = '';
   for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'duvida-fim-rostos', 'corrigir-lista', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
