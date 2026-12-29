@@ -95,3 +95,20 @@ desfaz no primeiro. O que saiu continua fora da tela até a próxima pergunta es
 já carregados. Se passar de 350 ms, ondas saem do rosto e o texto diz "Juntando os rostos...". Nas outras
 respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o texto muda. O código fica em
 `src/troca-de-duvida.js`, usado pela tela de dúvidas e pela folha da tela inicial.
+
+## Responder por gesto (protótipo)
+
+Em "É a mesma pessoa?", um seletor no topo troca entre três versões: Atual, Cartas e Arrastar. A
+escolha fica no navegador. As respostas vão para `pessoas/respostas.json`, como na versão atual.
+
+1. Cartas: os dois rostos ficam numa carta. Para a direita é a mesma pessoa, para a esquerda são
+   pessoas diferentes e para cima é Não sei. Enquanto a carta anda, um selo mostra a resposta. Os
+   botões redondos embaixo fazem o mesmo, e as miniaturas continuam na carta.
+2. Arrastar: quem tem nome fica em cima. O rosto de baixo, arrastado até o de cima, junta os dois.
+   Jogado para o lado, marca como diferentes. Os botões de texto embaixo fazem o mesmo, e as
+   miniaturas ficam em Corrigir rostos.
+3. Nas duas, Desfazer fica no topo e as setas do teclado respondem: → mesma, ← diferentes, ↑ não sei.
+   Ctrl+Z desfaz.
+
+O código do gesto fica em `src/deslize-de-duvida.js`. Uma página com rostos de exemplo, que não
+grava nada, abre em `/docs/prototipos/duvidas/`.

@@ -435,6 +435,8 @@ export async function filaDaFolha(arvore) {
   });
 }
 
+export const podeDesfazer = () => anterior !== null;
+
 export async function desfazer() {
   if (!anterior) return;
   if (anterior.respostas) respostas.tirar(anterior.respostas);

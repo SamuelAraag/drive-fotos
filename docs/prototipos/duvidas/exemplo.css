@@ -1,0 +1,40 @@
+.exemplo__aviso {
+  margin: var(--e4) 0;
+  text-align: center;
+}
+
+.exemplo__rosto {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  color: color-mix(in srgb, var(--tom) 70%, var(--texto));
+  background: color-mix(in srgb, var(--tom) 30%, var(--trilho));
+}
+
+.exemplo__rosto .icone {
+  width: 55%;
+  height: 55%;
+  stroke-width: 1.25;
+}
+
+.duvida__tirar .exemplo__rosto {
+  border-radius: var(--e2);
+}
+
+.duvida__tirar .exemplo__rosto .icone {
+  position: static;
+  padding: 0;
+  background: none;
+  stroke-width: 1.5;
+}
+
+.exemplo__registro {
+  max-width: 720px;
+  margin: var(--e5) auto 0;
+  padding: 0 var(--e4);
+}
+
+.exemplo__registro ol {
+  margin: var(--e2) 0 0;
+  padding-left: var(--e5);
+}
