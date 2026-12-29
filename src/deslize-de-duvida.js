@@ -2,7 +2,7 @@ const INICIO_DO_ARRASTE = 8;
 const JANELA_DA_VELOCIDADE = 100;
 const VELOCIDADE_QUE_DECIDE = 0.55;
 const FRACAO_DO_LADO = 0.28;
-const FRACAO_DE_CIMA = 0.18;
+const SUBIDA_QUE_DECIDE = 112;
 const DISTANCIA_DO_ROSTO = 72;
 const FRACAO_DO_ENCONTRO = 0.6;
 const TEMPO_DA_SAIDA = 260;
@@ -151,14 +151,13 @@ function posicaoDaCarta(dx, dy) {
 function pintarSelosDaCarta(par, dx, dy) {
   const deCima = ladoDaCarta(dx, dy) === 'cima';
   const largura = par.offsetWidth * FRACAO_DO_LADO;
-  const altura = par.offsetHeight * FRACAO_DE_CIMA;
   seloDe(par, 'mesma').style.opacity = deCima ? 0 : limitar(dx / largura);
   seloDe(par, 'diferentes').style.opacity = deCima ? 0 : limitar(-dx / largura);
-  seloDe(par, 'pular').style.opacity = deCima ? limitar(-dy / altura) : 0;
+  seloDe(par, 'pular').style.opacity = deCima ? limitar(-dy / SUBIDA_QUE_DECIDE) : 0;
 }
 
-function decidirCarta(par, { dx, dy, vx, vy }) {
-  if (ladoDaCarta(dx, dy) === 'cima') return -dy > par.offsetHeight * FRACAO_DE_CIMA || vy < -VELOCIDADE_QUE_DECIDE ? 'pular' : null;
+function decidirCarta(par, { dx, dy, vx }) {
+  if (ladoDaCarta(dx, dy) === 'cima') return -dy > SUBIDA_QUE_DECIDE ? 'pular' : null;
   const largura = par.offsetWidth * FRACAO_DO_LADO;
   if (dx > largura || (dx > 0 && vx > VELOCIDADE_QUE_DECIDE)) return 'mesma';
   if (dx < -largura || (dx < 0 && vx < -VELOCIDADE_QUE_DECIDE)) return 'diferentes';
@@ -211,12 +210,12 @@ function moverRosto(par, movel, dx, dy) {
   par.querySelector('.duvida__lado--fixo').classList.toggle('duvida__lado--perto', perto);
   seloDe(par, 'mesma').style.opacity = 0;
   seloDe(par, 'diferentes').style.opacity = perto || deCima ? 0 : limitar(-dx / DISTANCIA_DO_ROSTO);
-  seloDe(par, 'pular').style.opacity = !perto && deCima ? limitar(-dy / DISTANCIA_DO_ROSTO) : 0;
+  seloDe(par, 'pular').style.opacity = !perto && deCima ? limitar(-dy / SUBIDA_QUE_DECIDE) : 0;
 }
 
-function decidirRosto({ dx, dy, vx, vy }) {
+function decidirRosto({ dx, dy, vx }) {
   if (pertoDoFixo(dx, dy)) return 'mesma';
-  if (ladoDaCarta(dx, dy) === 'cima') return -dy > DISTANCIA_DO_ROSTO || vy < -VELOCIDADE_QUE_DECIDE ? 'pular' : null;
+  if (ladoDaCarta(dx, dy) === 'cima') return -dy > SUBIDA_QUE_DECIDE ? 'pular' : null;
   if (dx > 0 && vx > VELOCIDADE_QUE_DECIDE) return 'mesma';
   if (dx < -DISTANCIA_DO_ROSTO || (dx < 0 && vx < -VELOCIDADE_QUE_DECIDE)) return 'diferentes';
   return null;

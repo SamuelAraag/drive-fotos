@@ -47,3 +47,61 @@ body {
   height: 48px;
   border-radius: 50%;
 }
+
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.exemplo__corrigir {
+  justify-self: center;
+}
+
+.corrigir {
+  width: min(100% - var(--e5), 480px);
+}
+
+.corrigir__topo {
+  margin-bottom: var(--e2);
+}
+
+.corrigir__alca {
+  display: none;
+}
+
+.corrigir__lista {
+  display: grid;
+  gap: var(--e4);
+  margin-top: var(--e4);
+}
+
+.corrigir__lista .duvida__outros {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--e2);
+  margin: var(--e2) 0 0;
+}
+
+.corrigir__aviso {
+  min-height: 1.5em;
+  margin: var(--e3) 0 0;
+}
+
+@media (max-width: 560px) {
+  .corrigir {
+    width: 100%;
+  }
+
+  .corrigir__topo {
+    margin: calc(var(--e5) * -1) calc(var(--e4) * -1) 0;
+    padding: var(--e2) var(--e4);
+    touch-action: none;
+  }
+
+  .corrigir__alca {
+    display: block;
+    width: 32px;
+    height: 4px;
+    margin: 0 auto var(--e3);
+    border-radius: var(--raio-pilula);
+    background: var(--texto-suave);
+  }
+}

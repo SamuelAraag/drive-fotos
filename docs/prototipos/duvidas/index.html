@@ -45,13 +45,7 @@
               <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
             </button>
           </div>
-          <details class="duvida__corrigir" id="duvida-corrigir" hidden>
-            <summary class="botao botao--fantasma">Corrigir rostos</summary>
-            <div class="duvida__corrigir-corpo">
-              <p class="texto-suave texto-pequeno">Toque no rosto que é de outra pessoa para tirar do grupo.</p>
-              <div class="duvida__corrigir-lista" id="duvida-corrigir-lista"></div>
-            </div>
-          </details>
+          <button type="button" class="botao botao--fantasma exemplo__corrigir" id="duvida-corrigir" aria-haspopup="dialog" hidden>Corrigir rostos</button>
           <button type="button" class="botao botao--secundario exemplo__recomecar" id="recomecar" hidden>Recomeçar</button>
         </section>
         <p class="texto-suave texto-pequeno exemplo__aviso">Protótipo com rostos de exemplo. Nada é gravado.</p>
@@ -77,6 +71,19 @@
         <button type="button" class="botao botao--fantasma" data-fechar>Cancelar</button>
       </div>
     </form>
+  </dialog>
+  <dialog class="dialogo dialogo--folha corrigir" id="corrigir" aria-labelledby="corrigir-titulo">
+    <div class="corrigir__topo" id="corrigir-topo">
+      <span class="corrigir__alca" aria-hidden="true"></span>
+      <h2 class="tela__titulo" id="corrigir-titulo" tabindex="-1">Corrigir rostos</h2>
+    </div>
+    <p class="texto-suave texto-pequeno">Toque no rosto que é de outra pessoa para tirar do grupo.</p>
+    <div class="corrigir__lista" id="corrigir-lista"></div>
+    <p class="texto-suave texto-pequeno corrigir__aviso" id="corrigir-aviso" role="status"></p>
+    <div class="dialogo__acoes">
+      <button type="button" class="botao botao--primario" data-fechar>Pronto</button>
+      <button type="button" class="botao botao--fantasma" id="corrigir-desfazer">Desfazer</button>
+    </div>
   </dialog>
   <script type="module" src="exemplo.js"></script>
 </body>

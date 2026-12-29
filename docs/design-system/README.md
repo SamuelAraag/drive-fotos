@@ -117,6 +117,9 @@ escolha fica no navegador. As respostas vão para `pessoas/respostas.json`, como
 8. Quem não tem nome aparece com lápis, na classe `duvida__nomear`. Tocar no nome abre a folha "Quem é?".
    Salvar um nome responde Diferentes e segue para a próxima pergunta. Escolher alguém que já existe
    junta as duas pessoas. Por enquanto, só na página de exemplo.
+9. Para cima, a resposta só vale depois de 112 px. Um movimento curto, mesmo rápido, volta ao lugar.
+10. Na página de exemplo, Corrigir rostos abre em folha, por cima da pergunta. Fecha em Pronto, no Voltar do
+   aparelho ou arrastando o topo para baixo. No computador, é um diálogo no centro.
 
 O código do gesto fica em `src/deslize-de-duvida.js`. Uma página com rostos de exemplo, que não
 grava nada, abre em `/docs/prototipos/duvidas/`.

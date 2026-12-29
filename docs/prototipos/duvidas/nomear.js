@@ -1,7 +1,6 @@
+import { ligarFolha } from './folha.js';
+
 const $ = (id) => document.getElementById(id);
-const celular = matchMedia('(max-width: 560px)');
-const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
-const CURVA = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const MENOR_TECLADO = 120;
 
 const semAcento = (texto) => texto.trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
@@ -13,13 +12,9 @@ export function ligarNomear({ criar, rosto, nomeDe, tomDe, conhecidas, salvar })
   let alguem = null;
   let outra = null;
   let sugeridas = [];
-  let fechando = false;
   let telaSemTeclado = { largura: 0, altura: 0 };
 
-  function animar(quadros, duracao, curva = CURVA) {
-    if (semMovimento.matches) return Promise.resolve();
-    return folha.animate(quadros, { duration: duracao, easing: curva }).finished.catch(() => {});
-  }
+  const { abrir, fechar } = ligarFolha(folha, { fechaPorFora: () => !campo.value });
 
   function acompanharTeclado() {
     if (!window.visualViewport) return;
@@ -128,20 +123,6 @@ export function ligarNomear({ criar, rosto, nomeDe, tomDe, conhecidas, salvar })
     escolher(sugeridas[proxima]);
   }
 
-  async function fechar() {
-    if (!folha.open || fechando) return;
-    fechando = true;
-    folha.dataset.fechando = 'sim';
-    try {
-      if (celular.matches) await animar([{ transform: 'none' }, { transform: 'translateY(100%)' }], 240, 'ease-in');
-      else await animar([{ opacity: 1 }, { opacity: 0, transform: 'translateY(16px)' }], 160, 'ease-in');
-    } finally {
-      delete folha.dataset.fechando;
-      folha.close();
-      fechando = false;
-    }
-  }
-
   campo.addEventListener('input', digitou);
   campo.addEventListener('keydown', andar);
   lista.addEventListener('mousedown', (evento) => evento.preventDefault());
@@ -150,17 +131,9 @@ export function ligarNomear({ criar, rosto, nomeDe, tomDe, conhecidas, salvar })
     const pessoa = sugeridas.find((sugerida) => String(sugerida.id) === id);
     if (pessoa) escolher(pessoa);
   });
-  folha.addEventListener('cancel', (evento) => {
-    evento.preventDefault();
-    fechar();
-  });
-  folha.addEventListener('click', (evento) => {
-    const fora = evento.target === folha && evento.clientY < folha.getBoundingClientRect().top;
-    if (evento.target.closest('[data-fechar]') || (fora && !campo.value)) fechar();
-  });
   $('quem-form').addEventListener('submit', async (evento) => {
     evento.preventDefault();
-    if (fechando) return;
+    if (folha.dataset.fechando) return;
     const nome = campo.value.trim();
     if (!nome) {
       mostrarErro('Escreva um nome ou apelido.');
@@ -183,9 +156,6 @@ export function ligarNomear({ criar, rosto, nomeDe, tomDe, conhecidas, salvar })
     conferir();
     desenharSugestoes('');
     acompanharTeclado();
-    folha.showModal();
-    campo.focus();
-    if (celular.matches) animar([{ transform: 'translateY(100%)' }, { transform: 'none' }], 400);
-    else animar([{ opacity: 0, transform: 'translateY(16px)' }, { opacity: 1, transform: 'none' }], 260);
+    abrir(campo);
   };
 }
