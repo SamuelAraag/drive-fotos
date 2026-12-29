@@ -12,6 +12,7 @@ const TEMPO_DA_SUPERADA = 60000;
 const CHAVE = 'pessoas';
 const CHAVE_DA_FILA = 'fila-da-folha';
 const TAMANHO_DA_FILA = 30;
+const VOLTAS_GUARDADAS = 10;
 const TIPO_DA_RESPOSTA = { mesma: 'juntar', diferentes: 'diferentes', pular: 'pular' };
 
 let deps = null;
@@ -20,7 +21,7 @@ let fotoDe = new Map();
 let leituras = new Map();
 let porId = new Map();
 let registro = registroVazio();
-let anterior = null;
+let anteriores = [];
 let preparo = null;
 let leituraDoRegistro = null;
 let porFoto = null;
@@ -224,7 +225,7 @@ async function puxar(arvore, minha = vez) {
     if (lido.novosIds.size > 0) {
       const trocados = [...lido.novosIds.keys(), ...lido.novosIds.values()];
       registro = trocarIds(registro, lido.novosIds);
-      anterior = null;
+      anteriores = [];
       await guardados.tirar(lido.leituras.map(({ sha }) => ({ sha, rostos: trocados.filter((id) => fotoDoRosto(id) === sha.slice(0, 12)).map((id) => ({ id })) })));
       aoTrocarRostos(trocados);
     }
@@ -239,7 +240,7 @@ async function puxar(arvore, minha = vez) {
     for (const [id, marca] of Object.entries(lido.estado.marcados)) marca.vetor ??= marcados[id]?.vetor ?? null;
     registro.estado = lido.estado;
     registro.pessoasLidas = lido.pessoas;
-    anterior = null;
+    anteriores = [];
     acertarMarcados();
     for (const mudanca of registro.pendentes) aplicar(mudanca);
   }
@@ -338,7 +339,7 @@ export async function mudar(...mudancas) {
   for (const mudanca of mudancas) aplicar(mudanca);
   registro.pendentes.push(...mudancas);
   registro.sujo = true;
-  anterior = copia;
+  anteriores = [...anteriores, copia].slice(-VOLTAS_GUARDADAS);
   await guardar();
   agendar();
 }
@@ -392,11 +393,11 @@ const donoDoRosto = (id) => registro.estado.pessoas.find((pessoa) => pessoa.rost
 
 export const anotarResposta = (a, b, resposta) => respostas.anotar(rostoParaGuardar(a), rostoParaGuardar(b), resposta);
 
-export async function responder(a, b, resposta) {
+export async function responder(a, b, resposta, junto = []) {
   const { chave, em } = anotarResposta(a, b, resposta);
   registro.respostasAplicadas[chave] = em;
-  await mudar({ tipo: TIPO_DA_RESPOSTA[resposta], a: a.id, b: b.id, rosto_a: a.capa?.rosto, rosto_b: b.capa?.rosto });
-  if (anterior) anterior.respostas = [chave];
+  await mudar({ tipo: TIPO_DA_RESPOSTA[resposta], a: a.id, b: b.id, rosto_a: a.capa?.rosto, rosto_b: b.capa?.rosto }, ...junto);
+  if (anteriores.length > 0) anteriores.at(-1).respostas = [chave];
 }
 
 export async function aplicarRespostas() {
@@ -412,7 +413,7 @@ export async function aplicarRespostas() {
   }
   if (novas.length === 0) return 0;
   await mudar(...novas.map(([, mudanca]) => mudanca));
-  if (anterior) anterior.respostas = novas.map(([chave]) => chave);
+  if (anteriores.length > 0) anteriores.at(-1).respostas = novas.map(([chave]) => chave);
   return novas.length;
 }
 
@@ -435,12 +436,18 @@ export async function filaDaFolha(arvore) {
   });
 }
 
+export function lembrarPergunta(pergunta) {
+  if (anteriores.length > 0) anteriores.at(-1).pergunta = pergunta;
+}
+
+export const perguntaAnterior = () => anteriores.at(-1)?.pergunta ?? null;
+
 export async function desfazer() {
+  const anterior = anteriores.pop();
   if (!anterior) return;
   if (anterior.respostas) respostas.tirar(anterior.respostas);
   registro.estado = JSON.parse(anterior.estado);
   registro.pendentes.length = Math.min(registro.pendentes.length, anterior.quantas);
-  anterior = null;
   acertarMarcados();
   juntarRostosNovos();
   registro.sujo = true;
@@ -469,7 +476,7 @@ export async function tirarFotos(shas) {
   }
   const fora = new Set(shas.map((sha) => sha.slice(0, 12)));
   logica.tirarRostos(registro.estado, (id) => fora.has(fotoDoRosto(id)), porId);
-  anterior = null;
+  anteriores = [];
   registro.sujo = true;
   await guardados.tirar([...saem, ...marcados.map(([id, { foto }]) => ({ sha: foto, rostos: [{ id }] }))]);
   await guardar();
@@ -525,7 +532,7 @@ async function gravarAgora() {
   }
   registro.pessoasLidas = prontos.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS).sha;
   registro.pendentes.splice(0, enviadas);
-  if (anterior) anterior.quantas = Math.max(0, anterior.quantas - enviadas);
+  for (const anterior of anteriores) anterior.quantas = Math.max(0, anterior.quantas - enviadas);
   await guardar();
 }
 
@@ -565,7 +572,7 @@ export async function limpar() {
   leituras = new Map();
   porId = new Map();
   registro = registroVazio();
-  anterior = null;
+  anteriores = [];
   superada = null;
   preparo = null;
   leituraDoRegistro = null;

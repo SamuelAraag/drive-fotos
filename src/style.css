@@ -3508,7 +3508,6 @@ body.modo-selecao .dia__selecao {
 }
 
 .duvida__par[hidden],
-.duvida__acoes[hidden],
 .duvida > p:empty {
   display: none;
 }
@@ -3687,7 +3686,398 @@ body.modo-selecao .dia__selecao {
   }
 }
 
-.duvida__acoes,
+.duvida__versoes {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  gap: var(--e1);
+  width: 100%;
+  max-width: 460px;
+  margin: 0 auto;
+  padding: var(--e1);
+  border-radius: var(--raio-pilula);
+  background: var(--superficie);
+}
+
+.duvida__versoes .botao[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--azul) 20%, var(--fundo));
+  color: var(--foco);
+}
+
+.duvida__botoes[hidden] {
+  display: none;
+}
+
+.pessoas__parte:has(> .duvida--cartas),
+.pessoas__parte:has(> .duvida--arrastar) {
+  margin-inline: calc(var(--margem) * -1);
+  padding-inline: var(--margem);
+  overflow-x: clip;
+}
+
+.duvida--cartas,
+.duvida--arrastar {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 460px;
+  padding: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.duvida--cartas .duvida__topo,
+.duvida--arrastar .duvida__topo {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 var(--e3);
+}
+
+.duvida--cartas .duvida__topo .botao,
+.duvida--arrastar .duvida__topo .botao {
+  grid-area: 1 / 2 / span 2;
+  margin-right: calc(var(--e3) * -1);
+}
+
+.duvida__par[data-versao='cartas'],
+.duvida__par[data-versao='arrastar'] {
+  position: relative;
+  width: 100%;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.duvida__par[data-versao='cartas'] img,
+.duvida__par[data-versao='arrastar'] img {
+  -webkit-user-drag: none;
+}
+
+.duvida--cartas .duvida__nome,
+.duvida--arrastar .duvida__par .duvida__nome {
+  margin-top: var(--e2);
+}
+
+.duvida--cartas .duvida__nomear,
+.duvida--arrastar .duvida__par .duvida__nomear {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  margin: -2px 0 -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--e2);
+  background: none;
+  color: var(--foco);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.duvida__nomear .icone {
+  width: 16px;
+  height: 16px;
+}
+
+.duvida__nomear:active {
+  color: var(--texto);
+}
+
+.duvida--cartas .duvida__par {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e4);
+  padding: var(--e4);
+  border-radius: var(--e5);
+  background: var(--superficie);
+  box-shadow: var(--sombra-do-pe);
+  cursor: grab;
+  touch-action: none;
+}
+
+.duvida--cartas .duvida__par.arrastando {
+  cursor: grabbing;
+}
+
+.duvida__amostras {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--e1);
+  margin-top: var(--e1);
+}
+
+.duvida__amostras > * {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: var(--e2);
+}
+
+.duvida__selo {
+  position: absolute;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--e1);
+  padding: var(--e1) var(--e3);
+  border: 2px solid currentColor;
+  border-radius: var(--raio-pilula);
+  background: color-mix(in srgb, var(--fundo) 85%, transparent);
+  font-weight: 700;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.duvida__selo--mesma {
+  top: var(--e5);
+  left: var(--e5);
+  color: var(--sucesso);
+  transform: rotate(-8deg);
+}
+
+.duvida__selo--diferentes {
+  top: var(--e5);
+  right: var(--e5);
+  color: var(--erro);
+  transform: rotate(8deg);
+}
+
+.duvida__selo--pular {
+  top: 30%;
+  left: 50%;
+  color: var(--texto);
+  transform: translateX(-50%);
+}
+
+.duvida__botoes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--e2);
+}
+
+.duvida__botoes .botao {
+  min-height: 48px;
+  padding-inline: var(--e2);
+}
+
+.duvida__botoes .botao--fantasma {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding-inline: var(--e4);
+}
+
+.duvida--arrastar .duvida__par {
+  grid-template-columns: minmax(0, 1fr) var(--e5) minmax(0, 1fr);
+  gap: var(--e2);
+}
+
+.duvida--arrastar .duvida__par > .duvida__lado:last-child {
+  grid-column: 3;
+}
+
+.duvida--arrastar .duvida__capa {
+  transition: box-shadow var(--rapido), outline-color var(--rapido);
+}
+
+.duvida__lado--fixo .duvida__capa {
+  outline: 2px dashed transparent;
+  outline-offset: 4px;
+}
+
+.duvida__lado--movel {
+  z-index: 1;
+}
+
+.duvida__lado--movel .duvida__capa {
+  box-shadow: var(--sombra-do-pe);
+  cursor: grab;
+  touch-action: none;
+}
+
+.duvida__lado--movel.arrastando {
+  z-index: 3;
+}
+
+.duvida__lado--movel.arrastando .duvida__capa {
+  cursor: grabbing;
+}
+
+.duvida__lado--movel p,
+.duvida__lado--movel .duvida__nomear {
+  transition: opacity var(--rapido);
+}
+
+.duvida__lado--movel.arrastando .duvida__nomear,
+.duvida__lado--movel.arrastando p {
+  opacity: 0;
+}
+
+.duvida__par:has(.arrastando) .duvida__lado--fixo .duvida__capa {
+  outline-color: var(--foco);
+}
+
+.duvida__par .duvida__lado--perto .duvida__capa,
+.duvida__par:has(.arrastando) .duvida__lado--perto .duvida__capa {
+  outline-color: transparent;
+  box-shadow: 0 0 0 4px var(--sucesso);
+}
+
+.duvida__seta {
+  display: grid;
+  place-items: center;
+  align-self: start;
+  height: calc((min(100vw - var(--margem) * 2, 460px) - var(--e5) - var(--e2) * 2) / 2);
+  color: var(--texto-suave);
+}
+
+.duvida__seta .icone {
+  width: 24px;
+  height: 24px;
+}
+
+.duvida--arrastar .duvida__selo {
+  top: var(--e3);
+  right: auto;
+  bottom: auto;
+  left: 50%;
+  padding-inline: var(--e2);
+  font-size: var(--fonte-pequena);
+  transform: translateX(-50%);
+}
+
+.duvida--arrastar .duvida__selo--diferentes {
+  right: var(--e2);
+  left: auto;
+  transform: none;
+}
+
+.duvida__corrigir {
+  justify-self: center;
+}
+
+html:has(#corrigir[open]) {
+  overflow: hidden;
+}
+
+.corrigir {
+  width: min(100% - var(--e5), 480px);
+}
+
+.corrigir__topo {
+  margin-bottom: var(--e2);
+}
+
+.corrigir__alca {
+  display: none;
+}
+
+.corrigir__lista {
+  display: grid;
+  gap: var(--e4);
+  margin-top: var(--e4);
+}
+
+.corrigir__lista .duvida__outros {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--e2);
+  margin: var(--e2) 0 0;
+}
+
+.corrigir__aviso {
+  min-height: 1.5em;
+  margin: var(--e3) 0 0;
+}
+
+@media (max-width: 560px) {
+  .corrigir {
+    width: 100%;
+  }
+
+  .corrigir__topo {
+    margin: calc(var(--e5) * -1) calc(var(--e4) * -1) 0;
+    padding: var(--e2) var(--e4);
+    touch-action: none;
+  }
+
+  .corrigir__alca {
+    display: block;
+    width: 32px;
+    height: 4px;
+    margin: 0 auto var(--e3);
+    border-radius: var(--raio-pilula);
+    background: var(--texto-suave);
+  }
+}
+
+@media (max-width: 560px) {
+  #tela-pessoas:has(> #pessoas-duvidas:not([hidden])) {
+    padding-top: 0;
+  }
+
+  .pessoas__parte:has(> .duvida__versoes:not([hidden])) {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: var(--e2);
+  }
+
+  .pessoas__parte > .duvida {
+    grid-column: 1 / -1;
+  }
+
+  .duvida__versoes .botao {
+    padding-inline: var(--e2);
+  }
+}
+
+@media (max-width: 560px) and (max-height: 700px) {
+  .duvida--cartas,
+  .duvida--arrastar {
+    gap: var(--e3);
+  }
+
+  .duvida__amostras {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) and (max-height: 620px) {
+  body:has(#pessoas-duvidas:not([hidden])) {
+    padding-top: calc(var(--e2) + env(safe-area-inset-top));
+  }
+  .duvida--cartas .duvida__capa {
+    aspect-ratio: 5 / 4;
+    object-fit: cover;
+  }
+}
+
+@media (max-width: 359px) {
+  .duvida__desfazer-texto {
+    display: none;
+  }
+
+  .duvida__topo .botao {
+    min-width: 44px;
+  }
+
+  .duvida__botoes .icone,
+  .duvida--arrastar .duvida__selo .icone {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .duvida--arrastar .duvida__capa,
+  .duvida__lado--movel .duvida__nomear,
+  .duvida__lado--movel p {
+    transition: none;
+  }
+}
+
 .pessoa__acoes {
   display: flex;
   flex-wrap: wrap;
@@ -4411,21 +4801,6 @@ body.modo-selecao .dia__selecao {
 
   .pessoa__acoes .botao--primario {
     flex-basis: 100%;
-  }
-
-  .duvida__acoes {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    width: 100%;
-  }
-
-  .duvida__acoes .botao {
-    padding-inline: var(--e3);
-    white-space: nowrap;
-  }
-
-  .duvida__acoes .botao--primario {
-    grid-column: 1 / -1;
   }
 }
 

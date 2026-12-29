@@ -176,19 +176,37 @@
           <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
           Pessoas
         </a>
-        <section class="duvida" aria-labelledby="duvida-titulo">
+        <div class="duvida__versoes" id="duvida-versoes" role="group" aria-label="Versão da tela">
+          <button type="button" class="botao botao--fantasma" data-versao="cartas" aria-pressed="false">Cartas</button>
+          <button type="button" class="botao botao--fantasma" data-versao="arrastar" aria-pressed="false">Arrastar</button>
+        </div>
+        <section class="duvida" id="duvida" aria-labelledby="duvida-titulo">
           <div class="duvida__topo">
             <h2 class="tela__titulo" id="duvida-titulo" tabindex="-1">É a mesma pessoa?</h2>
-            <p class="texto-suave texto-pequeno" id="duvida-conta" role="status"></p>
+            <p class="texto-suave texto-pequeno" id="duvida-conta"></p>
+            <button type="button" class="botao botao--fantasma" id="duvida-desfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" hidden>
+              <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+              <span class="duvida__desfazer-texto">Desfazer</span>
+            </button>
           </div>
+          <p class="texto-suave texto-pequeno" id="duvida-dica" role="status"></p>
           <div class="duvida__par" id="duvida-par"></div>
-          <p class="texto-suave texto-pequeno" id="duvida-ajuda"></p>
           <p class="texto-suave texto-pequeno" id="duvida-nota"></p>
-          <div class="duvida__acoes" id="duvida-acoes">
-            <button type="button" class="botao botao--fantasma" data-resposta="pular">Não sei</button>
-            <button type="button" class="botao botao--secundario" data-resposta="diferentes">Pessoas diferentes</button>
-            <button type="button" class="botao botao--primario" data-resposta="mesma">Mesma pessoa</button>
+          <div class="duvida__botoes" id="duvida-botoes" hidden>
+            <button type="button" class="botao botao--fantasma" data-resposta="pular" title="Não sei (↑)">
+              <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 7-7 7 7" /><path d="M12 19V5" /></svg>
+              Não sei
+            </button>
+            <button type="button" class="botao botao--secundario" data-resposta="diferentes" title="Pessoas diferentes (←)">
+              <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7" /><path d="M19 12H5" /></svg>
+              Diferentes
+            </button>
+            <button type="button" class="botao botao--primario" data-resposta="mesma" title="Mesma pessoa (→)">
+              Mesma pessoa
+              <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /><path d="m12 5 7 7-7 7" /></svg>
+            </button>
           </div>
+          <button type="button" class="botao botao--fantasma duvida__corrigir" id="duvida-corrigir" aria-haspopup="dialog" hidden>Corrigir rostos</button>
         </section>
       </div>
 
@@ -338,6 +356,20 @@
         <button type="button" class="botao botao--fantasma" data-fechar>Cancelar</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="dialogo dialogo--folha corrigir" id="corrigir" aria-labelledby="corrigir-titulo">
+    <div class="corrigir__topo" id="corrigir-topo">
+      <span class="corrigir__alca" aria-hidden="true"></span>
+      <h2 class="tela__titulo" id="corrigir-titulo" tabindex="-1">Corrigir rostos</h2>
+    </div>
+    <p class="texto-suave texto-pequeno">Toque no rosto que é de outra pessoa para tirar do grupo.</p>
+    <div class="corrigir__lista" id="corrigir-lista"></div>
+    <p class="texto-suave texto-pequeno corrigir__aviso" id="corrigir-aviso" role="status"></p>
+    <div class="dialogo__acoes">
+      <button type="button" class="botao botao--primario" data-fechar>Pronto</button>
+      <button type="button" class="botao botao--fantasma" id="corrigir-desfazer">Desfazer</button>
+    </div>
   </dialog>
 
   <dialog class="dialogo marcar" id="marcar" aria-labelledby="marcar-titulo" aria-describedby="marcar-ajuda">
