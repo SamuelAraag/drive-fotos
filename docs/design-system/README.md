@@ -1,0 +1,128 @@
+# Design system do Drive Fotos
+
+Referência visual do app. Comece por aqui antes de criar ou mudar um botão. Para ver, rode o app
+localmente e abra `/docs/design-system/`.
+
+A página compara o antes e o depois da tela de uma pessoa. O Depois usa `src/style.css`, então
+acompanha o app. O Antes é uma cópia do CSS antigo, em `antes.css`.
+
+## Botões
+
+| Tipo | Classe | Quando usar |
+| --- | --- | --- |
+| Principal | `botao--primario` | A ação mais importante. No máximo um por tela |
+| Apoio | `botao--secundario` | Ações que ajudam, com ícone quando facilita reconhecer |
+| Navegação | `botao--fantasma` | Voltar, atualizar, cancelar e abrir menus |
+| Só ícone | `botao--fantasma botao--so-icone` | Lápis e três pontos. Exige `aria-label` e `title` |
+| Perigo | `botao--perigo` | Só para apagar e sair |
+
+## Posição
+
+1. Na tela, as ações ficam à direita, com a principal depois das de apoio.
+2. Os três pontos ficam na ponta direita, depois da principal.
+3. Em diálogo e folha, a principal fica à esquerda e Cancelar à direita.
+4. No celular, Atualizar e Mais mostram só o ícone (`botao--encolhe`).
+
+## Folha no celular
+
+Até 560 px de largura, uma ação abre em folha: sobe da base, ocupa a largura toda e acompanha o
+teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão.
+
+| Peça | Classe | Onde já vale |
+| --- | --- | --- |
+| Diálogo | `dialogo dialogo--folha` | Nome, trocar rosto, juntar, aviso de rostos diferentes, separar e papel de parede, na página da pessoa |
+| Menu | `mais mais--folha` | Três pontos e papel de parede, na página da pessoa |
+
+As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
+
+## Aviso
+
+A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de uma ação que costuma ser engano.
+
+1. O sinal de atenção vem no topo, em âmbar (`--atencao`), acima do título. Tudo fica centralizado.
+2. O texto é uma frase curta com o motivo. O que a imagem já mostra não vira texto.
+3. O botão principal é o seguro, à esquerda, e recebe o foco. Seguir mesmo assim fica à direita, só com
+   borda, para parecer botão sem chamar mais que o seguro.
+4. Usa `role="alertdialog"`. Hoje vale para juntar rostos muito diferentes, com o sinal de diferente entre os dois.
+
+## Entrada das telas
+
+1. Toda tela entra em 200 ms, com opacidade e subindo 12 px. Não há ícone girando nessa troca.
+2. A foto que ainda não carregou mostra um bloco com a classe `brilho`. A foto entra com opacidade.
+   Quando a `img` já está na tela antes do arquivo, ela usa a classe `miniatura` e as funções de
+   `src/imagem.js`. O endereço só entra depois que o arquivo abre. Se falhar, fica o quadro tracejado.
+3. Da foto aberta para a página da pessoa, o rosto tocado cresce no centro até quase encher a tela,
+   enquanto a foto desfoca e escurece até o preto. A troca de tela acontece no escuro. Depois o preto
+   sai e o rosto vai para o lugar dele no topo. Leva cerca de 1,4 s. O rosto grande é recortado da
+   foto original. Os quatro primeiros são preparados com a foto aberta, menos na economia de dados.
+4. Com movimento reduzido, nada disso anima.
+
+## Papel de parede
+
+A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.
+
+1. Voltar fica à esquerda e Papel de parede à direita, por cima da foto, com fundo escuro para
+   dar leitura em qualquer imagem.
+2. O rosto da pessoa entra um pouco na faixa, sem moldura em volta, e a base da foto fica reta. Nome e ações ficam sempre abaixo dela.
+3. O ajuste de posição acontece na própria faixa, com arraste, botões ou setas do teclado.
+4. Remover não pede confirmação, porque o recado tem Desfazer.
+5. Sem papel de parede escolhido, a faixa usa a foto do rosto e acompanha a troca de rosto. Esse padrão
+   não é gravado e não mostra Remover.
+
+## Pessoa principal
+
+A classe `coroa` põe o selo no canto do rosto. Na lista, use também `coroa--cartao`.
+
+1. Só uma pessoa tem o selo. Marcar outra passa o selo para ela, com Desfazer.
+2. Na página da pessoa, "Pessoa principal" aparece escrito abaixo do nome. A coroa sozinha só vale na lista.
+3. Enquanto ninguém tem o selo, a página de quem tem nome mostra Marcar como principal. Depois, a troca
+   fica nos três pontos.
+4. O campo `principal` fica em `pessoas/pessoas.json`, no repositório das fotos.
+
+## Ícones
+
+Os ícones vêm do Lucide, copiados como SVG no HTML, com a classe `icone`. O de juntar pessoas foi
+desenhado para o app, no mesmo traço. A licença está em `lucide-licenca.txt`.
+
+## Como manter
+
+Botão novo ou tipo novo entra nesta tabela e na página no mesmo PR que muda o app.
+
+## Troca de pergunta
+
+Na folha da tela inicial, a resposta "Mesma pessoa" leva os dois rostos para o centro, e o segundo se
+desfaz no primeiro. O que saiu continua fora da tela até a próxima pergunta estar pronta, com os rostos
+já carregados. Se passar de 350 ms, ondas saem do rosto e o texto diz "Juntando os rostos...". Nas outras
+respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o texto muda. O código fica em
+`src/troca-de-duvida.js`.
+
+## Responder por gesto
+
+Em "É a mesma pessoa?", os dois rostos ficam numa carta, que anda inteira com o dedo. Um selo mostra a
+resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os nomes para
+`pessoas/pessoas.json`.
+
+1. Para a direita é a mesma pessoa, para a esquerda são pessoas diferentes e para cima é Não sei. Os
+   botões ficam na posição do gesto e mostram a seta. As setas do teclado também respondem, e Ctrl+Z desfaz.
+2. Para cima, a resposta só vale depois de 112 px. Um movimento curto, mesmo rápido, volta ao lugar.
+3. O número de perguntas fica abaixo do título, e Desfazer fica à direita dos dois. Abaixo de 360 px,
+   Desfazer mostra só o ícone. Ele volta até dez ações, uma por toque.
+4. O resultado de cada resposta aparece na linha de dica, acima dos rostos, sem recado por cima dos botões.
+5. Título, carta e botões usam a mesma largura, de até 460 px.
+6. No celular em tela de até 700 px de altura, as miniaturas da carta somem para as respostas caberem
+   sem rolar.
+7. Quem não tem nome aparece com lápis, na classe `duvida__nomear`. Tocar no nome abre a folha "Quem é?".
+   Um nome novo, ou o de outra pessoa que já existe, responde Diferentes e segue para a próxima
+   pergunta. O nome da pessoa ao lado junta as duas. Desfazer volta o nome e a resposta de uma vez.
+8. Corrigir rostos abre em folha, na classe `corrigir`, por cima da pergunta. Fecha em Pronto, no Voltar
+   do aparelho ou arrastando o topo para baixo. No computador, é um diálogo no centro.
+9. Quando as perguntas acabam, a tela mostra um cartão de concluído, na classe `duvida__fim`: rostos de quem
+   apareceu com um selo verde, fotos que cada pessoa ganhou e total de cada resposta. "Todos os rostos já
+   foram identificados" só aparece quando ninguém está sem nome; antes disso, o título é "Tudo resolvido".
+   Os botões são Voltar para Pessoas, Desfazer última e Ver fotos. Sair e voltar mostra o mesmo
+   cartão. A contagem recomeça na próxima leva de perguntas.
+10. Se os rostos forem muito diferentes, "Mesma pessoa" abre o mesmo aviso de Juntar com outra. A carta
+    volta ao lugar enquanto o aviso está aberto. Voltar mantém a pergunta, sem gravar resposta. Juntar
+    mesmo assim grava e segue para a próxima.
+
+O código do gesto fica em `src/deslize-de-duvida.js`.

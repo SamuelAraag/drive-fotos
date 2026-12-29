@@ -103,6 +103,15 @@ function cabecalhos(extras) {
   };
 }
 
+export const cota = { restante: null, volta: 0 };
+
+function anotarCota(resposta) {
+  const restante = resposta.headers.get('x-ratelimit-remaining');
+  if (restante === null) return;
+  cota.restante = Number(restante);
+  cota.volta = Number(resposta.headers.get('x-ratelimit-reset')) * 1000;
+}
+
 async function requisitar(caminho, opcoes = {}) {
   let resposta;
   try {
@@ -116,6 +125,7 @@ async function requisitar(caminho, opcoes = {}) {
     throw new ErroGitHub('rede', ERRO_DE_REDE);
   }
 
+  anotarCota(resposta);
   if (resposta.ok) return resposta;
   throw erroDaResposta(resposta.status, (nome) => resposta.headers.get(nome));
 }

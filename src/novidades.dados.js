@@ -1,5 +1,135 @@
 export const NOVIDADES = [
   {
+    versao: '1.31.0',
+    quando: '2026-12-29T11:00',
+    titulo: 'Responder arrastando a carta',
+    mudancas: [
+      'Em "É a mesma pessoa?", os dois rostos ficam em uma carta. Arraste para a direita se for a mesma pessoa, para a esquerda se forem diferentes e para cima se não souber. Os botões continuam na tela.',
+      'Toque em quem está sem nome para dar o nome sem sair da pergunta.',
+      'Se os rostos forem muito diferentes, o app pede para conferir antes de juntar.',
+      'Desfazer volta até dez ações.',
+      'No fim das perguntas, a tela mostra o total de respostas e quantas fotos cada pessoa ganhou.',
+    ],
+  },
+  {
+    versao: '1.30.1',
+    quando: '2026-12-28T20:40',
+    titulo: 'Fotos carregando sem imagem quebrada',
+    mudancas: [
+      'Em Pessoas e em Fotos sem data, cada foto que ainda não chegou mostra um bloco com brilho. Antes aparecia uma moldura de imagem quebrada.',
+      'Se uma miniatura não abrir, o lugar dela fica com uma borda tracejada.',
+    ],
+  },
+  {
+    versao: '1.30.0',
+    quando: '2026-12-28T20:29',
+    titulo: 'Menos perguntas e um aviso ao juntar',
+    mudancas: [
+      'O app só pergunta "É a mesma pessoa?" quando uma das duas já tem nome. Ao dar nome a mais alguém, podem vir outras perguntas.',
+      'Ao tocar em Mesma pessoa, os dois rostos se juntam no centro da tela antes da próxima pergunta.',
+      'Se você for juntar duas pessoas com rostos muito diferentes, o app mostra os dois e pede para conferir antes.',
+    ],
+  },
+  {
+    versao: '1.29.1',
+    quando: '2026-12-28T19:27',
+    titulo: 'Fotos sem ninguém também ficam prontas',
+    mudancas: [
+      'Quando a análise termina ou é pausada, as fotos sem rosto também ficam guardadas na hora. Os outros aparelhos não pedem para ler essas fotos de novo.',
+    ],
+  },
+  {
+    versao: '1.29.0',
+    quando: '2026-12-28T16:14',
+    titulo: 'Pessoas prontas em todos os aparelhos',
+    mudancas: [
+      'A análise dos rostos agora fica guardada no seu repositório privado. Os outros aparelhos recebem tudo pronto, sem ler as fotos de novo.',
+      'Quem já analisou só precisa abrir Pessoas uma vez no navegador em que fez a análise e esperar cerca de um minuto.',
+      'Se a análise ainda não chegou, o aviso em Pessoas explica o que fazer.',
+    ],
+  },
+  {
+    versao: '1.28.0',
+    quando: '2026-12-28T13:54',
+    titulo: 'Juntar com outra começa pela busca',
+    mudancas: [
+      'Juntar com outra abre com o cursor no campo de busca. É só digitar o nome.',
+      'Nos três pontos da página da pessoa, Marcar como pessoa principal vem depois de Separar rostos.',
+    ],
+  },
+  {
+    versao: '1.27.0',
+    quando: '2026-12-28T11:15',
+    titulo: 'Quantidade de fotos em Falta dar nome',
+    mudancas: [
+      'Em Falta dar nome, cada pessoa mostra em quantas fotos aparece. Antes, a etiqueta dizia Sem nome.',
+      'Quem aparece em mais fotos continua no começo da lista.',
+    ],
+  },
+  {
+    versao: '1.26.0',
+    quando: '2026-12-28T11:10',
+    titulo: 'Pessoa principal',
+    mudancas: [
+      'Em Pessoas, dá para marcar quem é a pessoa principal das fotos. Uma coroa aparece no rosto, na página da pessoa e na lista.',
+      'O selo fica com uma pessoa por vez e aparece igual no computador e no celular. Para tirar ou passar para outra, use os três pontos.',
+      'No celular, o nome e os três pontos da página da pessoa agora ficam alinhados ao alto do rosto.',
+      'Na janela privada do Safari, os rostos aparecem mesmo quando o navegador não deixa guardar a imagem.',
+    ],
+  },
+  {
+    versao: '1.25.0',
+    quando: '2026-12-28T08:30',
+    titulo: 'Tela Pessoas mais leve',
+    mudancas: [
+      'Em Falta dar nome, as pessoas carregam aos poucos, conforme você rola a tela.',
+      'Os rostos que apareceram em uma foto só começam fechados e só carregam quando você abre a lista.',
+      'Em Juntar com outra, quem já tem nome aparece primeiro.',
+      'Em É a mesma pessoa?, dá para tirar um rosto pequeno que entrou no grupo errado antes de responder.',
+    ],
+  },
+  {
+    versao: '1.24.0',
+    quando: '2026-12-28T08:00',
+    titulo: 'Juntar várias pessoas',
+    mudancas: [
+      'Em Juntar com outra, dá para marcar mais de uma pessoa e juntar todas de uma vez. O app mostra qual nome fica antes de juntar, e Desfazer separa todas de novo.',
+      'A mesma janela tem um campo para procurar pelo nome. Quem você já marcou continua marcado quando a busca muda.',
+    ],
+  },
+  {
+    versao: '1.23.0',
+    quando: '2026-12-27T20:00',
+    titulo: 'Pessoas',
+    mudancas: [
+      'O menu Mais tem a tela Pessoas. Ela reúne as fotos em que a mesma pessoa aparece.',
+      'Analisar agora procura os rostos nas fotos. A leitura acontece no navegador, dá para pausar, e ela continua de onde parou.',
+      'Em foto de grupo, quando os rostos ficam pequenos na miniatura, o app lê a foto original para achar todo mundo que der.',
+      'Quem ainda não tem nome aparece como Pessoa 1, Pessoa 2 e assim por diante. Ao escrever um nome que já existe, o app completa e junta as duas.',
+      'Quando fica em dúvida, o app mostra dois rostos e pergunta se é a mesma pessoa. De vez em quando a pergunta também aparece na tela principal.',
+      'Os botões mudaram: azul cheio para a ação principal, azul suave para as de apoio e sem fundo para voltar e cancelar. Muitos ganharam ícone.',
+      'Em cada pessoa, o lápis ao lado do nome edita, e os três pontos guardam Separar rostos e Não é uma pessoa. No celular, o menu Mais virou só o ícone.',
+      'No celular, editar nome, trocar rosto, juntar e separar abrem em uma folha que sobe da parte de baixo da tela.',
+      'As telas entram com um movimento curto, e as fotos que ainda não carregaram mostram um bloco com brilho.',
+      'Pergunta respondida não volta. As respostas ficam guardadas no repositório das fotos.',
+      'Cada pessoa pode ter um papel de parede no topo da página. Ele começa com a foto do rosto. Você pode escolher outra e ajustar a posição, e ele aparece igual no computador e no celular.',
+      'Em cada pessoa dá para trocar o rosto, separar rostos, juntar com outra e ver as fotos por ano, com a idade.',
+      'A foto aberta mostra quem está nela. Tocar em um nome abre as fotos daquela pessoa, e o rosto cresce na tela antes de ir para o topo da página.',
+      'Se o app não achou um rosto, o botão de mais na foto aberta deixa marcar esse rosto e dizer quem é.',
+      'O que você faz em Pessoas fica guardado junto das fotos: nomes, rostos trocados, quem você juntou ou separou. Em outro computador ou celular, tudo aparece pronto.',
+    ],
+  },
+  {
+    versao: '1.22.0',
+    quando: '2026-12-17T11:00',
+    titulo: 'Backup pela Fototeca do celular',
+    mudancas: [
+      'No celular, a página de backup tem o botão Escolher da Fototeca. Ele abre a Fototeca e aceita várias fotos de uma vez.',
+      'O iPhone converte as fotos para JPEG antes de enviar, como no envio da tela inicial.',
+      'As fotos passam pelo mesmo resumo do backup de uma pasta, com a conferência de repetidas e a retomada se o envio parar.',
+    ],
+  },
+  {
     versao: '1.21.1',
     quando: '2026-12-17T10:00',
     titulo: 'A tela inicial não conta mais as fotos sem data',

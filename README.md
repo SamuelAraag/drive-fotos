@@ -54,7 +54,32 @@ src/foto.js      id, miniatura e registro de cada foto
 src/armazem.js   o que fica guardado no aparelho, para abrir sem esperar a rede
 src/ui.js        telas
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
+
+src/tela-pessoas.js            tela Pessoas
+src/marcar-rosto.js            quadro para marcar um rosto na foto
+src/folha-de-pessoas.js        pergunta em folha na tela principal
+src/troca-de-duvida.js        efeito de juntar e trocar os rostos da pergunta
+src/deslize-de-duvida.js      responder às perguntas de rosto deslizando
+src/convite-de-pessoas.js      quando a folha aparece
+src/arquivo-do-repositorio.js  guarda pequenas escolhas em um arquivo do repositório de dados
+src/respostas.js               respostas, em pessoas/respostas.json
+src/papeis-de-parede.js        papéis de parede, em pessoas/papeis-de-parede.json
+src/papel-de-parede.js         faixa do papel de parede na página da pessoa
+src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
+src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
+src/pessoas-arquivos.js        formato dos arquivos de pessoas
+src/rostos-guardados.js        rostos guardados no navegador
+src/analise-de-rostos.js       fila da análise, com pausa e espera
+src/leitor-de-rostos.js        conversa com o trabalhador
+src/trabalhador-de-rostos.js   acha e descreve os rostos, fora da tela
+src/rosto.js                   contas da detecção e da comparação
 ```
+
+## Design system
+
+O design system sai de `docs/design-system/README.md`: botões, posições, folhas no celular e ícones.
+Mudou o app, atualiza lá no mesmo PR. Com o app rodando
+localmente, a página com exemplos abre em `http://localhost:8000/docs/design-system/`.
 
 ## Estado
 
