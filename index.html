@@ -177,7 +177,7 @@
           Pessoas
         </a>
         <section class="duvida duvida--cartas" id="duvida" aria-labelledby="duvida-titulo">
-          <div class="duvida__topo">
+          <div class="duvida__topo" id="duvida-topo">
             <h2 class="tela__titulo" id="duvida-titulo" tabindex="-1">É a mesma pessoa?</h2>
             <p class="texto-suave texto-pequeno" id="duvida-conta"></p>
             <button type="button" class="botao botao--fantasma" id="duvida-desfazer" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" hidden>
@@ -203,11 +203,22 @@
             </button>
           </div>
           <div class="duvida__fim" id="duvida-fim" hidden>
-            <div class="duvida__fim-rostos" id="duvida-fim-rostos" hidden></div>
+            <div class="duvida__fim-topo">
+              <div class="duvida__fim-rostos" id="duvida-fim-rostos" hidden></div>
+              <span class="duvida__fim-selo" id="duvida-fim-selo" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24"><path pathLength="1" d="M20 6 9 17l-5-5" /></svg></span>
+            </div>
+            <h2 class="duvida__fim-titulo" id="duvida-fim-titulo" tabindex="-1"></h2>
             <p class="duvida__fim-ganho" id="duvida-fim-ganho"></p>
             <dl class="duvida__placar" id="duvida-placar" hidden></dl>
             <p class="texto-suave" id="duvida-fim-proximo"></p>
-            <button type="button" class="botao botao--primario" id="duvida-fim-ir"></button>
+            <div class="duvida__fim-acoes">
+              <a class="botao botao--primario" href="#pessoas">Voltar para Pessoas</a>
+              <button type="button" class="botao botao--fantasma" id="duvida-fim-desfazer" title="Desfazer (Ctrl+Z)">
+                <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
+                Desfazer última
+              </button>
+              <a class="botao botao--fantasma" href="#">Ver fotos</a>
+            </div>
           </div>
           <button type="button" class="botao botao--fantasma duvida__corrigir" id="duvida-corrigir" aria-haspopup="dialog" hidden>Corrigir rostos</button>
         </section>

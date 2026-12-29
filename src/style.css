@@ -3878,9 +3878,52 @@ body.modo-selecao .dia__selecao {
   margin-left: calc(var(--e4) * -1);
 }
 
+.duvida__fim-topo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.duvida__fim-topo:not(:has(> :not([hidden]))) {
+  display: none;
+}
+
+.duvida__fim-selo {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border: 3px solid var(--superficie);
+  border-radius: 50%;
+  background: var(--sucesso);
+  color: var(--fundo);
+}
+
+.duvida__fim-rostos:not([hidden]) + .duvida__fim-selo {
+  position: relative;
+  margin-left: calc(var(--e4) * -1);
+}
+
+.duvida__fim-selo .icone {
+  width: 36px;
+  height: 36px;
+  stroke-width: 3;
+}
+
+.duvida__fim-titulo {
+  font-size: 1.5rem;
+  line-height: 1.25;
+  text-wrap: balance;
+}
+
+.duvida__fim-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--e2);
+  width: 100%;
+}
+
 .duvida__fim-ganho {
-  font-size: var(--fonte-titulo);
-  font-weight: 600;
   text-wrap: balance;
   overflow-wrap: anywhere;
 }
@@ -3907,9 +3950,15 @@ body.modo-selecao .dia__selecao {
   font-variant-numeric: tabular-nums;
 }
 
-.duvida__fim .botao {
-  width: 100%;
+.duvida__fim-acoes .botao {
+  flex: 1 1 0;
   min-height: 48px;
+  padding-inline: var(--e2);
+  white-space: nowrap;
+}
+
+.duvida__fim-acoes .botao--primario {
+  flex-basis: 100%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -3931,6 +3980,21 @@ body.modo-selecao .dia__selecao {
 
   .duvida__fim-rostos > :nth-child(4) {
     animation-delay: 0.36s;
+  }
+
+  .duvida__fim-selo {
+    animation: duvida-fim-rosto 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.44s both;
+  }
+
+  .duvida__fim-selo path {
+    stroke-dasharray: 1;
+    animation: duvida-fim-certo 0.35s ease-out 0.62s both;
+  }
+
+  @keyframes duvida-fim-certo {
+    from {
+      stroke-dashoffset: 1;
+    }
   }
 
   @keyframes duvida-fim {
@@ -4028,10 +4092,19 @@ html:has(#corrigir[open]) {
   }
 
   .duvida__fim {
-    gap: var(--e3);
-    padding-top: var(--e4);
+    gap: var(--e2);
+    padding-block: var(--e3);
   }
 
+  .duvida__fim-titulo {
+    font-size: var(--fonte-titulo);
+  }
+
+  .duvida__placar {
+    padding: var(--e2) 0;
+  }
+
+  .duvida__fim-selo,
   .duvida__fim-rostos > * {
     width: 56px;
     height: 56px;
