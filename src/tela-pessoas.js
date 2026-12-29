@@ -57,8 +57,8 @@ const CHAVE_DA_VERSAO = 'drive-fotos.versao-da-duvida';
 const VERSOES = ['atual', 'cartas', 'arrastar'];
 const ESPERA_PARA_AVISAR = 350;
 const DICAS = {
-  cartas: 'Deslize a carta para a direita se for a mesma pessoa, para a esquerda se não for e para cima se não souber.',
-  arrastar: 'Arraste o rosto de baixo até o de cima se for a mesma pessoa. Jogue para o lado se não for.',
+  cartas: 'Deslize a carta ou toque na resposta.',
+  arrastar: 'Arraste o rosto da esquerda ou toque na resposta.',
 };
 const TECLAS_DA_DUVIDA = { ArrowRight: 'mesma', ArrowLeft: 'diferentes', ArrowUp: 'pular' };
 
@@ -413,20 +413,27 @@ function filaDeDuvidas() {
   return [perguntaMantida, ...fila.filter(({ a, b }) => logica.chaveDoPar(a, b) !== par)];
 }
 
+const demaisRostos = (pessoa) => rostosDe(pessoa).filter((rosto) => rosto.id !== pessoa.capa?.rosto).slice(0, 4);
+
 function outrosRostos(pessoa) {
   const outros = criar('div', 'duvida__outros');
-  const demais = rostosDe(pessoa).filter((rosto) => rosto.id !== pessoa.capa?.rosto);
-  outros.append(...demais.slice(0, 4).map((rosto) => botaoDeTirar(pessoa, rosto)));
+  outros.append(...demaisRostos(pessoa).map((rosto) => botaoDeTirar(pessoa, rosto)));
   return outros;
 }
 
-function ladoDaDuvida(pessoa, comOutros = true) {
+function amostrasDe(pessoa) {
+  const amostras = criar('div', 'duvida__amostras');
+  amostras.append(...demaisRostos(pessoa).map((rosto) => imagemDo(rosto.id)));
+  return amostras;
+}
+
+function ladoDaDuvida(pessoa, miudos = outrosRostos) {
   const lado = criar('div', 'duvida__lado');
   const capa = imagemDa(pessoa, `Rosto de ${nomeDe(pessoa)}`);
   capa.classList.add('duvida__capa');
   capa.draggable = false;
   lado.append(capa);
-  if (comOutros) lado.append(outrosRostos(pessoa));
+  if (miudos) lado.append(miudos(pessoa));
   lado.append(criar('p', 'duvida__nome', nomeDe(pessoa)), criar('p', 'texto-suave texto-pequeno', resumoDe(pessoa)));
   return lado;
 }
@@ -461,10 +468,11 @@ function desenharDuvida() {
   }
   $('duvida-nota').textContent = perguntaAberta.idades ? 'As fotos são de épocas distantes. Pode ser a mesma pessoa em outra idade.' : '';
   const par = [acervo.acharPessoa(perguntaAberta.a), acervo.acharPessoa(perguntaAberta.b)];
-  if (versao === 'arrastar') {
-    const comNomePrimeiro = par.sort((uma, outra) => Number(Boolean(outra.nome)) - Number(Boolean(uma.nome)));
-    $('duvida-par').replaceChildren(...comNomePrimeiro.map((pessoa) => ladoDaDuvida(pessoa, false)));
-    $('duvida-corrigir-lista').replaceChildren(...comNomePrimeiro.map(correcaoDe));
+  if (prototipo) {
+    const daTela = versao === 'arrastar' ? par.sort((uma, outra) => Number(Boolean(outra.nome)) - Number(Boolean(uma.nome))) : par;
+    const naOrdem = versao === 'arrastar' ? [...daTela].reverse() : daTela;
+    $('duvida-par').replaceChildren(...daTela.map((pessoa) => ladoDaDuvida(pessoa, versao === 'cartas' ? amostrasDe : null)));
+    $('duvida-corrigir-lista').replaceChildren(...naOrdem.map(correcaoDe));
     $('duvida-corrigir').hidden = !$('duvida-corrigir-lista').querySelector('.duvida__tirar');
   } else {
     $('duvida-par').replaceChildren(...par.map((pessoa) => ladoDaDuvida(pessoa)));

@@ -28,13 +28,10 @@
   stroke-width: 1.5;
 }
 
-.exemplo__registro {
-  max-width: 720px;
-  margin: var(--e5) auto 0;
-  padding: 0 var(--e4);
+body {
+  padding-top: env(safe-area-inset-top);
 }
 
-.exemplo__registro ol {
-  margin: var(--e2) 0 0;
-  padding-left: var(--e5);
+.exemplo__recomecar {
+  justify-self: start;
 }

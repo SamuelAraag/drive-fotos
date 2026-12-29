@@ -101,14 +101,18 @@ respostas, a espera mostra dois quadros vagos. Com movimento reduzido, só o tex
 Em "É a mesma pessoa?", um seletor no topo troca entre três versões: Atual, Cartas e Arrastar. A
 escolha fica no navegador. As respostas vão para `pessoas/respostas.json`, como na versão atual.
 
-1. Cartas: os dois rostos ficam numa carta. Para a direita é a mesma pessoa, para a esquerda são
-   pessoas diferentes e para cima é Não sei. Enquanto a carta anda, um selo mostra a resposta. Os
-   botões redondos embaixo fazem o mesmo, e as miniaturas continuam na carta.
-2. Arrastar: quem tem nome fica em cima. O rosto de baixo, arrastado até o de cima, junta os dois.
-   Jogado para o lado, marca como diferentes. Os botões de texto embaixo fazem o mesmo, e as
-   miniaturas ficam em Corrigir rostos.
-3. Nas duas, Desfazer fica no topo e as setas do teclado respondem: → mesma, ← diferentes, ↑ não sei.
-   Ctrl+Z desfaz.
+1. Nas duas, a direção é a mesma: para a direita é a mesma pessoa, para a esquerda são pessoas
+   diferentes e para cima é Não sei. Os botões ficam na posição do gesto e mostram a seta. As setas do
+   teclado também respondem, e Ctrl+Z desfaz.
+2. Cartas: os dois rostos ficam numa carta, que anda inteira. Um selo mostra a resposta durante o gesto.
+3. Arrastar: os rostos ficam lado a lado. O da esquerda se move, e quem tem nome fica parado à direita.
+   Soltar um sobre o outro junta os dois.
+4. O número de perguntas fica abaixo do título, e Desfazer fica à direita dos dois. Abaixo de 360 px,
+   Desfazer mostra só o ícone.
+5. Título, carta e botões usam a mesma largura, de até 460 px, sem cartão em volta.
+6. As miniaturas da carta só mostram. Tirar um rosto do grupo fica em Corrigir rostos, abaixo dos botões.
+   Em celular com tela baixa, as miniaturas somem para as respostas caberem sem rolar.
+7. O seletor de versão é a classe `duvida__versoes`: partes iguais numa pílula, com a escolhida em azul.
 
 O código do gesto fica em `src/deslize-de-duvida.js`. Uma página com rostos de exemplo, que não
 grava nada, abre em `/docs/prototipos/duvidas/`.

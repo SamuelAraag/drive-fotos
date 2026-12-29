@@ -3,7 +3,8 @@ const JANELA_DA_VELOCIDADE = 100;
 const VELOCIDADE_QUE_DECIDE = 0.55;
 const FRACAO_DO_LADO = 0.28;
 const FRACAO_DE_CIMA = 0.18;
-const FRACAO_DO_ENCONTRO = 0.65;
+const DISTANCIA_DO_ROSTO = 72;
+const FRACAO_DO_ENCONTRO = 0.6;
 const TEMPO_DA_SAIDA = 260;
 const TEMPO_DA_VOLTA = 320;
 const TEMPO_DA_ENTRADA = 300;
@@ -14,7 +15,7 @@ const ICONES = {
   mesma: '<path d="M20 6 9 17l-5-5" />',
   diferentes: '<path d="M18 6 6 18M6 6l12 12" />',
   pular: '<circle cx="12" cy="12" r="10" /><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" />',
-  subir: '<path d="m17 11-5-5-5 5" /><path d="m17 18-5-5-5 5" />',
+  juntar: '<path d="m6 17 5-5-5-5" /><path d="m13 17 5-5-5-5" />',
 };
 
 const TEXTOS = { mesma: 'Mesma pessoa', diferentes: 'Diferentes', pular: 'Não sei' };
@@ -66,9 +67,10 @@ export function vestirPar(par, versao) {
   movel.classList.add('duvida__lado--movel');
   const seta = criar('div', 'duvida__seta');
   seta.setAttribute('aria-hidden', 'true');
-  seta.innerHTML = icone('subir');
-  fixo.after(seta);
-  par.append(selo('diferentes'));
+  seta.innerHTML = icone('juntar');
+  movel.append(selo('diferentes'), selo('pular'));
+  fixo.append(selo('mesma'));
+  par.replaceChildren(movel, seta, fixo);
 }
 
 function seguirDedo(area, { podeComecar, alvo, comecar, mover, soltar }) {
@@ -204,46 +206,50 @@ const pertoDoFixo = (dx, dy) => Boolean(encontro) && Math.hypot(encontro.dx - dx
 
 function moverRosto(par, movel, dx, dy) {
   const perto = pertoDoFixo(dx, dy);
+  const deCima = ladoDaCarta(dx, dy) === 'cima';
   movel.style.transform = `translate(${dx}px, ${dy}px) scale(${perto ? 0.85 : 1})`;
   par.querySelector('.duvida__lado--fixo').classList.toggle('duvida__lado--perto', perto);
-  seloDe(par, 'diferentes').style.opacity = perto ? 0 : limitar(Math.abs(dx) / (par.offsetWidth * FRACAO_DO_LADO));
+  seloDe(par, 'mesma').style.opacity = 0;
+  seloDe(par, 'diferentes').style.opacity = perto || deCima ? 0 : limitar(-dx / DISTANCIA_DO_ROSTO);
+  seloDe(par, 'pular').style.opacity = !perto && deCima ? limitar(-dy / DISTANCIA_DO_ROSTO) : 0;
 }
 
-function decidirRosto(par, { dx, dy, vx }) {
+function decidirRosto({ dx, dy, vx, vy }) {
   if (pertoDoFixo(dx, dy)) return 'mesma';
-  const largura = par.offsetWidth * FRACAO_DO_LADO;
-  if (Math.abs(dx) > largura || (Math.abs(vx) > VELOCIDADE_QUE_DECIDE && Math.sign(vx) === Math.sign(dx))) return 'diferentes';
+  if (ladoDaCarta(dx, dy) === 'cima') return -dy > DISTANCIA_DO_ROSTO || vy < -VELOCIDADE_QUE_DECIDE ? 'pular' : null;
+  if (dx > 0 && vx > VELOCIDADE_QUE_DECIDE) return 'mesma';
+  if (dx < -DISTANCIA_DO_ROSTO || (dx < 0 && vx < -VELOCIDADE_QUE_DECIDE)) return 'diferentes';
   return null;
 }
 
-function sairDoRosto(par, resposta, { dx = 0, dy = 0, vx = 0 } = {}) {
+function sairDoRosto(par, resposta, { dx = 0, dy = 0 } = {}) {
   const movel = par.querySelector('.duvida__lado--movel');
   const fixo = par.querySelector('.duvida__lado--fixo');
   if (!movel || !fixo) return Promise.resolve();
   const de = movel.style.transform || 'none';
   movel.style.transform = '';
   fixo.classList.remove('duvida__lado--perto');
+  for (const nome of ['mesma', 'diferentes', 'pular']) seloDe(par, nome).style.opacity = nome === resposta ? 1 : 0;
   if (resposta === 'mesma') {
     const alvo = medirEncontro(par, movel);
     fixo.classList.add('duvida__lado--perto');
     return Promise.all([
       animar(movel, [{ transform: de, opacity: 1 }, { transform: `translate(${alvo.dx}px, ${alvo.dy}px) scale(0.3)`, opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in'),
-      animar(fixo, [{ transform: 'none' }, { transform: 'scale(1.06)', offset: 0.6 }, { transform: 'none' }], TEMPO_DA_SAIDA * 2),
+      animar(fixo, [{ transform: 'none' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], TEMPO_DA_SAIDA * 2),
     ]);
   }
-  if (resposta === 'diferentes') {
-    seloDe(par, 'diferentes').style.opacity = 1;
-    const lado = Math.sign(dx || vx || -1);
-    return animar(movel, [{ transform: de, opacity: 1 }, { transform: `translate(${lado * innerWidth}px, ${dy}px) rotate(${lado * 20}deg)`, opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in');
-  }
-  return animar(par, [{ transform: 'none', opacity: 1 }, { transform: 'translateY(16px)', opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in');
+  const destino = resposta === 'diferentes' ? `translate(${-innerWidth}px, ${dy}px) rotate(-20deg)` : `translate(${dx * 0.3}px, ${-innerHeight / 2}px)`;
+  return Promise.all([
+    animar(movel, [{ transform: de, opacity: 1 }, { transform: destino, opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in'),
+    animar(fixo, [{ opacity: 1 }, { opacity: 0 }], TEMPO_DA_SAIDA, 'ease-in'),
+  ]);
 }
 
 function voltarRosto(par, movel) {
   const de = movel.style.transform || 'none';
   movel.style.transform = '';
   par.querySelector('.duvida__lado--fixo')?.classList.remove('duvida__lado--perto');
-  seloDe(par, 'diferentes').style.opacity = 0;
+  for (const nome of ['mesma', 'diferentes', 'pular']) seloDe(par, nome).style.opacity = 0;
   return animar(movel, [{ transform: de }, { transform: 'none' }], TEMPO_DA_VOLTA).then(() => soltarAnimacoes(par));
 }
 
@@ -293,7 +299,7 @@ export function ligarDeslize(par, { podeComecar, responder }) {
     },
     soltar: (elemento, gesto) => {
       const cartas = versao() === 'cartas';
-      const resposta = gesto.cancelado ? null : cartas ? decidirCarta(par, gesto) : decidirRosto(par, gesto);
+      const resposta = gesto.cancelado ? null : cartas ? decidirCarta(par, gesto) : decidirRosto(gesto);
       if (!resposta) {
         if (cartas) voltarCarta(par, gesto);
         else voltarRosto(par, elemento);
