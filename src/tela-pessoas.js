@@ -629,6 +629,15 @@ function textosDaAnalise() {
   }
   const falhas = acervo.queFalharam().length;
   if (falhas > 0) return { texto: contar(falhas, 'foto não pôde ser lida', 'fotos não puderam ser lidas'), detalhe: '', acao: 'Tentar de novo', deNovo: true };
+  const semNome = acervo.fotosSemNome().length;
+  if (semNome > 0) {
+    return {
+      texto: contar(semNome, 'foto com rosto sem nome', 'fotos com rostos sem nome'),
+      detalhe: 'A análise vai procurar novamente rostos nessas fotos, inclusive os que podem ter ficado pequenos demais na primeira leitura.',
+      acao: 'Reanalisar rostos sem nome',
+      reanalisar: true,
+    };
+  }
   return null;
 }
 
@@ -1030,13 +1039,17 @@ async function alternarAnalise() {
     await parou;
     return;
   }
-  if (acervo.semLeitura().length === 0) await acervo.esquecerFalhas();
-  const andamento = analise.comecar(acervo.semLeitura(), {
+  const pendentes = acervo.semLeitura();
+  if (pendentes.length === 0) await acervo.esquecerFalhas();
+  const lista = pendentes.length > 0 ? pendentes : acervo.fotosSemNome();
+  if (lista.length === 0) return;
+  const substituir = pendentes.length === 0;
+  const andamento = analise.comecar(lista, {
     ...deps,
     aoAndar: () => {
       if (naRota()) desenharAnalise();
     },
-    aoLer: acervo.incluirLeitura,
+    aoLer: (foto, resultado) => acervo.incluirLeitura(foto, resultado, { substituir }),
     aoJuntar: juntarNovos,
     aoTerminar: async () => {
       if (pronta) {

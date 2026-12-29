@@ -289,6 +289,18 @@ export function semLeitura() {
   });
 }
 
+export function fotosSemNome() {
+  const shas = new Set();
+  for (const pessoa of registro.estado.pessoas) {
+    if (pessoa.nome) continue;
+    for (const id of Object.keys(pessoa.rostos)) {
+      const rosto = porId.get(id);
+      if (rosto) shas.add(rosto.foto.sha);
+    }
+  }
+  return [...fotoDe.values()].filter(({ sha }) => shas.has(sha));
+}
+
 export const soFaltaAssinatura = () => semLeitura().every(({ sha }) => leituras.has(sha) && passeDe(leituras.get(sha)) >= PASSE);
 
 export const semNenhumaLeitura = () => [...fotoDe.values()].filter(({ sha }) => !leituras.has(sha));
@@ -301,9 +313,9 @@ export async function esquecerFalhas() {
   await guardados.tirar(falhas);
 }
 
-function unirLeitura(sha, resultado) {
+function unirLeitura(sha, resultado, { substituir = false } = {}) {
   const antiga = leituras.get(sha);
-  const jaLidos = antiga && !antiga.falhou ? antiga.rostos : [];
+  const jaLidos = !substituir && antiga && !antiga.falhou ? antiga.rostos : [];
   if (!resultado) return { leitura: jaLidos.length > 0 ? { ...antiga, passe: PASSE, faltaVetor: false } : { sha, falhou: true, tamanho: null, rostos: [] }, recortes: [] };
   const novos = resultado.rostos.filter(({ caixa }) => !jaLidos.some((rosto) => logica.mesmoLugar(rosto.caixa, caixa)));
   const montada = montarLeitura(sha, { ...resultado, rostos: novos }, jaLidos.length);
@@ -317,9 +329,14 @@ function unirLeitura(sha, resultado) {
   return { leitura: { ...montada, rostos: [...completos, ...montada.rostos] }, recortes };
 }
 
-export async function incluirLeitura(foto, resultado) {
+export async function incluirLeitura(foto, resultado, opcoes = {}) {
   const minha = vez;
-  const { leitura, recortes } = unirLeitura(foto.sha, resultado);
+  if (opcoes.substituir && resultado) {
+    const inicio = foto.sha.slice(0, 12);
+    for (const [id, rosto] of porId) if (rosto.foto.sha === foto.sha) porId.delete(id);
+    if (logica.tirarRostos(registro.estado, (id) => fotoDoRosto(id) === inicio, porId)) registro.sujo = true;
+  }
+  const { leitura, recortes } = unirLeitura(foto.sha, resultado, opcoes);
   await guardados.guardarLeituras([leitura], recortes);
   if (minha !== vez) return;
   leituras.set(foto.sha, leitura);
