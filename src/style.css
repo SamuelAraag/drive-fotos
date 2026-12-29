@@ -3759,6 +3759,36 @@ body.modo-selecao .dia__selecao {
   margin-top: var(--e2);
 }
 
+.duvida--cartas .duvida__nomear,
+.duvida--arrastar .duvida__par .duvida__nomear {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  position: relative;
+  width: 100%;
+  min-height: 44px;
+  margin: -2px 0 -10px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--e2);
+  background: none;
+  color: var(--foco);
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.duvida__nomear .icone {
+  width: 16px;
+  height: 16px;
+}
+
+.duvida__nomear:active {
+  color: var(--texto);
+}
+
 .duvida--cartas .duvida__par {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--e4);
@@ -3879,10 +3909,12 @@ body.modo-selecao .dia__selecao {
   cursor: grabbing;
 }
 
-.duvida__lado--movel p {
+.duvida__lado--movel p,
+.duvida__lado--movel .duvida__nomear {
   transition: opacity var(--rapido);
 }
 
+.duvida__lado--movel.arrastando .duvida__nomear,
 .duvida__lado--movel.arrastando p {
   opacity: 0;
 }
@@ -3998,6 +4030,7 @@ body.modo-selecao .dia__selecao {
 
 @media (prefers-reduced-motion: reduce) {
   .duvida--arrastar .duvida__capa,
+  .duvida__lado--movel .duvida__nomear,
   .duvida__lado--movel p {
     transition: none;
   }

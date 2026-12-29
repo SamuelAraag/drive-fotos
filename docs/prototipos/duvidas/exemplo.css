@@ -35,3 +35,15 @@ body {
 .exemplo__recomecar {
   justify-self: start;
 }
+
+.exemplo__rosto.quem__rosto {
+  flex: none;
+  border-radius: var(--raio);
+}
+
+.quem__opcao .exemplo__rosto {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+}

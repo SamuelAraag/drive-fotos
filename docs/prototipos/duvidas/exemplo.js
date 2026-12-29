@@ -1,3 +1,4 @@
+import { ligarNomear } from './nomear.js';
 import { entrarNoPar, ligarDeslize, sairDoPar, vestirPar } from '../../../src/deslize-de-duvida.js';
 
 const $ = (id) => document.getElementById(id);
@@ -12,12 +13,14 @@ const TEXTOS = { mesma: 'mesma pessoa', diferentes: 'pessoas diferentes', pular:
 const TECLAS = { ArrowRight: 'mesma', ArrowLeft: 'diferentes', ArrowUp: 'pular' };
 const USUARIO = '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /><circle cx="12" cy="7" r="4" />';
 const FECHAR = '<path d="M18 6 6 18M6 6l12 12" />';
+const LAPIS = '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />';
 const NOMES = ['Marina', 'Lucas', 'Dona Lúcia', 'Rafa', 'Bia', 'Tio Zé', 'Carol', 'Pedro'];
 
 let numero = 900;
 const pessoa = (nome, tom) => ({ nome, tom, fotos: 2 + ((numero * 7) % 40), rostos: [0, 1, 2, 3].map((i) => ({ id: `${numero}-${i}`, tom: TONS[(tom + i) % TONS.length] })), id: numero++ });
 const criarFila = () => NOMES.map((nome, i) => ({ a: pessoa(nome, i % TONS.length), b: pessoa(null, (i + 2) % TONS.length) }));
 let fila = criarFila();
+let conhecidas = fila.map(({ a }) => a);
 let feitos = [];
 let respondendo = false;
 let escolhida = null;
@@ -68,11 +71,21 @@ function amostras(alguem) {
   return lista;
 }
 
+function botaoDeNomear(alguem) {
+  const botao = criar('button', 'duvida__nome duvida__nomear', nomeDe(alguem));
+  botao.type = 'button';
+  botao.dataset.nomear = alguem.id;
+  botao.title = 'Dar nome';
+  botao.setAttribute('aria-label', `Dar nome a ${nomeDe(alguem)}`);
+  botao.insertAdjacentHTML('beforeend', `<svg class="icone" viewBox="0 0 24 24" aria-hidden="true">${LAPIS}</svg>`);
+  return botao;
+}
+
 function lado(alguem, comAmostras) {
   const elemento = criar('div', 'duvida__lado');
   elemento.append(rosto(TONS[alguem.tom], 'duvida__capa'));
   if (comAmostras) elemento.append(amostras(alguem));
-  elemento.append(criar('p', 'duvida__nome', nomeDe(alguem)), criar('p', 'texto-suave texto-pequeno', `${alguem.fotos} fotos, 2014 a 2026`));
+  elemento.append(alguem.nome ? criar('p', 'duvida__nome', alguem.nome) : botaoDeNomear(alguem), criar('p', 'texto-suave texto-pequeno', `${alguem.fotos} fotos, 2014 a 2026`));
   return elemento;
 }
 
@@ -95,21 +108,24 @@ function desenhar() {
   $('duvida-botoes').hidden = !pergunta;
   $('recomecar').hidden = Boolean(pergunta);
   par.hidden = !pergunta;
-  travar(respondendo);
   $('duvida-corrigir').hidden = !pergunta || !(pergunta.a.rostos.length || pergunta.b.rostos.length);
-  if (!pergunta) return;
+  if (!pergunta) {
+    travar(respondendo);
+    return;
+  }
   const pessoas = [pergunta.a, pergunta.b];
   par.replaceChildren(...pessoas.map((alguem) => lado(alguem, atual === 'cartas')));
   $('duvida-corrigir-lista').replaceChildren(...(atual === 'arrastar' ? [...pessoas].reverse() : pessoas).map(correcao));
   vestirPar(par, atual);
+  travar(respondendo);
 }
 
 function travar(travado) {
-  for (const botao of document.querySelectorAll('#duvida-botoes button, #duvida-versoes button, #duvida-corrigir-lista button')) botao.disabled = travado;
+  for (const botao of document.querySelectorAll('#duvida-botoes button, #duvida-versoes button, #duvida-par button, #duvida-corrigir-lista button')) botao.disabled = travado;
   $('duvida-desfazer').disabled = travado || feitos.length === 0;
 }
 
-async function responder(resposta, saida) {
+async function responder(resposta, saida, nomeacao) {
   const pergunta = fila[0];
   if (respondendo || !pergunta) return;
   const focado = document.activeElement;
@@ -119,14 +135,18 @@ async function responder(resposta, saida) {
   try {
     await (saida ?? sairDoPar(par, resposta));
     fila.shift();
-    feitos.push(() => fila.unshift(pergunta));
-    ultimoAviso = `${nomeDe(pergunta.a)} e ${nomeDe(pergunta.b)}: ${TEXTOS[resposta]}.`;
+    const voltarNome = nomeacao?.aplicar();
+    feitos.push(() => {
+      voltarNome?.();
+      fila.unshift(pergunta);
+    });
+    ultimoAviso = nomeacao?.aviso ?? `${nomeDe(pergunta.a)} e ${nomeDe(pergunta.b)}: ${TEXTOS[resposta]}.`;
     $('duvida-corrigir').open = false;
   } finally {
     respondendo = false;
     desenhar();
     entrarNoPar(par);
-    if (!fila.length) $('duvida-titulo').focus({ preventScroll: true });
+    if (!fila.length || nomeacao) $('duvida-titulo').focus({ preventScroll: true });
     else if (focado?.closest('#duvida-botoes')) focado.focus({ preventScroll: true });
   }
 }
@@ -153,8 +173,38 @@ function tirar(botao) {
   (proximo ?? $('duvida-titulo')).focus({ preventScroll: true });
 }
 
+function salvarNome(alguem, outra, { nome, igual }) {
+  const antes = nomeDe(alguem);
+  if (igual === outra) return responder('mesma');
+  if (igual) {
+    return responder('diferentes', null, {
+      aviso: `${antes} entrou em ${igual.nome}. ${nomeDe(outra)} é outra pessoa.`,
+      aplicar: () => {
+        igual.fotos += alguem.fotos;
+        return () => {
+          igual.fotos -= alguem.fotos;
+        };
+      },
+    });
+  }
+  return responder('diferentes', null, {
+    aviso: `${antes} agora é ${nome}. ${nomeDe(outra)} é outra pessoa.`,
+    aplicar: () => {
+      alguem.nome = nome;
+      conhecidas.push(alguem);
+      return () => {
+        alguem.nome = null;
+        conhecidas = conhecidas.filter((pessoaComNome) => pessoaComNome !== alguem);
+      };
+    },
+  });
+}
+
+const abrirNomear = ligarNomear({ criar, rosto, nomeDe, tomDe: (alguem) => TONS[alguem.tom], conhecidas: () => conhecidas, salvar: salvarNome });
+
 function recomecar() {
   fila = criarFila();
+  conhecidas = fila.map(({ a }) => a);
   feitos = [];
   ultimoAviso = '';
   desenhar();
@@ -178,6 +228,13 @@ $('duvida-botoes').addEventListener('click', (evento) => {
   const resposta = evento.target.closest('button')?.dataset.resposta;
   if (resposta) responder(resposta);
 });
+$('duvida-par').addEventListener('click', (evento) => {
+  const id = evento.target.closest('[data-nomear]')?.dataset.nomear;
+  if (!id || respondendo) return;
+  const { a, b } = fila[0];
+  if (String(a.id) === id) abrirNomear(a, b);
+  else abrirNomear(b, a);
+});
 $('duvida-corrigir-lista').addEventListener('click', (evento) => {
   const botao = evento.target.closest('.duvida__tirar');
   if (botao) tirar(botao);
@@ -185,6 +242,7 @@ $('duvida-corrigir-lista').addEventListener('click', (evento) => {
 $('recomecar').addEventListener('click', recomecar);
 $('duvida-desfazer').addEventListener('click', desfazer);
 document.addEventListener('keydown', (evento) => {
+  if (document.querySelector('dialog[open]')) return;
   if ((evento.ctrlKey || evento.metaKey) && evento.key.toLowerCase() === 'z') {
     evento.preventDefault();
     desfazer();

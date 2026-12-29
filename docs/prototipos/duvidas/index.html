@@ -58,6 +58,26 @@
       </div>
     </section>
   </main>
+  <dialog class="dialogo dialogo--folha quem" id="quem" aria-labelledby="quem-titulo">
+    <form id="quem-form" novalidate>
+      <div class="quem__topo">
+        <h2 class="tela__titulo" id="quem-titulo">Quem é?</h2>
+        <div id="quem-rosto"></div>
+      </div>
+      <label class="campo__rotulo" for="quem-nome">Nome ou apelido</label>
+      <input class="campo" id="quem-nome" role="combobox" aria-autocomplete="both" aria-controls="quem-lista" aria-expanded="false" autocomplete="off" enterkeyhint="done" maxlength="80" aria-describedby="quem-nome-erro quem-igual">
+      <p class="campo__erro" id="quem-nome-erro" hidden></p>
+      <div class="quem__sugestoes" id="quem-sugestoes" hidden>
+        <ul class="quem__lista" id="quem-lista" role="listbox" aria-label="Pessoas com nome"></ul>
+        <p class="texto-suave texto-pequeno" id="quem-ninguem" hidden>Nenhuma outra pessoa com esse nome.</p>
+      </div>
+      <p class="texto-suave texto-pequeno" id="quem-igual" role="status"></p>
+      <div class="dialogo__acoes">
+        <button type="submit" class="botao botao--primario" id="quem-salvar">Salvar</button>
+        <button type="button" class="botao botao--fantasma" data-fechar>Cancelar</button>
+      </div>
+    </form>
+  </dialog>
   <script type="module" src="exemplo.js"></script>
 </body>
 </html>

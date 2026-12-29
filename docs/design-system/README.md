@@ -114,5 +114,9 @@ escolha fica no navegador. As respostas vão para `pessoas/respostas.json`, como
    Em celular com tela baixa, as miniaturas somem para as respostas caberem sem rolar.
 7. O seletor de versão é a classe `duvida__versoes`: partes iguais numa pílula, com a escolhida em azul.
 
+8. Quem não tem nome aparece com lápis, na classe `duvida__nomear`. Tocar no nome abre a folha "Quem é?".
+   Salvar um nome responde Diferentes e segue para a próxima pergunta. Escolher alguém que já existe
+   junta as duas pessoas. Por enquanto, só na página de exemplo.
+
 O código do gesto fica em `src/deslize-de-duvida.js`. Uma página com rostos de exemplo, que não
 grava nada, abre em `/docs/prototipos/duvidas/`.
