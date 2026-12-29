@@ -121,5 +121,8 @@ resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os 
    foram identificados" só aparece quando ninguém está sem nome; antes disso, o título é "Tudo resolvido".
    Os botões são Voltar para Pessoas, Desfazer última e Ver fotos. Sair e voltar mostra o mesmo
    cartão. A contagem recomeça na próxima leva de perguntas.
+10. Se os rostos forem muito diferentes, "Mesma pessoa" abre o mesmo aviso de Juntar com outra. A carta
+    volta ao lugar enquanto o aviso está aberto. Voltar mantém a pergunta, sem gravar resposta. Juntar
+    mesmo assim grava e segue para a próxima.
 
 O código do gesto fica em `src/deslize-de-duvida.js`.

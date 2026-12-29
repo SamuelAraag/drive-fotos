@@ -193,7 +193,7 @@ export function ligarDeslize(par, { podeComecar, responder }) {
     },
     soltar: (gesto) => {
       const resposta = gesto.cancelado ? null : decidirCarta(par, gesto);
-      if (resposta) responder(resposta, sairDoPar(par, resposta, gesto));
+      if (resposta) responder(resposta, { sair: () => sairDoPar(par, resposta, gesto), voltar: () => voltarCarta(par, gesto) });
       else voltarCarta(par, gesto);
     },
   });

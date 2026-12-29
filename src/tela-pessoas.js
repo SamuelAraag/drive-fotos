@@ -1078,17 +1078,33 @@ async function guardarResposta(pergunta, resposta, nomeacao) {
   };
 }
 
-async function responder(resposta, saida, nomeacao) {
+function parMuitoDiferente({ a, b }) {
+  const [uma, outra] = [acervo.acharPessoa(a), acervo.acharPessoa(b)];
+  return uma && outra && logica.muitoDiferentes(uma, [outra], acervo.rostos()).length > 0 ? [uma, outra] : null;
+}
+
+async function responder(resposta, gesto, nomeacao) {
   const pergunta = perguntaAberta;
   const par = $('duvida-par');
-  if (respondendo || (salvando && !nomeacao) || !pergunta) return;
+  if (respondendo || (salvando && !nomeacao) || !pergunta) {
+    gesto?.voltar();
+    return;
+  }
+  let sair = gesto?.sair ?? (() => sairDoPar(par, resposta));
+  const diferente = resposta === 'mesma' && !nomeacao ? parMuitoDiferente(pergunta) : null;
+  if (diferente) {
+    gesto?.voltar();
+    if (!(await podeJuntar(diferente[0], [diferente[1]]))) return;
+    if (respondendo || salvando || !pronta || location.hash !== ROTA_DAS_DUVIDAS || perguntaAberta !== pergunta) return;
+    sair = () => sairDoPar(par, resposta);
+  }
   respondendo = true;
   perguntaMantida = null;
   const focado = document.activeElement;
   const botoes = [...botoesDe('duvida-botoes'), ...botoesDe('duvida-par'), $('duvida-corrigir'), $('duvida-desfazer')];
   for (const botao of botoes) botao.disabled = true;
   let espera = null;
-  const saiu = (saida ?? sairDoPar(par, resposta)).then(() => {
+  const saiu = sair().then(() => {
     espera = setTimeout(() => esperarNoPar(par), ESPERA_PARA_AVISAR);
   });
   try {
@@ -1158,14 +1174,14 @@ async function salvarNomeNaDuvida(nome) {
     desenhar();
     return;
   }
-  if (igual === outra) {
-    await responder('mesma', null, {});
-    return;
-  }
   if (igual && !(await podeJuntar(igual, [pessoa]))) {
     if (!pronta || location.hash !== ROTA_DAS_DUVIDAS) return;
     nomeando = alvo;
     abrirDialogo($('quem'));
+    return;
+  }
+  if (igual === outra) {
+    await responder('mesma', null, {});
     return;
   }
   const antes = nomeDe(pessoa);
