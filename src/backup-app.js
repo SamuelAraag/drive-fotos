@@ -339,12 +339,12 @@ function renderizar(comLista = true) {
   if (concluida && falhas === 0) salvarMarcador(false);
 }
 
-function textoDaAnalise({ situacao, fase, etapa, feitas, total, erro: falha }) {
-  if (situacao === 'sem-leitor') return 'Para encontrar os rostos, o app baixa um leitor de 54 MB, só na primeira vez neste navegador.';
+function textoDaAnalise({ situacao, fase, etapa, feitas, total, baixado, erro: falha }) {
   if (situacao === 'pausada') return 'A análise de rostos está pausada. Continue em Pessoas.';
   if (situacao === 'outra') return 'A análise de rostos continua em outra aba.';
   if (situacao === 'parou') return falha;
   if (situacao === 'pronta') return 'Os rostos das fotos novas já estão em Pessoas.';
+  if (fase === 'baixando') return `Baixando o leitor de rostos: ${Math.floor(baixado * 100)}%. São 54 MB, só na primeira vez neste navegador.`;
   if (fase === 'preparando') return 'Preparando a análise de rostos.';
   if (fase === 'enviando') return 'A análise de rostos espera o envio terminar.';
   if (fase === 'esperando') return 'O GitHub pediu uma pausa. A análise de rostos continua sozinha.';
@@ -354,9 +354,9 @@ function textoDaAnalise({ situacao, fase, etapa, feitas, total, erro: falha }) {
 function mostrarAnalise(dados) {
   const caixa = $('backup-analise');
   const texto = textoDaAnalise(dados);
+  $('backup-analise-texto').setAttribute('aria-live', ['baixando', 'lendo'].includes(dados.fase) ? 'off' : 'polite');
   if ($('backup-analise-texto').textContent !== texto) $('backup-analise-texto').textContent = texto;
-  $('backup-analise-botao').hidden = !['sem-leitor', 'parou'].includes(dados.situacao);
-  $('backup-analise-botao').textContent = dados.situacao === 'parou' ? 'Tentar de novo' : 'Analisar agora';
+  $('backup-analise-botao').hidden = dados.situacao !== 'parou';
   $('backup-analise-pessoas').hidden = !['pronta', 'pausada'].includes(dados.situacao);
   if ($('backup-andamento').hidden) $('backup-andamento').after(caixa);
   else if (caixa.nextElementSibling !== $('backup-lista-detalhes')) $('backup-lista-detalhes').before(caixa);
@@ -365,7 +365,7 @@ function mostrarAnalise(dados) {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) caixa.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
 }
 
-const analisarEnviadas = (opcoes) => analiseDoBackup.analisar(opcoes).catch((falha) => console.error(falha));
+const analisarEnviadas = () => analiseDoBackup.analisar().catch((falha) => console.error(falha));
 
 function tokenVenceu(falha) {
   if (falha.tipo !== 'token') return false;
@@ -1023,7 +1023,7 @@ $('backup-nova-escolha-final').addEventListener('click', () => {
 analiseDoBackup.ligar({ aoMudar: mostrarAnalise, tokenVenceu });
 $('backup-analise-botao').addEventListener('click', async () => {
   $('backup-analise-botao').disabled = true;
-  await analisarEnviadas({ baixarLeitor: true });
+  await analisarEnviadas();
   $('backup-analise-botao').disabled = false;
 });
 

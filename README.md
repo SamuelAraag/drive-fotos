@@ -121,7 +121,7 @@ A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
 3. Depois de um envio, a análise começa sozinha só com as fotos novas, se o leitor já estiver no aparelho.
    O envio sempre vem antes, também o do Backup em outra aba: enquanto ele roda, a análise espera.
 4. A página Backup analisa as fotos que enviou, na própria tela, assim que o envio termina. Se ela fechar
-   antes do fim, o app continua ao abrir. Sem o leitor no aparelho, ela mostra o botão "Analisar agora".
+   antes do fim, o app continua ao abrir. Se faltar o leitor no aparelho, ela o baixa sozinha.
 5. Ao abrir Pessoas, o app lê sozinho toda foto que nunca foi lida, como as que vieram do Backup ou de outro
    aparelho. Antes ele confere o repositório, para não ler de novo o que outro aparelho já leu. Se o leitor
    não estiver no aparelho, espera o botão "Analisar agora".

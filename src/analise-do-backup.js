@@ -14,6 +14,7 @@ const NINGUEM = new Set();
 let aoMudar = () => {};
 let tokenVenceu = null;
 let comecando = false;
+let faltaLeitor = false;
 let subidaEm = 0;
 
 const lerArquivo = async (sha) => (await armazem.ler(sha)) ?? github.lerBlob(sha);
@@ -63,8 +64,8 @@ function proxima(daVez) {
 }
 
 function mostrarAndamento() {
-  const { fase, etapa, feitas, total } = analise.situacao;
-  aoMudar({ situacao: 'andando', fase, etapa, feitas, total });
+  const { fase, etapa, feitas, total, baixado } = analise.situacao;
+  aoMudar({ situacao: 'andando', fase: fase === 'preparando' && faltaLeitor ? 'baixando' : fase, etapa, feitas, total, baixado });
 }
 
 async function rodar() {
@@ -103,15 +104,12 @@ async function rodar() {
   return { situacao: 'pronta' };
 }
 
-export async function analisar({ baixarLeitor = false } = {}) {
+export async function analisar() {
   if (comecando || enviadas.ler().length === 0) return;
   comecando = true;
   try {
-    if (!baixarLeitor && !(await leitor.baixado())) {
-      aoMudar({ situacao: 'sem-leitor' });
-      return;
-    }
     aoMudar({ situacao: 'andando', fase: 'preparando' });
+    faltaLeitor = !(await leitor.baixado());
     let fim;
     do fim = await rodar();
     while (fim.situacao === 'pronta' && enviadas.ler().length > 0);
