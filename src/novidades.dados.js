@@ -1,5 +1,13 @@
 export const NOVIDADES = [
   {
+    versao: '1.35.0',
+    quando: '2026-12-30T12:00',
+    titulo: 'Rostos em pé em qualquer aparelho',
+    mudancas: [
+      'Em Pessoas e nas perguntas, o rosto de uma foto deitada agora aparece em pé em todos os aparelhos.',
+    ],
+  },
+  {
     versao: '1.34.0',
     quando: '2026-12-30T11:00',
     titulo: 'Fotos deitadas e juntar pessoas',

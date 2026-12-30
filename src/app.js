@@ -894,6 +894,7 @@ function girarAberta() {
 }
 
 function giroMudou(situacao, shas) {
+  pessoas.acertarRostos();
   if (!shas.includes(fotoAberta()?.sha)) return;
   ui.situacaoDoGiro(situacao);
 }
@@ -903,6 +904,7 @@ async function lerGiros() {
     if (await giros.puxar(arvoreLida)) {
       if (fotos) render();
       ui.renderGiroNoVisor();
+      pessoas.acertarRostos();
     }
     giros.retomar();
   } catch (erro) {
@@ -1795,8 +1797,8 @@ pessoas.ligar({
   leitorBaixado: leitor.baixado,
   baixar: baixarParaLeitura,
   baixarOriginal: async ({ sha }) => (await armazem.ler(sha)) ?? github.lerBlob(sha),
-  recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa),
-  rostoGrande: async ({ foto: { sha }, caixa }) => leitor.recortar(await obterBlob(sha, { original: true }), caixa, 1080),
+  recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }, graus) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa, { graus }),
+  rostoGrande: async ({ foto: { sha }, caixa }, graus) => leitor.recortar(await obterBlob(sha, { original: true }), caixa, { tamanho: 1080, graus }),
   descrever: leitor.descrever,
   original: (item) => obterBlob(item.sha, { original: true }),
   enderecoDoOriginal: baixarOriginal,
