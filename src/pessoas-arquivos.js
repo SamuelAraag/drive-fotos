@@ -97,7 +97,7 @@ export function montarLeituras({ leituras, fotos }) {
       texto: emTexto({
         versao: VERSAO,
         modelo: MODELO,
-        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza, forca }) => (Number.isFinite(forca) ? [...caixa, certeza, forca] : [...caixa, certeza])) }])),
+        fotos: Object.fromEntries(lista.map(({ sha, passe, posicao, tamanho, rostos }) => [sha, { passe, ...(posicao ? { posicao: true } : {}), tamanho, rostos: rostos.map(({ caixa, certeza, forca }) => (Number.isFinite(forca) ? [...caixa, certeza, forca] : [...caixa, certeza])) }])),
       }),
     });
   }
@@ -164,8 +164,9 @@ function conciliar(sha, foto, local) {
     rostos.push({ ...rosto, id });
   }
   const passe = Math.max(passeDe(foto), local && !local.falhou ? passeDe(local) : 1);
-  const igual = local && !local.falhou && !semVetor && !mudou && novosIds.size === 0 && passe === passeDe(local);
-  return { igual, novosIds, leitura: { sha, passe, tamanho: foto.tamanho, rostos, faltaVetor: semVetor || Boolean(local?.faltaVetor) } };
+  const posicao = Boolean(foto.posicao || local?.posicao);
+  const igual = local && !local.falhou && !semVetor && !mudou && novosIds.size === 0 && passe === passeDe(local) && posicao === Boolean(local.posicao);
+  return { igual, novosIds, leitura: { sha, passe, posicao, tamanho: foto.tamanho, rostos, faltaVetor: semVetor || Boolean(local?.faltaVetor) } };
 }
 
 function assinar(leitura, assinaturas) {

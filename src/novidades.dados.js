@@ -4,8 +4,8 @@ export const NOVIDADES = [
     quando: '2026-12-30T11:00',
     titulo: 'Fotos deitadas e juntar pessoas',
     mudancas: [
-      'O app gira fotos deitadas quando um rosto mostra a posição certa. Fotos novas são conferidas na análise de rostos.',
-      'Para as fotos antigas, toque em Procurar, no cartão "Fotos deitadas" de Pessoas. Dá para pausar.',
+      'A análise de rostos agora também gira fotos deitadas, quando um rosto mostra a posição certa.',
+      'As fotos já analisadas voltam para a análise uma vez, só para conferir a posição.',
       'Ao abrir uma foto girada pelo app, um aviso oferece Desfazer. Foto que você girou ou desfez não muda sozinha.',
       'Uma pessoa deitada pode enganar o app. Já estamos resolvendo; até lá, use Desfazer.',
       'Em Juntar com outra, a primeira pessoa da busca já vem marcada, e Enter confirma.',

@@ -10,8 +10,6 @@ const TRAVA = 'drive-fotos-analise-de-rostos';
 const VERSAO_DA_FILA = 2;
 const ORDEM = { duvida: 0, pequeno: 1, semRosto: 2 };
 
-export const ETAPA_DA_POSICAO = 3;
-
 export const situacao = { fase: 'parada', etapa: 1, feitas: 0, total: 0, baixado: 0, ate: null, erro: null };
 
 let cancelar = null;
@@ -141,7 +139,7 @@ function motivoDaSegunda({ rostos, pequenos, duvidas }) {
   return rostos.length === 0 ? 'semRosto' : null;
 }
 
-async function lerTodas(lista, deps, sinal, etapa) {
+async function lerTodas(lista, deps, sinal, etapa, soPosicao) {
   mudar(deps, { fase: 'preparando', etapa, feitas: 0, total: lista.length, baixado: 0, ate: null, erro: null });
   try {
     await leitor.preparar((baixado) => mudar(deps, { baixado }));
@@ -182,11 +180,12 @@ async function lerTodas(lista, deps, sinal, etapa) {
       break;
     }
     let resultado = null;
-    let posicoes = etapa === ETAPA_DA_POSICAO ? [] : null;
+    const jaLida = soPosicao.has(atual.foto.sha);
+    let posicoes = jaLida ? [] : null;
     if (arquivo) {
       try {
-        if (etapa !== ETAPA_DA_POSICAO) resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
-        if (etapa !== 2) posicoes = await leitor.verPosicoes(arquivo);
+        if (!jaLida) resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
+        if (deps.faltaPosicao(atual.foto)) posicoes = await leitor.verPosicoes(arquivo);
         falhas = 0;
       } catch (falha) {
         console.error(falha);
@@ -209,14 +208,15 @@ async function lerTodas(lista, deps, sinal, etapa) {
       }
     }
     if (sinal.aborted) break;
-    if (posicoes) deps.aoVerPosicao(atual.foto, posicoes);
-    if (etapa === ETAPA_DA_POSICAO) {
+    const viuPosicao = posicoes ? deps.aoVerPosicao(atual.foto, posicoes) : false;
+    if (jaLida) {
+      if (viuPosicao) await deps.anotarPosicao(atual.foto);
       mudar(deps, { feitas: situacao.feitas + 1 });
       continue;
     }
     const { sha } = atual.foto;
     const motivo = etapa === 1 && resultado ? motivoDaSegunda(resultado) : null;
-    await deps.aoLer(atual.foto, resultado, !motivo);
+    await deps.aoLer(atual.foto, resultado, !motivo, viuPosicao);
     if (etapa === 1) filas.primeira = filas.primeira.filter((outra) => outra !== sha);
     filas.segunda = filas.segunda.filter((outra) => outra.sha !== sha);
     if (motivo) filas.segunda.push({ sha, motivo });
@@ -238,16 +238,16 @@ async function comTrava(tarefa, deps) {
   });
 }
 
-export function comecar(lista, deps, { etapa = 1 } = {}) {
+export function comecar(lista, deps, { etapa = 1, soPosicao = new Set() } = {}) {
   if (rodando) return rodando;
   cancelar = new AbortController();
   const { signal: sinal } = cancelar;
   Object.assign(situacao, { fase: 'preparando', etapa, erro: null });
   const ler = async () => {
     await lerFilas();
-    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha);
+    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha).filter((sha) => !soPosicao.has(sha));
     await guardarFilas();
-    await lerTodas(lista, deps, sinal, etapa);
+    await lerTodas(lista, deps, sinal, etapa, soPosicao);
   };
   rodando = comTrava(() => comTelaAcordada(ler), deps)
     .catch((erro) => {

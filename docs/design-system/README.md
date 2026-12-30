@@ -71,11 +71,14 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
 1. O app gira uma foto quando um rosto aparece bem em uma só posição. A regra está em
    `src/posicao-das-fotos.js`: força 9 ou mais, e 1,5 vez a força da segunda melhor posição.
 2. Foto girada ou desfeita à mão nunca muda sozinha. O giro 0 fica guardado em `giros.json` para isso.
-3. Fotos novas são conferidas na análise de rostos e depois do envio, se o leitor já estiver no aparelho.
-   As antigas só são conferidas pelo botão Procurar, no cartão "Fotos deitadas" de Pessoas.
-4. O cartão usa a classe `leitura` e mostra as fotos giradas que ainda não foram abertas neste aparelho.
-5. Na primeira vez que a foto girada abre, o `recado` avisa e oferece Desfazer.
-6. Quem aparece deitado em uma foto em pé pode ser confundido com foto deitada.
+3. A posição é conferida na análise de rostos, sem botão separado. Foto com rosto já lido passa só pela
+   posição, na mesma análise. O campo `posicao` em `pessoas/rostos/` evita repetir em outro aparelho.
+   Foto recém-enviada também é conferida, se o leitor já estiver no aparelho.
+4. O andamento no topo, `analise-global`, some na lista de Pessoas, onde o cartão já mostra o mesmo.
+   Nas outras telas ele continua e leva de volta a Pessoas.
+5. O cartão da análise mostra as fotos giradas que ainda não foram abertas neste aparelho.
+6. Na primeira vez que a foto girada abre, o `recado` avisa e oferece Desfazer.
+7. Quem aparece deitado em uma foto em pé pode ser confundido com foto deitada.
 
 ## Juntar com outra
 

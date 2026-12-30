@@ -47,10 +47,6 @@ const CHAVE_DA_ANALISE = 'analise-de-rostos';
 export const lerAnalise = () => lerEstado(CHAVE_DA_ANALISE);
 export const guardarAnalise = (valor) => guardarEstado(CHAVE_DA_ANALISE, valor);
 
-const CHAVE_DAS_CONFERIDAS = 'posicoes-conferidas';
-export const lerConferidas = () => lerEstado(CHAVE_DAS_CONFERIDAS);
-export const guardarConferidas = (shas) => guardarEstado(CHAVE_DAS_CONFERIDAS, shas);
-
 export const lerRecorte = (id) => transacao(['recortes'], 'readonly', (gaveta) => gaveta.get(id));
 
 export const guardarRecorte = (id, recorte) => transacao(['recortes'], 'readwrite', (gaveta) => gaveta.put(recorte, id));

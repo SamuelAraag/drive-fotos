@@ -4063,14 +4063,22 @@ body.modo-selecao .dia__selecao {
   }
 }
 
-.posicoes__giradas {
+.giradas {
   display: grid;
   grid-column: 1 / -1;
   grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
   gap: var(--e1);
 }
 
-.posicoes__giradas[hidden] {
+.leitura__giradas {
+  grid-column: 1 / -1;
+}
+
+.leitura__giradas[hidden] {
+  display: none;
+}
+
+.giradas[hidden] {
   display: none;
 }
 

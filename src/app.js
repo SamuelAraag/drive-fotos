@@ -16,14 +16,16 @@ const INTERVALO_DE_CONFERENCIA = 30000;
 
 const CAMINHO = /^(fotos|miniaturas|registros)\/(\d{4})\/((\d{8})T(\d{6})-[0-9a-z]+)\.([0-9a-z]+)$/i;
 
-function mostrarAnaliseNoTopo({ fase, etapa, feitas, total, faltam, erro }) {
+let ultimaAnalise = null;
+
+function mostrarAnaliseNoTopo(dados) {
+  ultimaAnalise = dados;
+  const { fase, etapa, feitas, total, faltam, erro } = dados;
   const aviso = document.getElementById('analise-global');
   const parada = fase === 'parada';
-  aviso.hidden = parada && !erro && faltam === 0;
-  const daPosicao = etapa === analise.ETAPA_DA_POSICAO;
-  const nome = daPosicao ? 'Fotos deitadas' : etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
-  if (parada && erro && daPosicao) aviso.textContent = 'A busca por fotos deitadas parou';
-  else if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
+  aviso.hidden = pessoas.naLista() || (parada && !erro && faltam === 0);
+  const nome = etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
+  if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
   else aviso.textContent = fase === 'preparando' ? nome : `${nome}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
 }
 
@@ -999,6 +1001,7 @@ async function abrirSemData() {
 }
 
 function aplicarRota() {
+  if (ultimaAnalise) mostrarAnaliseNoTopo(ultimaAnalise);
   if (!fotos) return;
   if (naTelaDeFavoritas() && modoSelecao) limparSelecao();
   if (naTelaDeFavoritas() || location.hash === '') scrollTo({ top: 0 });
