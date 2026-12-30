@@ -1,5 +1,17 @@
 export const NOVIDADES = [
   {
+    versao: '1.32.0',
+    quando: '2026-12-29T22:43',
+    titulo: 'Rostos em fotos deitadas',
+    mudancas: [
+      'Em Pessoas, a segunda análise gira cada foto para achar quem está deitado ou de cabeça para baixo. Ela também procura rostos pequenos e só começa quando você tocar em "Fazer segunda análise".',
+      'Rostos pequenos de fotos novas, como os de grupo, agora aparecem depois da segunda análise.',
+      '"Ler de novo" confere as fotos com rosto sem nome. Os nomes e as respostas que você já deu não mudam.',
+      'Rostos com leitura fraca saem de "É a mesma pessoa?". Alguns objetos ainda podem aparecer.',
+      'Durante a análise, uma linha abaixo do topo mostra quantas fotos já foram lidas.',
+    ],
+  },
+  {
     versao: '1.31.0',
     quando: '2026-12-29T11:00',
     titulo: 'Responder arrastando a carta',
