@@ -1,6 +1,9 @@
 export const LADO = 640;
 export const MENOR_ROSTO = 36;
 export const LADO_DO_RECORTE = 112;
+const CERTEZA_BOA = 0.72;
+const FORCA_BOA = 5;
+const FORCA_ALTA = 9;
 const PASSOS = [8, 16, 32];
 const SOBREPOSICAO_MAXIMA = 0.3;
 const MOLDE = [
@@ -10,6 +13,13 @@ const MOLDE = [
   [41.5493, 92.3655],
   [70.7299, 92.2041],
 ];
+
+export function rostoFraco({ certeza, forca, marcado }) {
+  if (marcado) return false;
+  const medida = Number.isFinite(forca);
+  if (medida && forca < FORCA_BOA) return true;
+  return certeza < CERTEZA_BOA && !(medida && forca >= FORCA_ALTA);
+}
 
 export function entradaDoDetector(pixels) {
   const total = LADO * LADO;

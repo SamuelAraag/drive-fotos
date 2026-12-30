@@ -33,6 +33,7 @@ const TEMPO_ENTRE_CONFERENCIAS = 10000;
 let conferidaEm = 0;
 let desenhoAdiado = null;
 let perguntas = null;
+let falhasTentadas = 0;
 let perguntaAberta = null;
 let perguntaMantida = null;
 let respondendo = false;
@@ -607,6 +608,19 @@ function desenharAvulsas() {
 
 const HORA = { hour: '2-digit', minute: '2-digit' };
 
+const fotosDaFila = (shas) => shas.map(acervo.fotoPorSha).filter(Boolean);
+
+function proximaAnalise() {
+  const pendentes = acervo.semLeitura();
+  const primeira = [...new Set([...fotosDaFila(analise.naPrimeira()), ...pendentes])];
+  if (primeira.length > 0) return { lista: primeira, etapa: 1 };
+  const segunda = fotosDaFila(analise.naSegunda());
+  if (segunda.length > 0) return { lista: segunda, etapa: 2 };
+  const falhas = acervo.queFalharam();
+  if (falhas.length > falhasTentadas) return { lista: falhas, etapa: 1, falhas: true };
+  return { lista: acervo.fotosSemNome(), etapa: 1 };
+}
+
 function textosDaAnalise() {
   const { fase, feitas, total, baixado, ate } = analise.situacao;
   const faltam = acervo.semLeitura().length;
@@ -627,8 +641,26 @@ function textosDaAnalise() {
     const detalhe = 'A leitura acontece neste navegador. Nenhuma foto vai para outro serviço.';
     return { texto: `${contar(faltam, 'foto ainda não analisada', 'fotos ainda não analisadas')}`, detalhe, acao: 'Analisar agora' };
   }
+  const paradas = fotosDaFila(analise.naPrimeira()).length;
+  if (paradas > 0) return { texto: contar(paradas, 'foto para terminar de ler', 'fotos para terminar de ler'), detalhe: 'A análise continua de onde parou.', acao: 'Continuar análise' };
+  const segunda = fotosDaFila(analise.naSegunda()).length;
+  if (segunda > 0) {
+    return {
+      texto: contar(segunda, 'foto para a segunda análise', 'fotos para a segunda análise'),
+      detalhe: 'O app gira cada foto para achar quem está deitado e procura rostos pequenos. Demora mais que a primeira, então você escolhe quando fazer.',
+      acao: 'Fazer segunda análise',
+    };
+  }
   const falhas = acervo.queFalharam().length;
-  if (falhas > 0) return { texto: contar(falhas, 'foto não pôde ser lida', 'fotos não puderam ser lidas'), detalhe: '', acao: 'Tentar de novo', deNovo: true };
+  if (falhas > falhasTentadas) return { texto: contar(falhas, 'foto não pôde ser lida', 'fotos não puderam ser lidas'), detalhe: '', acao: 'Tentar de novo' };
+  const semNome = acervo.fotosSemNome().length;
+  if (semNome > 0) {
+    return {
+      texto: contar(semNome, 'foto com rosto sem nome', 'fotos com rostos sem nome'),
+      detalhe: 'Ler de novo confere se são rostos mesmo e procura outros nessas fotos. Os nomes e as respostas que você já deu não mudam.',
+      acao: 'Ler de novo',
+    };
+  }
   return null;
 }
 
@@ -968,6 +1000,7 @@ export async function aprontar() {
   if (pronta) return;
   falhou = false;
   try {
+    await analise.carregar();
     await acervo.preparar();
     await acervo.aplicarRespostas();
     pronta = true;
@@ -1030,8 +1063,10 @@ async function alternarAnalise() {
     await parou;
     return;
   }
-  if (acervo.semLeitura().length === 0) await acervo.esquecerFalhas();
-  const andamento = analise.comecar(acervo.semLeitura(), {
+  const { lista, etapa, falhas } = proximaAnalise();
+  if (lista.length === 0) return;
+  if (falhas) await acervo.esquecerFalhas();
+  const andamento = analise.comecar(lista, {
     ...deps,
     aoAndar: () => {
       if (naRota()) desenharAnalise();
@@ -1039,6 +1074,7 @@ async function alternarAnalise() {
     aoLer: acervo.incluirLeitura,
     aoJuntar: juntarNovos,
     aoTerminar: async () => {
+      if (falhas) falhasTentadas = acervo.queFalharam().length;
       if (pronta) {
         await juntarNovos();
         duvidasAbertas();
@@ -1046,7 +1082,7 @@ async function alternarAnalise() {
       desenharAnalise();
       acervo.subirAnalise().catch((erro) => console.error(erro));
     },
-  });
+  }, { etapa });
   desenharAnalise();
   await andamento;
 }
@@ -1944,4 +1980,5 @@ export async function sair() {
   await analise.pausar();
   await acervo.limpar();
   analise.situacao.erro = null;
+  await analise.carregar();
 }

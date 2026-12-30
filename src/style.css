@@ -143,6 +143,21 @@ h2:focus {
   min-height: 56px;
 }
 
+.topo__analise {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 1600px;
+  min-height: 44px;
+  margin: 0 auto;
+  padding: 0 var(--margem);
+  font-variant-numeric: tabular-nums;
+}
+
+.topo__analise[hidden] {
+  display: none;
+}
+
 .logo {
   display: block;
   width: var(--e5);

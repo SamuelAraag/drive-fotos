@@ -3,6 +3,7 @@ import * as foto from './foto.js';
 import * as github from './github.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
+import * as analise from './analise-de-rostos.js';
 import * as pessoas from './tela-pessoas.js';
 import * as convite from './convite-de-pessoas.js';
 import * as ui from './ui.js';
@@ -12,6 +13,18 @@ const TETO_NA_MEMORIA = 150 * 1024 * 1024;
 const INTERVALO_DE_CONFERENCIA = 30000;
 
 const CAMINHO = /^(fotos|miniaturas|registros)\/(\d{4})\/((\d{8})T(\d{6})-[0-9a-z]+)\.([0-9a-z]+)$/i;
+
+function mostrarAnaliseNoTopo({ fase, etapa, feitas, total, faltam, erro }) {
+  const aviso = document.getElementById('analise-global');
+  const parada = fase === 'parada';
+  aviso.hidden = parada && !erro && faltam === 0;
+  const nome = etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
+  if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
+  else aviso.textContent = fase === 'preparando' ? nome : `${nome}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
+}
+
+analise.observar(mostrarAnaliseNoTopo);
+analise.carregar().catch((erro) => console.error(erro));
 
 let fotos = null;
 let modoSelecao = false;

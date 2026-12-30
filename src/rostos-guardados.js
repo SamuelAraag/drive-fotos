@@ -43,6 +43,10 @@ export const lerEstado = (chave) => transacao(['estado'], 'readonly', (gaveta) =
 
 export const guardarEstado = (chave, valor) => transacao(['estado'], 'readwrite', (gaveta) => gaveta.put(valor, chave));
 
+const CHAVE_DA_ANALISE = 'analise-de-rostos';
+export const lerAnalise = () => lerEstado(CHAVE_DA_ANALISE);
+export const guardarAnalise = (valor) => guardarEstado(CHAVE_DA_ANALISE, valor);
+
 export const lerRecorte = (id) => transacao(['recortes'], 'readonly', (gaveta) => gaveta.get(id));
 
 export const guardarRecorte = (id, recorte) => transacao(['recortes'], 'readwrite', (gaveta) => gaveta.put(recorte, id));
