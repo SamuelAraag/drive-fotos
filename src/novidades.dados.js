@@ -5,6 +5,7 @@ export const NOVIDADES = [
     titulo: 'Rostos em pé em qualquer aparelho',
     mudancas: [
       'Em Pessoas e nas perguntas, o rosto de uma foto deitada agora aparece em pé em todos os aparelhos.',
+      'O papel de parede da pessoa acompanha o giro da foto.',
     ],
   },
   {

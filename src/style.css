@@ -5229,7 +5229,7 @@ body:has(.faixa--com) {
   background: var(--superficie);
 }
 
-.faixa__fundo img {
+.faixa__fundo :is(img, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;

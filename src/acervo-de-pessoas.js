@@ -411,9 +411,9 @@ const papeisDa = (pessoa) => [...papeis.todos()].filter(([rosto]) => pessoa.rost
 
 export function papelDe(pessoa) {
   const emOrdem = papeisDa(pessoa).sort(([, a], [, b]) => (a.em < b.em ? 1 : -1));
-  for (const [, { foto: inicio, posicao }] of emOrdem) {
+  for (const [, { foto: inicio, posicao, giro = 0 }] of emOrdem) {
     const foto = [...fotoDe.values()].find(({ sha }) => sha.startsWith(inicio));
-    if (foto) return { foto, posicao: Math.min(100, Math.max(0, Number(posicao) || 0)) };
+    if (foto) return { foto, giro, posicao: Math.min(100, Math.max(0, Number(posicao) || 0)) };
   }
   return null;
 }
@@ -427,12 +427,14 @@ function rostoNaFoto(pessoa, inicio) {
   return daFoto.find((id) => !id.includes('-m')) ?? daFoto[0];
 }
 
+export const rostoDaPessoaNaFoto = (pessoa, { sha }) => porId.get(rostoNaFoto(pessoa, sha.slice(0, 12))) ?? null;
+
 export function definirPapel(pessoa, papel) {
   const antigos = papeisDa(pessoa).map(([rosto]) => rosto);
   const naFoto = papel && rostoNaFoto(pessoa, papel.foto.sha.slice(0, 12));
   const dono = papel && (naFoto ?? rostoParaGuardar(pessoa));
   papeis.tirar(antigos.filter((rosto) => rosto !== dono));
-  if (papel) papeis.anotar(dono, { foto: papel.foto.sha.slice(0, 12), posicao: papel.posicao });
+  if (papel) papeis.anotar(dono, { foto: papel.foto.sha.slice(0, 12), posicao: papel.posicao, giro: papel.giro });
 }
 
 const donoDoRosto = (id) => registro.estado.pessoas.find((pessoa) => pessoa.rostos[id]) ?? null;

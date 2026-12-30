@@ -131,7 +131,7 @@ A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
 4. Enviar vídeo, HEIC ou arquivo acima de 25 MB.
 5. Copiar o acervo para fora do GitHub. A página Backup envia fotos para o repositório.
 6. Baixar ou copiar o link da foto já girada. Os dois entregam o arquivo original.
-7. Girar o quadro de marcar rosto e o papel de parede.
+7. Girar o quadro de marcar rosto.
 
 ## Estrutura
 

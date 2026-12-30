@@ -100,6 +100,7 @@ A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da
 4. Remover não pede confirmação, porque o recado tem Desfazer.
 5. Sem papel de parede escolhido, a faixa usa a foto do rosto e acompanha a troca de rosto. Esse padrão
    não é gravado e não mostra Remover.
+6. A faixa segue o giro da foto, escolhida ou padrão. Se a foto girar depois, a posição volta para o rosto.
 
 ## Pessoa principal
 

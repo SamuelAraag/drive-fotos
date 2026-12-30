@@ -138,6 +138,8 @@ export function acertarRostos() {
     esquecerRecortes([imagem.dataset.rosto]);
     trocarRosto(imagem.dataset.rosto).catch((erro) => console.error(erro));
   }
+  const pessoa = carregada() && naRota() ? pessoaAberta() : null;
+  if (pessoa && parteAtual) papel.desenhar(pessoa);
 }
 
 async function trocarRosto(rosto) {
