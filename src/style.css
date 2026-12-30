@@ -1882,7 +1882,8 @@ body.modo-selecao .dia__selecao {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 52px;
+  flex: 0 1 52px;
+  min-width: 44px;
   height: 52px;
   padding: 0;
   border-radius: var(--raio-pilula);
@@ -1968,6 +1969,41 @@ body.modo-selecao .dia__selecao {
   width: 100%;
   height: 100%;
   object-fit: contain;
+}
+
+[data-giro='90'] {
+  rotate: 90deg;
+}
+
+[data-giro='180'] {
+  rotate: 180deg;
+}
+
+[data-giro='270'] {
+  rotate: 270deg;
+}
+
+.visor__foto :is([data-giro='90'], [data-giro='270']) {
+  inset: 50% auto auto 50%;
+  width: var(--altura-da-foto);
+  max-width: none;
+  height: var(--largura-da-foto);
+  translate: -50% -50%;
+}
+
+.favoritas__item :is([data-giro='90'], [data-giro='270']) {
+  position: absolute;
+  top: 12.5%;
+  left: -16.6667%;
+  width: 133.3334%;
+  max-width: none;
+  height: 75%;
+}
+
+@media (max-width: 359px) {
+  .visor__botoes {
+    gap: 1px;
+  }
 }
 
 .visor__girador {

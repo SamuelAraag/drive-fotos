@@ -57,6 +57,15 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
    foto original. Os quatro primeiros são preparados com a foto aberta, menos na economia de dados.
 4. Com movimento reduzido, nada disso anima.
 
+## Girar a foto aberta
+
+1. Cada toque em Girar vira a foto 90° no sentido horário, em 360 ms. O botão não sai do lugar.
+2. O giro é salvo sozinho 0,8 s depois do último toque. Toques seguidos viram uma gravação só.
+3. "Salvando..." e "Salvo" aparecem ao lado da posição da foto. Se falhar, um aviso diz que o app tenta
+   de novo em 1 minuto, e a foto continua girada.
+4. As imagens usam o atributo `data-giro`. O arquivo original não muda.
+5. Com movimento reduzido, a foto troca de posição sem animação.
+
 ## Papel de parede
 
 A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.

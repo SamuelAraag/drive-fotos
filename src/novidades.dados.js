@@ -10,6 +10,17 @@ export const NOVIDADES = [
     ],
   },
   {
+    versao: '1.33.0',
+    quando: '2026-12-30T08:10',
+    titulo: 'Girar fotos',
+    mudancas: [
+      'A foto aberta tem o botão Girar. Cada toque vira a foto 90 graus no sentido horário.',
+      'O giro é salvo sozinho e aparece na lista, em Favoritas, em Pessoas e nos outros aparelhos.',
+      'No computador, o atalho é Shift+R. R continua abrindo Renomear.',
+      'Baixar e Copiar link ainda entregam a foto como foi enviada. Os rostos recortados também não giram.',
+    ],
+  },
+  {
     versao: '1.32.0',
     quando: '2026-12-29T22:43',
     titulo: 'Rostos em fotos deitadas',

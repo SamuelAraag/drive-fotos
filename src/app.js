@@ -1,6 +1,7 @@
 import * as armazem from './armazem.js';
 import * as foto from './foto.js';
 import * as github from './github.js';
+import * as giros from './giros.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as analise from './analise-de-rostos.js';
@@ -838,6 +839,31 @@ function alternarFavoritaAberta() {
   mostrarMudancaDeFavoritas([item], favorita);
 }
 
+function girarAberta() {
+  const item = fotoAberta();
+  if (!item) return;
+  giros.girar(item);
+  ui.girarNoVisor(item);
+  ui.situacaoDoGiro(giros.temMudanca(item) ? 'salvando' : null);
+}
+
+function giroMudou(situacao, shas) {
+  if (!shas.includes(fotoAberta()?.sha)) return;
+  ui.situacaoDoGiro(situacao);
+}
+
+async function lerGiros() {
+  try {
+    if (await giros.puxar(arvoreLida)) {
+      if (fotos) render();
+      ui.renderGiroNoVisor();
+    }
+    giros.retomar();
+  } catch (erro) {
+    if (!tokenVenceu(erro)) console.error(erro);
+  }
+}
+
 function favoritarSelecao() {
   const itens = fotos?.filter((item) => fotosSelecionadas.has(item.id)) ?? [];
   if (itens.length === 0) return;
@@ -1021,6 +1047,7 @@ async function lerFotos() {
   arvoreLida = await github.lerArvore();
   const lista = montarFotos(arvoreLida);
   lerFavoritas();
+  lerGiros();
   conferidoEm = Date.now();
   return lista;
 }
@@ -1191,6 +1218,7 @@ function sair() {
   esquecerMiniaturas();
   esquecerOriginais();
   armazem.limpar();
+  giros.limpar();
   pessoas.sair().catch((erro) => console.error(erro));
   ui.mostrarTela(null);
   ui.abrirLogin();
@@ -1644,6 +1672,7 @@ ui.ligarEventos({
   alternarFavorita,
   alternarFavoritaAberta,
   favoritarSelecao,
+  girarAberta,
 });
 
 async function baixarParaLeitura(item) {
@@ -1680,6 +1709,15 @@ async function sairDaFotoPara(rota, rosto, grande) {
     saindoDaFoto = false;
   }
 }
+
+giros.ligar({
+  lerArvore: github.lerArvore,
+  lerTexto: async (sha) => (await github.lerBlob(sha)).text(),
+  gravar: github.gravar,
+  temToken: () => Boolean(github.lerToken()),
+  tokenVenceu,
+  aoMudar: giroMudou,
+});
 
 pessoas.ligar({
   sairDaFotoPara,

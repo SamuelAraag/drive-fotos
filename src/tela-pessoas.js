@@ -5,6 +5,7 @@ import * as marcador from './marcar-rosto.js';
 import * as papel from './papel-de-parede.js';
 import * as roda from './roda-de-rostos.js';
 import { vetorParaTexto } from './pessoas-arquivos.js';
+import { giroDe, marcarGiro } from './giros.js';
 import { marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
 import { entrarNoPar, esperarNoPar, ligarDeslize, sairDoPar, vestirPar } from './deslize-de-duvida.js';
 
@@ -205,6 +206,7 @@ function imagemDaFoto(foto) {
   const imagem = criar('img', 'miniatura');
   Object.assign(imagem, { alt: '', width: 192, height: 192 });
   fotoDaImagem.set(imagem, foto);
+  marcarGiro(imagem, giroDe(foto));
   if (fotosMostradas.has(foto.sha)) carregarFoto(imagem);
   else vigia.observe(imagem);
   return imagem;
