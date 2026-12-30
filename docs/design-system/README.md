@@ -71,6 +71,7 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
 1. O app gira uma foto quando um rosto aparece bem em uma só posição. A regra está em
    `src/posicao-das-fotos.js`: força 9 ou mais, e 1,5 vez a força da segunda melhor posição.
 2. Foto girada ou desfeita à mão nunca muda sozinha. O giro 0 fica guardado em `giros.json` para isso.
+   Ao apagar a foto, o giro sai junto, se não houver outra cópia do arquivo. Foto reenviada começa sem giro.
 3. A posição é conferida na análise de rostos, sem botão separado. Foto com rosto já lido passa só pela
    posição, na mesma análise. O campo `posicao` em `pessoas/rostos/` evita repetir em outro aparelho.
    Foto recém-enviada também é conferida, se o leitor já estiver no aparelho.

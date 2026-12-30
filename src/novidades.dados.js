@@ -7,6 +7,7 @@ export const NOVIDADES = [
       'A análise de rostos agora também gira fotos deitadas, quando um rosto mostra a posição certa.',
       'As fotos já analisadas voltam para a análise uma vez, só para conferir a posição.',
       'Ao abrir uma foto girada pelo app, um aviso oferece Desfazer. Foto que você girou ou desfez não muda sozinha.',
+      'Apagar uma foto também apaga o giro dela. Se você enviar a mesma foto de novo, ela começa sem giro.',
       'Uma pessoa deitada pode enganar o app. Já estamos resolvendo; até lá, use Desfazer.',
       'Em Juntar com outra, a primeira pessoa da busca já vem marcada, e Enter confirma.',
       'Depois de juntar uma pessoa sem nome, você volta para a lista, no mesmo lugar.',

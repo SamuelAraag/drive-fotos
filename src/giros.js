@@ -3,6 +3,8 @@ import { criarArquivo } from './arquivo-do-repositorio.js';
 const CHAVE_DAS_VISTAS = 'drive-fotos.giros-vistos';
 const ESPERA_DO_SOZINHO = 60000;
 
+const esquecidas = new Set();
+
 const arquivo = criarArquivo({
   caminho: 'giros.json',
   campo: 'giros',
@@ -10,7 +12,7 @@ const arquivo = criarArquivo({
   mensagem: 'fotos: girar',
   espera: 800,
   vale: ({ giro }) => Number.isFinite(giro),
-  aceita: (enviado, guardado) => !(enviado.sozinha && guardado),
+  aceita: (enviado, guardado, chave) => !(enviado.sozinha && guardado && !esquecidas.has(chave)),
 });
 
 const jaForamSozinhas = new Set();
@@ -38,6 +40,7 @@ export function limpar() {
   lidos = false;
   vistas = new Set();
   jaForamSozinhas.clear();
+  esquecidas.clear();
   localStorage.removeItem(CHAVE_DAS_VISTAS);
   arquivo.limpar();
 }
@@ -54,13 +57,29 @@ const sozinha = (foto) => Boolean(arquivo.valorDe(foto.sha)?.sozinha);
 
 export const porConferir = (foto) => sozinha(foto) && !vistas.has(foto.sha);
 
-export function marcarVista(foto) {
-  vistas.add(foto.sha);
+function guardarVistas() {
   try {
     localStorage.setItem(CHAVE_DAS_VISTAS, JSON.stringify([...vistas]));
   } catch (erro) {
     console.error(erro);
   }
+}
+
+export function marcarVista(foto) {
+  vistas.add(foto.sha);
+  guardarVistas();
+}
+
+export function esquecer(shas) {
+  let mudouVistas = false;
+  for (const sha of new Set(shas)) {
+    jaForamSozinhas.delete(sha);
+    if (vistas.delete(sha)) mudouVistas = true;
+    if (lidos && !arquivo.valorDe(sha)) continue;
+    esquecidas.add(sha);
+    arquivo.anotar(sha, { giro: null });
+  }
+  if (mudouVistas) guardarVistas();
 }
 
 export function girarSozinha(foto, giro) {

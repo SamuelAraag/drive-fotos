@@ -133,7 +133,7 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
       const { sha, valores } = await lerArquivo(await deps.lerArvore());
       const recusados = new Set();
       for (const [chave, valor] of enviados) {
-        if (!aceita(valor, valores.get(chave))) recusados.add(chave);
+        if (!aceita(valor, valores.get(chave), chave)) recusados.add(chave);
         else if (vale(valor)) valores.set(chave, valor);
         else valores.delete(chave);
       }

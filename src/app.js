@@ -609,8 +609,10 @@ function removerFotosDaLista(removidas) {
   const emUso = new Set(fotos.flatMap((item) => [item.sha, item.miniatura, item.registro]));
   const shasRemovidos = new Set(removidas.flatMap((item) => [item.sha, item.miniatura, item.registro]));
   armazem.apagar([...shasRemovidos].filter((sha) => sha && !emUso.has(sha)));
+  const semCopia = [...new Set(removidas.map((item) => item.sha))].filter((sha) => !emUso.has(sha));
+  giros.esquecer(semCopia);
   pessoas.atualizarFotos(fotos);
-  pessoas.tirarFotos([...new Set(removidas.map((item) => item.sha))].filter((sha) => !emUso.has(sha))).catch((erro) => console.error(erro));
+  pessoas.tirarFotos(semCopia).catch((erro) => console.error(erro));
   for (const sha of new Set(removidas.map((item) => item.sha))) {
     const guardada = originais.get(sha);
     if (!guardada || emUso.has(sha)) continue;
@@ -879,6 +881,7 @@ async function conferirNovas(novas) {
   for (const nova of novas) {
     if (await posicao.conferir(nova, baixarParaLeitura)) ui.marcarGiroNasListas(nova);
   }
+  giros.salvarAgora();
 }
 
 function girarAberta() {
@@ -1564,7 +1567,10 @@ function registrarLote(lote) {
   if (!fotos) return;
   const novas = lote.map((item) => item.pronta.nova);
   const ids = new Set(novas.map((nova) => nova.id));
-  fotos = [...novas, ...fotos.filter((existente) => !ids.has(existente.id))].sort(porIdDecrescente);
+  const antigas = fotos.filter((existente) => !ids.has(existente.id));
+  const jaTinham = new Set(antigas.map(({ sha }) => sha));
+  giros.esquecer(novas.map(({ sha }) => sha).filter((sha) => !jaTinham.has(sha)));
+  fotos = [...novas, ...antigas].sort(porIdDecrescente);
   armazem.guardarFotos(fotos);
   render();
 
