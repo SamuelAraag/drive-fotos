@@ -1,5 +1,42 @@
 export const NOVIDADES = [
   {
+    versao: '1.34.0',
+    quando: '2026-12-30T11:00',
+    titulo: 'Fotos deitadas e juntar pessoas',
+    mudancas: [
+      'Depois do envio, o app já procura os rostos das fotos novas, sem você abrir Pessoas. Em um aparelho novo, faça a primeira análise em Pessoas, que baixa o leitor de rostos.',
+      'A segunda análise de rostos agora começa sozinha quando a primeira termina.',
+      'Se o app fechar ou a internet cair no meio da análise, ela continua sozinha em Pessoas, de onde parou.',
+      'A segunda análise também deixa em pé as fotos deitadas, quando um rosto mostra a posição certa.',
+      'Ao abrir uma foto girada pelo app, escolha Manter ou Desfazer. A resposta vale em todos os aparelhos. Foto que você girou ou desfez não muda sozinha.',
+      'Apagar uma foto também apaga o giro dela. Se você enviar a mesma foto de novo, ela começa sem giro.',
+      'Uma pessoa deitada pode enganar o app. Já estamos resolvendo; até lá, use Desfazer.',
+      'Em Juntar com outra, a primeira pessoa da busca já vem marcada, e Enter confirma.',
+      'Depois de juntar uma pessoa sem nome, você volta para a lista, no mesmo lugar.',
+    ],
+  },
+  {
+    versao: '1.33.1',
+    quando: '2026-12-30T09:30',
+    titulo: 'Pessoas em um aparelho novo',
+    mudancas: [
+      'Na primeira visita a Pessoas, uma roda de rostos mostra quais anos já foram lidos.',
+      '"Nenhuma pessoa ainda" só aparece quando não há ninguém cadastrado. Antes, a frase aparecia enquanto os rostos ainda estavam chegando.',
+      'Se a conexão falhar, o app avisa e continua de onde parou quando você tocar em "Tentar de novo".',
+    ],
+  },
+  {
+    versao: '1.33.0',
+    quando: '2026-12-30T08:10',
+    titulo: 'Girar fotos',
+    mudancas: [
+      'A foto aberta tem o botão Girar. Cada toque vira a foto 90 graus no sentido horário.',
+      'O giro é salvo sozinho e aparece na lista, em Favoritas, em Pessoas e nos outros aparelhos.',
+      'No computador, o atalho é Shift+R. R continua abrindo Renomear.',
+      'Baixar e Copiar link ainda entregam a foto como foi enviada. Os rostos recortados também não giram.',
+    ],
+  },
+  {
     versao: '1.32.0',
     quando: '2026-12-29T22:43',
     titulo: 'Rostos em fotos deitadas',

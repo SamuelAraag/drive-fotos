@@ -24,6 +24,7 @@ const GRUPOS = [
       [['Home', 'End'], 'Primeira e última foto'],
       [['Shift', 'F'], 'Favoritar'],
       [['Shift', 'D'], 'Baixar'],
+      [['Shift', 'R'], 'Girar'],
       [['C'], 'Copiar link'],
       [['R'], 'Renomear'],
       [['Delete'], 'Apagar, com confirmação'],

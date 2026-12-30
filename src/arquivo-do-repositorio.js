@@ -4,7 +4,7 @@ const ESPERA_DEPOIS_DO_ERRO = 60000;
 const TEMPO_DO_RECENTE = 60000;
 const VERSAO = 1;
 
-export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, vale }) {
+export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, vale, aceita = () => true }) {
   let deps = null;
   const chaveDosLidos = `${chaveLocal}.lidos`;
   let { lidos, lidosDe } = lerLidos();
@@ -12,6 +12,7 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
   let pendentes = lerPendentes();
   let relogio = null;
   let gravando = false;
+  let aoMudar = () => {};
 
   function lerLidos() {
     try {
@@ -69,12 +70,28 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     return juntos;
   }
 
-  function anotar(chave, valor) {
+  function anotar(chave, valor, quando) {
     const em = new Date().toISOString();
     pendentes.set(chave, { ...valor, em });
     guardarPendentes();
-    agendar();
+    agendar(quando);
     return em;
+  }
+
+  function valorDe(chave) {
+    const valor = pendentes.get(chave) ?? lidos.get(chave);
+    return valor && vale(valor) ? valor : null;
+  }
+
+  function voltarAoGuardado(chave, ehIgual) {
+    if (gravando || !ehIgual(lidos.get(chave))) return false;
+    pendentes.delete(chave);
+    guardarPendentes();
+    if (pendentes.size === 0) {
+      clearTimeout(relogio);
+      relogio = null;
+    }
+    return true;
   }
 
   async function lerArquivo(arvore) {
@@ -104,14 +121,20 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     if (pendentes.size > 0 && relogio === null && !gravando) agendar();
   }
 
+  function salvarAgora() {
+    if (pendentes.size > 0 && !gravando) agendar();
+  }
+
   async function gravar() {
     if (gravando || pendentes.size === 0 || !deps.temToken()) return;
     gravando = true;
     const enviados = new Map(pendentes);
     try {
       const { sha, valores } = await lerArquivo(await deps.lerArvore());
+      const recusados = new Set();
       for (const [chave, valor] of enviados) {
-        if (vale(valor)) valores.set(chave, valor);
+        if (!aceita(valor, valores.get(chave), chave)) recusados.add(chave);
+        else if (vale(valor)) valores.set(chave, valor);
         else valores.delete(chave);
       }
       const emOrdem = [...valores].sort(([a], [b]) => (a < b ? -1 : 1));
@@ -119,16 +142,20 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
       const novo = await shaDoGit(texto);
       if (novo !== sha && (sha || valores.size > 0)) await deps.gravar([{ caminho, texto }], mensagem);
       guardarLidos(valores, sha || valores.size > 0 ? novo : null);
-      for (const [chave, valor] of enviados) recentes.set(chave, { valor, ate: Date.now() + TEMPO_DO_RECENTE });
+      for (const [chave, valor] of enviados) if (!recusados.has(chave)) recentes.set(chave, { valor, ate: Date.now() + TEMPO_DO_RECENTE });
       for (const [chave, enviado] of enviados) if (pendentes.get(chave) === enviado) pendentes.delete(chave);
       guardarPendentes();
     } catch (erro) {
       console.error(erro);
-      if (!deps.tokenVenceu(erro)) agendar(ESPERA_DEPOIS_DO_ERRO);
+      if (!deps.tokenVenceu(erro)) {
+        agendar(ESPERA_DEPOIS_DO_ERRO);
+        aoMudar('falhou', [...enviados.keys()]);
+      }
       return;
     } finally {
       gravando = false;
     }
+    aoMudar('salvo', [...enviados.keys()].filter((chave) => !pendentes.has(chave)));
     if (pendentes.size > 0) agendar();
   }
 
@@ -139,5 +166,10 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     guardarLidos(new Map(), null);
   }
 
-  return { ligar: (dependencias) => (deps = dependencias), todos, anotar, puxar, retomar, limpar };
+  function ligar({ aoMudar: avisar, ...dependencias }) {
+    deps = dependencias;
+    if (avisar) aoMudar = avisar;
+  }
+
+  return { ligar, todos, temPendente: (chave) => pendentes.has(chave), valorDe, voltarAoGuardado, anotar, puxar, retomar, salvarAgora, limpar };
 }

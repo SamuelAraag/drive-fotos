@@ -1,6 +1,7 @@
 import * as armazem from './armazem.js';
 import * as foto from './foto.js';
 import * as github from './github.js';
+import * as giros from './giros.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as analise from './analise-de-rostos.js';
@@ -14,12 +15,17 @@ const INTERVALO_DE_CONFERENCIA = 30000;
 
 const CAMINHO = /^(fotos|miniaturas|registros)\/(\d{4})\/((\d{8})T(\d{6})-[0-9a-z]+)\.([0-9a-z]+)$/i;
 
-function mostrarAnaliseNoTopo({ fase, etapa, feitas, total, faltam, erro }) {
+let ultimaAnalise = null;
+
+function mostrarAnaliseNoTopo(dados) {
+  ultimaAnalise = dados;
+  const { fase, etapa, feitas, total, faltam, erro } = dados;
   const aviso = document.getElementById('analise-global');
   const parada = fase === 'parada';
-  aviso.hidden = parada && !erro && faltam === 0;
+  aviso.hidden = pessoas.naLista() || (parada && !erro && faltam === 0);
   const nome = etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
   if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
+  else if (fase === 'enviando') aviso.textContent = `${nome}: esperando o envio`;
   else aviso.textContent = fase === 'preparando' ? nome : `${nome}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
 }
 
@@ -59,6 +65,8 @@ let gravarFavoritasEm = null;
 let fila = [];
 let proximoItem = 1;
 let enviando = false;
+let fimDoEnvio = null;
+let enviadasAgora = [];
 let pausadaAte = null;
 let trava = null;
 let progresso = 0;
@@ -291,6 +299,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
     return;
   }
   const item = lista[indice];
+  if (avisoDoGiro !== item.id) fecharAvisoDoGiro();
   const dados = {
     posicao: indice + 1,
     total: lista.length,
@@ -306,6 +315,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
     const url = await baixarOriginal(item);
     if (aberta !== item.id) return;
     ui.mostrarOriginal(item, url);
+    mostrarAvisoDoGiro(item);
     prepararVizinhas(listaDoVisor().findIndex((outra) => outra.id === item.id));
   } catch (erro) {
     if (aberta !== item.id) return;
@@ -375,6 +385,7 @@ function passarFoto(sentido, { ate = false } = {}) {
 let indoParaPessoa = false;
 
 function fotoFechada() {
+  fecharAvisoDoGiro();
   const id = aberta;
   aberta = null;
   navegacao = null;
@@ -600,8 +611,10 @@ function removerFotosDaLista(removidas) {
   const emUso = new Set(fotos.flatMap((item) => [item.sha, item.miniatura, item.registro]));
   const shasRemovidos = new Set(removidas.flatMap((item) => [item.sha, item.miniatura, item.registro]));
   armazem.apagar([...shasRemovidos].filter((sha) => sha && !emUso.has(sha)));
+  const semCopia = [...new Set(removidas.map((item) => item.sha))].filter((sha) => !emUso.has(sha));
+  giros.esquecer(semCopia);
   pessoas.atualizarFotos(fotos);
-  pessoas.tirarFotos([...new Set(removidas.map((item) => item.sha))].filter((sha) => !emUso.has(sha))).catch((erro) => console.error(erro));
+  pessoas.tirarFotos(semCopia).catch((erro) => console.error(erro));
   for (const sha of new Set(removidas.map((item) => item.sha))) {
     const guardada = originais.get(sha);
     if (!guardada || emUso.has(sha)) continue;
@@ -838,6 +851,65 @@ function alternarFavoritaAberta() {
   mostrarMudancaDeFavoritas([item], favorita);
 }
 
+let avisoDoGiro = null;
+
+function fecharAvisoDoGiro() {
+  if (!avisoDoGiro) return;
+  avisoDoGiro = null;
+  pessoas.fecharAviso();
+}
+
+function avisarGiro(item) {
+  avisoDoGiro = item.id;
+  pessoas.avisar('Giramos esta foto', { desfazer: () => desfazerGiro(item), manter: () => manterGiro(item) });
+}
+
+function manterGiro(item) {
+  avisoDoGiro = null;
+  giros.manterSozinha(item);
+  if (aberta === item.id) ui.situacaoDoGiro('salvando');
+}
+
+function desfazerGiro(item) {
+  const volta = -giros.giroDe(item);
+  avisoDoGiro = null;
+  giros.desfazerSozinha(item);
+  if (aberta === item.id) {
+    ui.girarNoVisor(item, volta);
+    ui.situacaoDoGiro('salvando');
+  } else ui.marcarGiroNasListas(item);
+}
+
+function mostrarAvisoDoGiro(item) {
+  if (giros.porConferir(item) && avisoDoGiro !== item.id) avisarGiro(item);
+}
+
+function girarAberta() {
+  const item = fotoAberta();
+  if (!item) return;
+  fecharAvisoDoGiro();
+  giros.girar(item);
+  ui.girarNoVisor(item);
+  ui.situacaoDoGiro(giros.temMudanca(item) ? 'salvando' : null);
+}
+
+function giroMudou(situacao, shas) {
+  if (!shas.includes(fotoAberta()?.sha)) return;
+  ui.situacaoDoGiro(situacao);
+}
+
+async function lerGiros() {
+  try {
+    if (await giros.puxar(arvoreLida)) {
+      if (fotos) render();
+      ui.renderGiroNoVisor();
+    }
+    giros.retomar();
+  } catch (erro) {
+    if (!tokenVenceu(erro)) console.error(erro);
+  }
+}
+
 function favoritarSelecao() {
   const itens = fotos?.filter((item) => fotosSelecionadas.has(item.id)) ?? [];
   if (itens.length === 0) return;
@@ -931,6 +1003,7 @@ async function abrirSemData() {
 }
 
 function aplicarRota() {
+  if (ultimaAnalise) mostrarAnaliseNoTopo(ultimaAnalise);
   if (!fotos) return;
   if (naTelaDeFavoritas() && modoSelecao) limparSelecao();
   if (naTelaDeFavoritas() || location.hash === '') scrollTo({ top: 0 });
@@ -1021,6 +1094,7 @@ async function lerFotos() {
   arvoreLida = await github.lerArvore();
   const lista = montarFotos(arvoreLida);
   lerFavoritas();
+  lerGiros();
   conferidoEm = Date.now();
   return lista;
 }
@@ -1176,6 +1250,7 @@ function sair() {
   fotos = null;
   limparSelecao();
   fila = [];
+  enviadasAgora = [];
   pausadaAte = null;
   ui.esquecerEnvio();
   ui.mostrarSincronia('');
@@ -1191,6 +1266,7 @@ function sair() {
   esquecerMiniaturas();
   esquecerOriginais();
   armazem.limpar();
+  giros.limpar();
   pessoas.sair().catch((erro) => console.error(erro));
   ui.mostrarTela(null);
   ui.abrirLogin();
@@ -1490,8 +1566,12 @@ function registrarLote(lote) {
   if (!fotos) return;
   const novas = lote.map((item) => item.pronta.nova);
   const ids = new Set(novas.map((nova) => nova.id));
-  fotos = [...novas, ...fotos.filter((existente) => !ids.has(existente.id))].sort(porIdDecrescente);
+  const antigas = fotos.filter((existente) => !ids.has(existente.id));
+  const jaTinham = new Set(antigas.map(({ sha }) => sha));
+  giros.esquecer(novas.map(({ sha }) => sha).filter((sha) => !jaTinham.has(sha)));
+  fotos = [...novas, ...antigas].sort(porIdDecrescente);
   armazem.guardarFotos(fotos);
+  enviadasAgora.push(...novas.map(({ sha }) => sha));
   render();
 
   const acabou = !fila.some((outro) => outro.estado === 'aguardando');
@@ -1538,9 +1618,19 @@ async function fecharLote(lote) {
   }
 }
 
+function analisarEnviadas() {
+  const shas = enviadasAgora;
+  enviadasAgora = [];
+  if (shas.length > 0) pessoas.analisarNovas(shas).catch((erro) => console.error(erro));
+}
+
 async function bombear() {
   if (enviando || !github.lerToken()) return;
   enviando = true;
+  let avisarFim;
+  fimDoEnvio = new Promise((resolver) => {
+    avisarFim = resolver;
+  });
   await manterTelaAcordada();
   const inicio = performance.now();
   let lote = [];
@@ -1585,7 +1675,10 @@ async function bombear() {
     renderFila();
   }
   enviando = false;
+  fimDoEnvio = null;
+  avisarFim();
   soltarTela();
+  analisarEnviadas();
 
   const enviadas = fila.filter((item) => item.estado === 'concluido').length;
   fila = fila.filter((item) => item.estado !== 'concluido');
@@ -1644,6 +1737,7 @@ ui.ligarEventos({
   alternarFavorita,
   alternarFavoritaAberta,
   favoritarSelecao,
+  girarAberta,
 });
 
 async function baixarParaLeitura(item) {
@@ -1681,6 +1775,15 @@ async function sairDaFotoPara(rota, rosto, grande) {
   }
 }
 
+giros.ligar({
+  lerArvore: github.lerArvore,
+  lerTexto: async (sha) => (await github.lerBlob(sha)).text(),
+  gravar: github.gravar,
+  temToken: () => Boolean(github.lerToken()),
+  tokenVenceu,
+  aoMudar: giroMudou,
+});
+
 pessoas.ligar({
   sairDaFotoPara,
   lerArvore: github.lerArvore,
@@ -1688,6 +1791,8 @@ pessoas.ligar({
   gravar: github.gravar,
   fotosDa: montarFotos,
   cota: () => github.cota,
+  fimDoEnvio: () => fimDoEnvio,
+  leitorBaixado: leitor.baixado,
   baixar: baixarParaLeitura,
   baixarOriginal: async ({ sha }) => (await armazem.ler(sha)) ?? github.lerBlob(sha),
   recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa),
@@ -1700,6 +1805,8 @@ pessoas.ligar({
   temToken: () => Boolean(github.lerToken()),
   temPerguntas: convite.armar,
   visorAberto: ui.visorAberto,
+  aoGirarSozinha: ui.marcarGiroNasListas,
+  salvarGiros: giros.salvarAgora,
   abrirFoto,
 });
 

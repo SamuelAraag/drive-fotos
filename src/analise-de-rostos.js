@@ -10,19 +10,20 @@ const TRAVA = 'drive-fotos-analise-de-rostos';
 const VERSAO_DA_FILA = 2;
 const ORDEM = { duvida: 0, pequeno: 1, semRosto: 2 };
 
-export const situacao = { fase: 'parada', etapa: 1, feitas: 0, total: 0, baixado: 0, ate: null, erro: null };
+export const situacao = { fase: 'parada', etapa: 1, feitas: 0, total: 0, baixado: 0, ate: null, erro: null, semRede: false };
 
 let cancelar = null;
 let rodando = null;
+let pausada = false;
 let filas = filasVazias();
 const ouvintes = new Set();
 const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('drive-fotos-analise');
 
 function filasVazias() {
-  return { versao: VERSAO_DA_FILA, primeira: [], segunda: [] };
+  return { versao: VERSAO_DA_FILA, andando: false, pausada: false, daVez: null, primeira: [], segunda: [] };
 }
 
-const resumo = () => ({ fase: situacao.fase, etapa: situacao.etapa, feitas: situacao.feitas, total: situacao.total, erro: situacao.erro, faltam: filas.primeira.length });
+const resumo = () => ({ fase: situacao.fase, etapa: situacao.etapa, feitas: situacao.feitas, total: situacao.total, erro: situacao.erro, faltam: filas.primeira.length + (filas.andando || filas.pausada ? filas.segunda.length : 0) });
 
 const avisar = (dados) => {
   for (const ouvinte of ouvintes) ouvinte(dados);
@@ -69,6 +70,12 @@ export const naPrimeira = () => [...filas.primeira];
 
 export const naSegunda = () => [...filas.segunda].sort((a, b) => ORDEM[a.motivo] - ORDEM[b.motivo]).map(({ sha }) => sha);
 
+export const interrompida = () => Boolean(filas.andando);
+
+export const pausadaPelaPessoa = () => Boolean(filas.pausada);
+
+export const daVez = () => filas.daVez ?? null;
+
 const guardarFilas = () => guardados.guardarAnalise(filas);
 
 function dormirAte(quando, sinal) {
@@ -109,6 +116,14 @@ async function esperar(deps, quando, sinal) {
   if (!sinal.aborted) mudar(deps, { fase: 'lendo', ate: null });
 }
 
+async function darVezAoEnvio(deps, sinal) {
+  const fim = deps.fimDoEnvio();
+  if (!fim) return;
+  mudar(deps, { fase: 'enviando' });
+  await Promise.race([fim, new Promise((resolver) => sinal.addEventListener('abort', resolver, { once: true }))]);
+  if (!sinal.aborted) mudar(deps, { fase: 'lendo' });
+}
+
 async function baixarOriginal(foto, deps, sinal) {
   while (!sinal.aborted) {
     try {
@@ -133,22 +148,27 @@ async function procurarPequenos(foto, resultado, deps, sinal) {
   }
 }
 
+function falhaDaBusca(erro) {
+  if (erro.tipo === 'rede') return { erro: 'A conexão caiu. A análise continua sozinha quando a internet voltar.', semRede: true };
+  return { erro: erro.tipo ? erro.message : 'A análise parou por um erro. Tente de novo.' };
+}
+
 function motivoDaSegunda({ rostos, pequenos, duvidas }) {
   if (duvidas > 0) return 'duvida';
   if (pequenos > 0) return 'pequeno';
   return rostos.length === 0 ? 'semRosto' : null;
 }
 
-async function lerTodas(lista, deps, sinal, etapa) {
-  mudar(deps, { fase: 'preparando', etapa, feitas: 0, total: lista.length, baixado: 0, ate: null, erro: null });
+async function lerTodas(lista, deps, sinal, etapa, ceder = () => false) {
+  mudar(deps, { fase: etapa === situacao.etapa ? 'preparando' : 'lendo', etapa, feitas: 0, total: lista.length, baixado: 0, ate: null, erro: null });
   try {
     await leitor.preparar((baixado) => mudar(deps, { baixado }));
   } catch (erro) {
     console.error(erro);
-    if (!sinal.aborted) mudar(deps, { erro: 'O leitor de rostos não baixou. Confira a internet e tente de novo.' });
-    return;
+    if (!sinal.aborted) mudar(deps, { erro: 'O leitor de rostos não baixou. A análise continua sozinha quando a internet voltar.', semRede: true });
+    return false;
   }
-  if (sinal.aborted) return;
+  if (sinal.aborted) return false;
   mudar(deps, { fase: 'lendo' });
   const adiantadas = [];
   let proxima = 0;
@@ -158,7 +178,14 @@ async function lerTodas(lista, deps, sinal, etapa) {
   const encher = () => {
     while (adiantadas.length < ADIANTADAS && proxima < lista.length) adiantadas.push(pedir(lista[proxima++]));
   };
+  let completa = false;
   while (!sinal.aborted) {
+    await darVezAoEnvio(deps, sinal);
+    if (sinal.aborted) break;
+    if (ceder()) {
+      completa = true;
+      break;
+    }
     const { restante, volta } = deps.cota();
     if (restante !== null && restante < RESERVA_DE_PEDIDOS && volta > Date.now()) {
       await esperar(deps, volta, sinal);
@@ -166,7 +193,10 @@ async function lerTodas(lista, deps, sinal, etapa) {
     }
     encher();
     const atual = adiantadas.shift();
-    if (!atual) break;
+    if (!atual) {
+      completa = true;
+      break;
+    }
     const { arquivo, erro } = await atual.busca;
     if (sinal.aborted) break;
     if (erro && erro.tipo !== 'ausente') {
@@ -176,7 +206,7 @@ async function lerTodas(lista, deps, sinal, etapa) {
         for (let i = 0; i < adiantadas.length && !sinal.aborted; i++) adiantadas[i] = pedir(adiantadas[i].foto);
         continue;
       }
-      if (!deps.tokenVenceu(erro)) mudar(deps, { erro: erro.tipo ? erro.message : 'A análise parou por um erro. Tente de novo.' });
+      if (!deps.tokenVenceu(erro)) mudar(deps, falhaDaBusca(erro));
       break;
     }
     let resultado = null;
@@ -199,12 +229,13 @@ async function lerTodas(lista, deps, sinal, etapa) {
       } catch (falha) {
         console.error(falha);
         if (!sinal.aborted && !deps.tokenVenceu(falha)) {
-          mudar(deps, { erro: falha.parou ? 'O leitor de rostos parou. Tente de novo.' : falha.tipo ? falha.message : 'A análise parou por um erro. Tente de novo.' });
+          mudar(deps, falha.parou ? { erro: 'O leitor de rostos parou. Tente de novo.' } : falhaDaBusca(falha));
         }
         break;
       }
     }
     if (sinal.aborted) break;
+    if (resultado?.posicoes) deps.aoVerPosicoes(atual.foto, resultado.posicoes);
     const { sha } = atual.foto;
     const motivo = etapa === 1 && resultado ? motivoDaSegunda(resultado) : null;
     await deps.aoLer(atual.foto, resultado, !motivo);
@@ -218,29 +249,66 @@ async function lerTodas(lista, deps, sinal, etapa) {
       await deps.aoJuntar();
     }
   }
+  return completa;
 }
 
-async function comTrava(tarefa, deps) {
+function comAsQueSobraram(lista) {
+  return [...new Set([...lista.map(({ sha }) => sha), ...filas.primeira])];
+}
+
+async function lerEmOrdem(lista, deps, sinal, etapa) {
+  const vistas = new Set(lista.map(({ sha }) => sha));
+  const soEstas = filas.daVez ? new Set(filas.daVez) : null;
+  if (soEstas) for (const { sha } of deps.semLeitura()) if (!soEstas.has(sha)) vistas.add(sha);
+  const novas = () => deps.semLeitura().filter(({ sha }) => !vistas.has(sha));
+  let completa = await lerTodas(lista, deps, sinal, etapa, () => etapa === 2 && novas().length > 0);
+  while (completa) {
+    const chegaram = novas();
+    if (chegaram.length > 0) {
+      for (const { sha } of chegaram) {
+        vistas.add(sha);
+        soEstas?.add(sha);
+      }
+      if (soEstas) filas.daVez = [...soEstas];
+      filas.primeira = comAsQueSobraram(chegaram);
+      await guardarFilas();
+      completa = await lerTodas(chegaram, deps, sinal, 1);
+      continue;
+    }
+    const segunda = naSegunda().filter((sha) => !soEstas || soEstas.has(sha)).map(deps.fotoPorSha).filter(Boolean);
+    if (segunda.length === 0) return true;
+    await deps.aoJuntar();
+    deps.aoAcabarPrimeira();
+    completa = await lerTodas(segunda, deps, sinal, 2, () => novas().length > 0);
+  }
+  return false;
+}
+
+async function comTrava(tarefa, deps, sozinha) {
   if (!navigator.locks) return tarefa();
   return navigator.locks.request(TRAVA, { ifAvailable: true }, (trava) => {
     if (trava) return tarefa();
-    mudar(deps, { erro: 'A análise já está rodando em outra aba.' });
+    if (!sozinha) mudar(deps, { erro: 'A análise já está rodando em outra aba.' });
     return null;
   });
 }
 
-export function comecar(lista, deps, { etapa = 1 } = {}) {
+export function comecar(lista, deps, { etapa = 1, sozinha = false, daVez: soEstas = null } = {}) {
   if (rodando) return rodando;
   cancelar = new AbortController();
+  pausada = false;
   const { signal: sinal } = cancelar;
-  Object.assign(situacao, { fase: 'preparando', etapa, erro: null });
+  Object.assign(situacao, { fase: 'preparando', etapa, erro: null, semRede: false });
   const ler = async () => {
     await lerFilas();
-    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha);
+    if (etapa === 1) filas.primeira = soEstas ? comAsQueSobraram(lista) : lista.map(({ sha }) => sha);
+    Object.assign(filas, { andando: true, pausada: false, daVez: soEstas });
     await guardarFilas();
-    await lerTodas(lista, deps, sinal, etapa);
+    const completa = await lerEmOrdem(lista, deps, sinal, etapa);
+    if (completa || pausada) Object.assign(filas, { andando: false, pausada: !completa, daVez: null });
+    await guardarFilas();
   };
-  rodando = comTrava(() => comTelaAcordada(ler), deps)
+  rodando = comTrava(() => comTelaAcordada(ler), deps, sozinha)
     .catch((erro) => {
       console.error(erro);
       situacao.erro = 'A análise parou por um erro. Tente de novo.';
@@ -258,6 +326,7 @@ export function comecar(lista, deps, { etapa = 1 } = {}) {
 export async function pausar() {
   if (!rodando) return;
   situacao.fase = 'pausando';
+  pausada = true;
   cancelar.abort();
   await rodando;
 }

@@ -57,6 +57,36 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
    foto original. Os quatro primeiros são preparados com a foto aberta, menos na economia de dados.
 4. Com movimento reduzido, nada disso anima.
 
+## Girar a foto aberta
+
+1. Cada toque em Girar vira a foto 90° no sentido horário, em 360 ms. O botão não sai do lugar.
+2. O giro é salvo sozinho 0,8 s depois do último toque. Toques seguidos viram uma gravação só.
+3. "Salvando..." e "Salvo" aparecem ao lado da posição da foto. Se falhar, um aviso diz que o app tenta
+   de novo em 1 minuto, e a foto continua girada.
+4. As imagens usam o atributo `data-giro`. O arquivo original não muda.
+5. Com movimento reduzido, a foto troca de posição sem animação.
+
+## Fotos deitadas
+
+1. O app gira uma foto quando um rosto aparece bem em uma só posição. A regra está em
+   `src/posicao-das-fotos.js`: força 9 ou mais, e 1,5 vez a força da segunda melhor posição.
+2. Foto girada ou desfeita à mão nunca muda sozinha. O giro 0 fica guardado em `giros.json` para isso.
+   Ao apagar a foto, o giro sai junto, se não houver outra cópia do arquivo. Foto reenviada começa sem giro.
+3. O giro é decidido só na segunda análise, com as quatro posições que ela já lê. A primeira lê cada foto
+   uma vez, como ela está, e não recebe trabalho extra. As duas etapas estão no README, em "Análise de rostos".
+4. O andamento no topo, `analise-global`, some na lista de Pessoas, onde o cartão já mostra o mesmo.
+   Nas outras telas ele continua e leva de volta a Pessoas.
+5. O cartão da análise mostra as fotos giradas que ainda esperam essa resposta.
+6. Ao abrir a foto girada, o `recado` pergunta: Desfazer ou Manter. Ele não some sozinho e volta a cada
+   abertura até ter resposta. A resposta fica em `giros.json` e vale em todos os aparelhos.
+7. Quem aparece deitado em uma foto em pé pode ser confundido com foto deitada.
+
+## Juntar com outra
+
+1. Ao digitar o nome, a primeira pessoa da lista fica marcada. O que foi marcado à mão continua marcado.
+2. Tocar em outra pessoa troca a marcação automática. Enter confirma.
+3. Depois de juntar uma pessoa sem nome, a tela volta para a lista, na mesma altura.
+
 ## Papel de parede
 
 A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.
@@ -126,3 +156,24 @@ resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os 
     mesmo assim grava e segue para a próxima.
 
 O código do gesto fica em `src/deslize-de-duvida.js`.
+
+## Buscar os rostos
+
+Quando o navegador ainda não tem ninguém guardado, Pessoas mostra um cartão `duvida__fim carrega` até o
+GitHub responder.
+
+1. O cartão aparece depois de 350 ms. Se a busca terminar antes, ele não aparece.
+2. Seis rostos giram em volta do ano que está sendo lido. O anel, os rostos azuis e o placar seguem os
+   arquivos já baixados, um por ano.
+3. Depois de 10 segundos, a dica diz "A conexão está lenta."
+4. No fim, os rostos se empilham no centro e o último vira o selo verde. As pessoas saem do selo e vão
+   para o lugar delas na lista.
+5. Se a busca falhar, o cartão diz que os cadastros continuam salvos. "Tentar de novo" aproveita os anos
+   já baixados.
+6. "Nenhuma pessoa ainda" e o quadro da análise só aparecem depois da resposta do GitHub.
+7. Quem já tem pessoas guardadas vê a lista na hora. "Atualizando..." aparece ao lado do título se a
+   conferência passar de 400 ms.
+8. Com movimento reduzido, a roda fica parada e a lista troca sem animação.
+
+O check se desenha da perna menor para a maior, aqui e no cartão de concluído das dúvidas. O código fica em
+`src/roda-de-rostos.js`.
