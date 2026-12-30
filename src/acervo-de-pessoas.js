@@ -46,6 +46,7 @@ export function ligar(dependencias) {
 
 export const estado = () => registro.estado;
 export const rostos = () => porId;
+export const todasAsFotos = () => [...fotoDe.values()];
 export const fotoPorSha = (sha) => fotoDe.get(sha) ?? null;
 export const temLeituras = () => leituras.size > 0;
 export const acharPessoa = (id) => registro.estado.pessoas.find((pessoa) => pessoa.id === id) ?? null;

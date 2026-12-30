@@ -66,6 +66,23 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
 4. As imagens usam o atributo `data-giro`. O arquivo original não muda.
 5. Com movimento reduzido, a foto troca de posição sem animação.
 
+## Fotos deitadas
+
+1. O app gira uma foto quando um rosto aparece bem em uma só posição. A regra está em
+   `src/posicao-das-fotos.js`: força 9 ou mais, e 1,5 vez a força da segunda melhor posição.
+2. Foto girada ou desfeita à mão nunca muda sozinha. O giro 0 fica guardado em `giros.json` para isso.
+3. Fotos novas são conferidas na análise de rostos e depois do envio, se o leitor já estiver no aparelho.
+   As antigas só são conferidas pelo botão Procurar, no cartão "Fotos deitadas" de Pessoas.
+4. O cartão usa a classe `leitura` e mostra as fotos giradas que ainda não foram abertas neste aparelho.
+5. Na primeira vez que a foto girada abre, o `recado` avisa e oferece Desfazer.
+6. Quem aparece deitado em uma foto em pé pode ser confundido com foto deitada.
+
+## Juntar com outra
+
+1. Ao digitar o nome, a primeira pessoa da lista fica marcada. O que foi marcado à mão continua marcado.
+2. Tocar em outra pessoa troca a marcação automática. Enter confirma.
+3. Depois de juntar uma pessoa sem nome, a tela volta para a lista, na mesma altura.
+
 ## Papel de parede
 
 A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da tela.

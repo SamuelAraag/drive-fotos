@@ -4,7 +4,7 @@ const ESPERA_DEPOIS_DO_ERRO = 60000;
 const TEMPO_DO_RECENTE = 60000;
 const VERSAO = 1;
 
-export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, vale }) {
+export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, vale, aceita = () => true }) {
   let deps = null;
   const chaveDosLidos = `${chaveLocal}.lidos`;
   let { lidos, lidosDe } = lerLidos();
@@ -70,11 +70,11 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     return juntos;
   }
 
-  function anotar(chave, valor) {
+  function anotar(chave, valor, quando) {
     const em = new Date().toISOString();
     pendentes.set(chave, { ...valor, em });
     guardarPendentes();
-    agendar();
+    agendar(quando);
     return em;
   }
 
@@ -121,14 +121,20 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     if (pendentes.size > 0 && relogio === null && !gravando) agendar();
   }
 
+  function salvarAgora() {
+    if (pendentes.size > 0 && !gravando) agendar();
+  }
+
   async function gravar() {
     if (gravando || pendentes.size === 0 || !deps.temToken()) return;
     gravando = true;
     const enviados = new Map(pendentes);
     try {
       const { sha, valores } = await lerArquivo(await deps.lerArvore());
+      const recusados = new Set();
       for (const [chave, valor] of enviados) {
-        if (vale(valor)) valores.set(chave, valor);
+        if (!aceita(valor, valores.get(chave))) recusados.add(chave);
+        else if (vale(valor)) valores.set(chave, valor);
         else valores.delete(chave);
       }
       const emOrdem = [...valores].sort(([a], [b]) => (a < b ? -1 : 1));
@@ -136,7 +142,7 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
       const novo = await shaDoGit(texto);
       if (novo !== sha && (sha || valores.size > 0)) await deps.gravar([{ caminho, texto }], mensagem);
       guardarLidos(valores, sha || valores.size > 0 ? novo : null);
-      for (const [chave, valor] of enviados) recentes.set(chave, { valor, ate: Date.now() + TEMPO_DO_RECENTE });
+      for (const [chave, valor] of enviados) if (!recusados.has(chave)) recentes.set(chave, { valor, ate: Date.now() + TEMPO_DO_RECENTE });
       for (const [chave, enviado] of enviados) if (pendentes.get(chave) === enviado) pendentes.delete(chave);
       guardarPendentes();
     } catch (erro) {
@@ -165,5 +171,5 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     if (avisar) aoMudar = avisar;
   }
 
-  return { ligar, todos, temPendente: (chave) => pendentes.has(chave), valorDe, voltarAoGuardado, anotar, puxar, retomar, limpar };
+  return { ligar, todos, temPendente: (chave) => pendentes.has(chave), valorDe, voltarAoGuardado, anotar, puxar, retomar, salvarAgora, limpar };
 }

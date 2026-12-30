@@ -29,6 +29,10 @@ export function desligar() {
   pedidos.clear();
 }
 
+export function desligarSeParado() {
+  if (pedidos.size === 0) desligar();
+}
+
 function pedir(dados, aoAndar) {
   trabalhador ??= criar();
   return new Promise((resolver, rejeitar) => {
@@ -41,5 +45,7 @@ function pedir(dados, aoAndar) {
 export const preparar = (aoAndar) => pedir({ tipo: 'preparar' }, aoAndar);
 export const ler = (arquivo, { comGiros = false } = {}) => pedir({ tipo: 'ler', arquivo, comGiros });
 export const detalhar = (arquivo) => pedir({ tipo: 'detalhar', arquivo });
+export const baixado = () => pedir({ tipo: 'baixado' });
+export const verPosicoes = (arquivo) => pedir({ tipo: 'posicoes', arquivo });
 export const descrever = (arquivo, caixa) => pedir({ tipo: 'descrever', arquivo, caixa });
 export const recortar = (arquivo, caixa, tamanho) => pedir({ tipo: 'recortar', arquivo, caixa, tamanho });

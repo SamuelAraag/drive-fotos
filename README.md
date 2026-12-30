@@ -97,7 +97,7 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 | `registros/<ano>/` | Nome, data, tamanho e medidas de cada foto | `src/foto.js` |
 | `indices/<ano>.json` | Registros do ano reunidos, para abrir rápido | `src/indice.js` |
 | `favoritas.json` | Fotos favoritas | `src/app.js` |
-| `giros.json` | Quantos graus cada foto foi girada. O arquivo original não muda | `src/giros.js` |
+| `giros.json` | Quantos graus cada foto foi girada, à mão ou pelo app (`sozinha`). O arquivo original não muda | `src/giros.js` |
 | `pessoas/` | Pessoas, rostos, assinaturas, respostas e papéis de parede | `src/pessoas-arquivos.js` |
 
 ### Até onde olhar
@@ -111,7 +111,7 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 
 ### O que o app ainda não faz
 
-1. Girar sozinho uma foto deitada. O botão Girar já existe na foto aberta.
+1. Girar sozinho uma foto deitada em que nenhum rosto aparece bem. Para essas, use o botão Girar.
 2. Mudar a data de uma foto que já tem data.
 3. Guardar fotos apagadas em uma lixeira.
 4. Enviar vídeo, HEIC ou arquivo acima de 25 MB.
@@ -132,6 +132,7 @@ src/foto.js      id, miniatura e registro de cada foto
 src/armazem.js   o que fica guardado no aparelho, para abrir sem esperar a rede
 src/ui.js        telas
 src/giros.js     giro de cada foto, em giros.json
+src/posicao-das-fotos.js decide pelos rostos se uma foto está deitada
 src/imagem.js    abre a imagem antes de mostrar, com quadro tracejado se falhar
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 

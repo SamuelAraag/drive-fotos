@@ -10,6 +10,8 @@ const TRAVA = 'drive-fotos-analise-de-rostos';
 const VERSAO_DA_FILA = 2;
 const ORDEM = { duvida: 0, pequeno: 1, semRosto: 2 };
 
+export const ETAPA_DA_POSICAO = 3;
+
 export const situacao = { fase: 'parada', etapa: 1, feitas: 0, total: 0, baixado: 0, ate: null, erro: null };
 
 let cancelar = null;
@@ -180,9 +182,11 @@ async function lerTodas(lista, deps, sinal, etapa) {
       break;
     }
     let resultado = null;
+    let posicoes = etapa === ETAPA_DA_POSICAO ? [] : null;
     if (arquivo) {
       try {
-        resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
+        if (etapa !== ETAPA_DA_POSICAO) resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
+        if (etapa !== 2) posicoes = await leitor.verPosicoes(arquivo);
         falhas = 0;
       } catch (falha) {
         console.error(falha);
@@ -205,6 +209,11 @@ async function lerTodas(lista, deps, sinal, etapa) {
       }
     }
     if (sinal.aborted) break;
+    if (posicoes) deps.aoVerPosicao(atual.foto, posicoes);
+    if (etapa === ETAPA_DA_POSICAO) {
+      mudar(deps, { feitas: situacao.feitas + 1 });
+      continue;
+    }
     const { sha } = atual.foto;
     const motivo = etapa === 1 && resultado ? motivoDaSegunda(resultado) : null;
     await deps.aoLer(atual.foto, resultado, !motivo);

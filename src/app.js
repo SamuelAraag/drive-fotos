@@ -5,6 +5,7 @@ import * as giros from './giros.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as analise from './analise-de-rostos.js';
+import * as posicao from './posicao-das-fotos.js';
 import * as pessoas from './tela-pessoas.js';
 import * as convite from './convite-de-pessoas.js';
 import * as ui from './ui.js';
@@ -19,8 +20,10 @@ function mostrarAnaliseNoTopo({ fase, etapa, feitas, total, faltam, erro }) {
   const aviso = document.getElementById('analise-global');
   const parada = fase === 'parada';
   aviso.hidden = parada && !erro && faltam === 0;
-  const nome = etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
-  if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
+  const daPosicao = etapa === analise.ETAPA_DA_POSICAO;
+  const nome = daPosicao ? 'Fotos deitadas' : etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
+  if (parada && erro && daPosicao) aviso.textContent = 'A busca por fotos deitadas parou';
+  else if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
   else aviso.textContent = fase === 'preparando' ? nome : `${nome}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
 }
 
@@ -292,6 +295,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
     return;
   }
   const item = lista[indice];
+  if (avisoDoGiro !== item.id) fecharAvisoDoGiro();
   const dados = {
     posicao: indice + 1,
     total: lista.length,
@@ -307,6 +311,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
     const url = await baixarOriginal(item);
     if (aberta !== item.id) return;
     ui.mostrarOriginal(item, url);
+    mostrarAvisoDoGiro(item);
     prepararVizinhas(listaDoVisor().findIndex((outra) => outra.id === item.id));
   } catch (erro) {
     if (aberta !== item.id) return;
@@ -376,6 +381,7 @@ function passarFoto(sentido, { ate = false } = {}) {
 let indoParaPessoa = false;
 
 function fotoFechada() {
+  fecharAvisoDoGiro();
   const id = aberta;
   aberta = null;
   navegacao = null;
@@ -839,9 +845,45 @@ function alternarFavoritaAberta() {
   mostrarMudancaDeFavoritas([item], favorita);
 }
 
+let avisoDoGiro = null;
+
+function fecharAvisoDoGiro() {
+  if (!avisoDoGiro) return;
+  avisoDoGiro = null;
+  pessoas.fecharAviso();
+}
+
+function avisarGiro(item) {
+  giros.marcarVista(item);
+  avisoDoGiro = item.id;
+  pessoas.avisar('Giramos esta foto para deixar em pé.', { desfazer: () => desfazerGiro(item) });
+}
+
+function desfazerGiro(item) {
+  const volta = -giros.giroDe(item);
+  avisoDoGiro = null;
+  giros.desfazerSozinha(item);
+  if (aberta === item.id) {
+    ui.girarNoVisor(item, volta);
+    ui.situacaoDoGiro('salvando');
+  } else ui.marcarGiroNasListas(item);
+}
+
+function mostrarAvisoDoGiro(item) {
+  if (giros.porConferir(item) && avisoDoGiro !== item.id) avisarGiro(item);
+}
+
+async function conferirNovas(novas) {
+  for (const nova of novas) {
+    if (await posicao.conferir(nova, baixarParaLeitura)) ui.marcarGiroNasListas(nova);
+  }
+}
+
 function girarAberta() {
   const item = fotoAberta();
   if (!item) return;
+  fecharAvisoDoGiro();
+  giros.marcarVista(item);
   giros.girar(item);
   ui.girarNoVisor(item);
   ui.situacaoDoGiro(giros.temMudanca(item) ? 'salvando' : null);
@@ -1219,6 +1261,7 @@ function sair() {
   esquecerOriginais();
   armazem.limpar();
   giros.limpar();
+  posicao.limpar();
   pessoas.sair().catch((erro) => console.error(erro));
   ui.mostrarTela(null);
   ui.abrirLogin();
@@ -1523,6 +1566,7 @@ function registrarLote(lote) {
   render();
 
   const acabou = !fila.some((outro) => outro.estado === 'aguardando');
+  conferirNovas(novas).catch((erro) => console.error(erro));
   novas.forEach((nova, i) => ui.fotoChegou(nova.id, { ultimaDaLeva: acabou && i === novas.length - 1 }));
 }
 
@@ -1738,6 +1782,8 @@ pessoas.ligar({
   temToken: () => Boolean(github.lerToken()),
   temPerguntas: convite.armar,
   visorAberto: ui.visorAberto,
+  aoGirarSozinha: ui.marcarGiroNasListas,
+  salvarGiros: giros.salvarAgora,
   abrirFoto,
 });
 

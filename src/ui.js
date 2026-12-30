@@ -998,7 +998,12 @@ export function renderGiroNoVisor() {
   renderFicha();
 }
 
-export function girarNoVisor(foto) {
+export function marcarGiroNasListas(foto) {
+  for (const imagem of document.querySelectorAll(`[data-id="${foto.id}"] img, [data-foto="${foto.id}"] img`)) marcarGiro(imagem, giroDe(foto));
+}
+
+export function girarNoVisor(foto, giro = 90) {
+  const volta = giro > 180 ? giro - 360 : giro < -180 ? giro + 360 : giro;
   const caixa = $('visor-foto');
   soltarAssento();
   zoom = { escala: 1, x: 0, y: 0 };
@@ -1010,9 +1015,9 @@ export function girarNoVisor(foto) {
   giroAnimado = null;
   ajustarFoto();
   renderFicha();
-  for (const imagem of document.querySelectorAll(`[data-id="${foto.id}"] img, [data-foto="${foto.id}"] img`)) marcarGiro(imagem, giroDe(foto));
+  marcarGiroNasListas(foto);
   if (!podeAnimar() || !proporcaoNoVisor) return;
-  const animacao = animar(caixa, [{ transform: `rotate(${angulo - 90}deg) scale(${larguraAntes / caixa.offsetHeight})` }, { transform: 'rotate(0deg) scale(1)' }], { duration: 360 });
+  const animacao = animar(caixa, [{ transform: `rotate(${angulo - volta}deg) scale(${larguraAntes / (volta % 180 === 0 ? caixa.offsetWidth : caixa.offsetHeight)})` }, { transform: 'rotate(0deg) scale(1)' }], { duration: 360 });
   giroAnimado = animacao;
   animacao.finished.catch(() => {}).finally(() => {
     if (giroAnimado === animacao) giroAnimado = null;
