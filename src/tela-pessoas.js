@@ -59,6 +59,7 @@ let parteAtual = null;
 let relogio = null;
 let aoDesfazer = null;
 let aoManter = null;
+let relogioDaAnalise = null;
 let fechandoRecado = null;
 let aoEscolher = null;
 let aoConferirDiferentes = null;
@@ -78,6 +79,7 @@ const ROSTOS_NO_FIM = 4;
 const ROSTOS_NA_CARTA = 4;
 const ROSTOS_PARA_CORRIGIR = 8;
 const ESPERA_DO_VOLTAR = 300;
+const ESPERA_DA_REDE = 30000;
 const LAPIS = '<path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z" /><path d="m15 5 4 4" />';
 const TECLAS_DA_DUVIDA = { ArrowRight: 'mesma', ArrowLeft: 'diferentes', ArrowUp: 'pular' };
 
@@ -641,11 +643,12 @@ function proximaAnalise() {
 }
 
 function textosDaAnalise() {
-  const { fase, feitas, total, baixado, ate } = analise.situacao;
+  const { fase, etapa, feitas, total, baixado, ate } = analise.situacao;
   const faltam = acervo.semLeitura().length;
-  const deTotal = `${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} fotos analisadas`;
+  const quantas = `${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} fotos`;
+  const deTotal = etapa === 2 ? `Segunda análise: ${quantas}` : `${quantas} analisadas`;
   if (fase === 'preparando') return { texto: 'Baixando o leitor de rostos', detalhe: 'São 54 MB, só na primeira vez neste navegador.', barra: baixado, acao: 'Pausar' };
-  if (fase === 'lendo') return { texto: deTotal, detalhe: 'Deixe esta aba aberta. Se fechar, a análise continua de onde parou quando você voltar.', barra: feitas / total, acao: 'Pausar' };
+  if (fase === 'lendo') return { texto: deTotal, detalhe: 'Deixe esta aba aberta. Se fechar, a análise continua sozinha quando você voltar a Pessoas.', barra: feitas / total, acao: 'Pausar' };
   if (fase === 'esperando') {
     return { texto: deTotal, detalhe: `O GitHub limita quantas fotos dá para ler por hora. A análise continua sozinha às ${ate.toLocaleTimeString('pt-BR', HORA)}.`, barra: feitas / total, acao: 'Pausar' };
   }
@@ -666,8 +669,8 @@ function textosDaAnalise() {
   if (segunda > 0) {
     return {
       texto: contar(segunda, 'foto para a segunda análise', 'fotos para a segunda análise'),
-      detalhe: 'O app procura rostos deitados e pequenos, e deixa em pé as fotos deitadas. Demora mais que a primeira, então você escolhe quando fazer.',
-      acao: 'Fazer segunda análise',
+      detalhe: 'O app procura rostos deitados e pequenos, e deixa em pé as fotos deitadas.',
+      acao: 'Continuar análise',
     };
   }
   const falhas = acervo.queFalharam().length;
@@ -1085,7 +1088,9 @@ export async function abrir() {
     await aprontar();
     desenhar();
   }
-  if (pronta) await conferirRepositorio();
+  if (!pronta) return;
+  await conferirRepositorio();
+  await retomarAnalise();
 }
 
 async function conferirRepositorio() {
@@ -1165,6 +1170,29 @@ async function alternarAnalise() {
     await parou;
     return;
   }
+  await comecarAnalise();
+}
+
+function faltaTerminar() {
+  return fotosDaFila([...analise.naPrimeira(), ...analise.naSegunda()]).length > 0 || acervo.semLeitura().length > 0;
+}
+
+async function retomarAnalise() {
+  clearTimeout(relogioDaAnalise);
+  if (!carregada() || !naRota() || analise.situacao.fase !== 'parada' || !analise.interrompida() || !faltaTerminar()) return;
+  await comecarAnalise({ sozinha: true });
+}
+
+function tentarMaisTarde() {
+  clearTimeout(relogioDaAnalise);
+  if (analise.situacao.semRede) relogioDaAnalise = setTimeout(protegido(retomarAnalise), ESPERA_DA_REDE);
+}
+
+function subirAnalise() {
+  acervo.subirAnalise().catch((erro) => console.error(erro));
+}
+
+async function comecarAnalise({ sozinha = false } = {}) {
   const { lista, etapa, falhas } = proximaAnalise();
   if (lista.length === 0) return;
   if (falhas) await acervo.esquecerFalhas();
@@ -1175,8 +1203,12 @@ async function alternarAnalise() {
     },
     aoLer: acervo.incluirLeitura,
     aoVerPosicoes,
+    fotoPorSha: acervo.fotoPorSha,
+    semLeitura: acervo.semLeitura,
     aoJuntar: juntarNovos,
+    aoAcabarPrimeira: subirAnalise,
     aoTerminar: async () => {
+      tentarMaisTarde();
       deps.salvarGiros();
       if (falhas) falhasTentadas = acervo.queFalharam().length;
       if (pronta) {
@@ -1184,9 +1216,9 @@ async function alternarAnalise() {
         duvidasAbertas();
       }
       desenharAnalise();
-      acervo.subirAnalise().catch((erro) => console.error(erro));
+      subirAnalise();
     },
-  }, { etapa });
+  }, { etapa, sozinha });
   desenharAnalise();
   await andamento;
 }
@@ -1887,8 +1919,11 @@ function ligarPuxar(dialogo, topo) {
 
 function ligarTela() {
   document.addEventListener('visibilitychange', protegido(async () => {
-    if (document.visibilityState === 'visible' && pronta && naRota()) await conferirRepositorio();
+    if (document.visibilityState !== 'visible' || !pronta || !naRota()) return;
+    await conferirRepositorio();
+    await retomarAnalise();
   }));
+  addEventListener('online', protegido(retomarAnalise));
   $('pessoas-analise-botao').addEventListener('click', protegido(alternarAnalise));
   $('analise-giradas').addEventListener('click', protegido((evento) => {
     const id = evento.target.closest('[data-abrir]')?.dataset.abrir;
@@ -2113,6 +2148,7 @@ export async function sair() {
   falhou = false;
   conferidaEm = 0;
   clearTimeout(desenhoAdiado);
+  clearTimeout(relogioDaAnalise);
   perguntas = null;
   perguntaAberta = null;
   perguntaMantida = null;
