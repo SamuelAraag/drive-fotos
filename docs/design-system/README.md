@@ -126,3 +126,24 @@ resposta durante o gesto. As respostas vão para `pessoas/respostas.json`, e os 
     mesmo assim grava e segue para a próxima.
 
 O código do gesto fica em `src/deslize-de-duvida.js`.
+
+## Buscar os rostos
+
+Quando o navegador ainda não tem ninguém guardado, Pessoas mostra um cartão `duvida__fim carrega` até o
+GitHub responder.
+
+1. O cartão aparece depois de 350 ms. Se a busca terminar antes, ele não aparece.
+2. Seis rostos giram em volta do ano que está sendo lido. O anel, os rostos azuis e o placar seguem os
+   arquivos já baixados, um por ano.
+3. Depois de 10 segundos, a dica diz "A conexão está lenta."
+4. No fim, os rostos se empilham no centro e o último vira o selo verde. As pessoas saem do selo e vão
+   para o lugar delas na lista.
+5. Se a busca falhar, o cartão diz que os cadastros continuam salvos. "Tentar de novo" aproveita os anos
+   já baixados.
+6. "Nenhuma pessoa ainda" e o quadro da análise só aparecem depois da resposta do GitHub.
+7. Quem já tem pessoas guardadas vê a lista na hora. "Atualizando..." aparece ao lado do título se a
+   conferência passar de 400 ms.
+8. Com movimento reduzido, a roda fica parada e a lista troca sem animação.
+
+O check se desenha da perna menor para a maior, aqui e no cartão de concluído das dúvidas. O código fica em
+`src/roda-de-rostos.js`.

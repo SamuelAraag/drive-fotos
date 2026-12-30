@@ -135,6 +135,7 @@
           </a>
           <div class="pessoas__cabeca">
             <h2 class="tela__titulo" id="pessoas-titulo" tabindex="-1">Pessoas <span class="tela__quantas" id="pessoas-quantas"></span></h2>
+            <span class="texto-suave texto-pequeno pessoas__atualizando" id="pessoas-atualizando" role="status"></span>
             <a class="botao botao--fantasma" id="pessoas-ver-duvidas" href="#pessoas/duvidas" hidden></a>
           </div>
         </div>
@@ -148,10 +149,26 @@
           <p class="campo__erro" id="pessoas-analise-erro" role="alert" hidden></p>
         </div>
         <p class="so-leitor" id="pessoas-analise-status" role="status"></p>
-        <div class="tela tela--centro" id="pessoas-lendo">
-          <div class="girador" aria-hidden="true"></div>
-          <p role="status">Abrindo as pessoas...</p>
-        </div>
+        <p class="so-leitor" id="carrega-fala" role="status"></p>
+        <section class="duvida__fim carrega" id="pessoas-lendo" aria-labelledby="carrega-titulo" hidden>
+          <div class="carrega__cena" id="carrega-cena" role="progressbar" aria-label="Anos lidos" aria-valuemin="0">
+            <div class="roda" id="roda">
+              <svg class="roda__anel" viewBox="0 0 104 104" aria-hidden="true"><circle cx="52" cy="52" r="48" /><circle class="roda__feito" id="roda-feito" cx="52" cy="52" r="48" pathLength="1" /></svg>
+              <span class="roda__centro"><span class="carrega__troca" id="roda-ano"></span></span>
+              <div class="roda__giro" id="roda-giro"></div>
+            </div>
+          </div>
+          <h3 class="duvida__fim-titulo" id="carrega-titulo" tabindex="-1"></h3>
+          <dl class="duvida__placar">
+            <div class="duvida__placar-item"><dt class="texto-suave texto-pequeno">Com nome</dt><dd class="duvida__placar-numero" id="carrega-nomeadas"></dd></div>
+            <div class="duvida__placar-item"><dt class="texto-suave texto-pequeno">Rostos</dt><dd class="duvida__placar-numero" id="carrega-rostos"></dd></div>
+            <div class="duvida__placar-item"><dt class="texto-suave texto-pequeno">Anos</dt><dd class="duvida__placar-numero" id="carrega-anos"></dd></div>
+          </dl>
+          <p class="texto-suave" id="carrega-dica"></p>
+          <div class="duvida__fim-acoes" id="carrega-acoes" hidden>
+            <button type="button" class="botao botao--primario" id="carrega-de-novo">Tentar de novo</button>
+          </div>
+        </section>
         <div class="tela tela--centro" id="pessoas-vazia" hidden>
           <p class="tela__titulo" id="pessoas-vazia-titulo"></p>
           <p class="texto-suave" id="pessoas-vazia-texto"></p>
@@ -207,7 +224,7 @@
           <div class="duvida__fim" id="duvida-fim" hidden>
             <div class="duvida__fim-topo">
               <div class="duvida__fim-rostos" id="duvida-fim-rostos" hidden></div>
-              <span class="duvida__fim-selo" id="duvida-fim-selo" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24"><path pathLength="1" d="M20 6 9 17l-5-5" /></svg></span>
+              <span class="duvida__fim-selo" id="duvida-fim-selo" aria-hidden="true"><svg class="icone" viewBox="0 0 24 24"><path pathLength="1" d="m4 12 5 5L20 6" /></svg></span>
             </div>
             <h2 class="duvida__fim-titulo" id="duvida-fim-titulo" tabindex="-1"></h2>
             <p class="duvida__fim-ganho" id="duvida-fim-ganho"></p>

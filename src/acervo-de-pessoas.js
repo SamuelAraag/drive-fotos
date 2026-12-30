@@ -28,6 +28,7 @@ let porFoto = null;
 let relogio = null;
 let gravando = null;
 let superada = null;
+let baixados = new Map();
 let emFila = Promise.resolve();
 let aoTrocarRostos = () => {};
 let vez = 0;
@@ -218,10 +219,11 @@ export const subirAnalise = () =>
     agendar();
   });
 
-async function puxar(arvore, minha = vez) {
+async function puxar(arvore, minha = vez, aoAndar) {
   if (estaAtrasada(arvore)) return false;
-  const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, assinaturasLidas: registro.assinaturasLidas, pessoasLidas: registro.pessoasLidas });
+  const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, assinaturasLidas: registro.assinaturasLidas, pessoasLidas: registro.pessoasLidas, baixados, aoAndar });
   if (minha !== vez) return false;
+  baixados = new Map();
   if (lido.leituras.length > 0) {
     if (lido.novosIds.size > 0) {
       const trocados = [...lido.novosIds.keys(), ...lido.novosIds.values()];
@@ -252,7 +254,7 @@ async function puxar(arvore, minha = vez) {
   return true;
 }
 
-export const sincronizar = () => umaPorVez(sincronizarAgora);
+export const sincronizar = (aoAndar) => umaPorVez(() => sincronizarAgora(aoAndar));
 
 function tirarPapeisOrfaos(arvore) {
   const existem = new Set(arvore.filter(({ caminho }) => caminho.startsWith('fotos/')).map(({ sha }) => sha.slice(0, 12)));
@@ -262,10 +264,10 @@ function tirarPapeisOrfaos(arvore) {
   return orfaos.length > 0;
 }
 
-async function sincronizarAgora() {
+async function sincronizarAgora(aoAndar) {
   const minha = vez;
   const arvore = await deps.lerArvore();
-  const mudou = await puxar(arvore, minha);
+  const mudou = await puxar(arvore, minha, aoAndar);
   await respostas.puxar(arvore);
   const trocouPapel = await papeis.puxar(arvore).catch((erro) => {
     console.error(erro);
@@ -611,6 +613,7 @@ export async function limpar() {
   registro = registroVazio();
   anteriores = [];
   superada = null;
+  baixados = new Map();
   preparo = null;
   leituraDoRegistro = null;
   porFoto = null;

@@ -1,5 +1,15 @@
 export const NOVIDADES = [
   {
+    versao: '1.33.1',
+    quando: '2026-12-30T09:30',
+    titulo: 'Pessoas em um aparelho novo',
+    mudancas: [
+      'Na primeira visita a Pessoas, uma roda de rostos mostra quais anos já foram lidos.',
+      '"Nenhuma pessoa ainda" só aparece quando não há ninguém cadastrado. Antes, a frase aparecia enquanto os rostos ainda estavam chegando.',
+      'Se a conexão falhar, o app avisa e continua de onde parou quando você tocar em "Tentar de novo".',
+    ],
+  },
+  {
     versao: '1.32.0',
     quando: '2026-12-29T22:43',
     titulo: 'Rostos em fotos deitadas',

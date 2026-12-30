@@ -56,6 +56,7 @@ src/ui.js        telas
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 
 src/tela-pessoas.js            tela Pessoas
+src/roda-de-rostos.js          carregamento da tela Pessoas
 src/marcar-rosto.js            quadro para marcar um rosto na foto
 src/folha-de-pessoas.js        pergunta em folha na tela principal
 src/troca-de-duvida.js        efeito de juntar e trocar os rostos da pergunta
