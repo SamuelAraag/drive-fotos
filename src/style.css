@@ -1224,6 +1224,18 @@ body:has(#tela-carregando:not([hidden])) .rodape {
   gap: var(--e2);
 }
 
+.backup__analise {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--e3);
+}
+
+.backup__analise[hidden] {
+  display: none;
+}
+
 @media (pointer: coarse) {
   .backup__acoes--origem {
     flex-direction: column;
@@ -5229,7 +5241,7 @@ body:has(.faixa--com) {
   background: var(--superficie);
 }
 
-.faixa__fundo img {
+.faixa__fundo :is(img, canvas) {
   position: absolute;
   inset: 0;
   width: 100%;

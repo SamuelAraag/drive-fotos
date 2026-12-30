@@ -32,10 +32,12 @@ const pessoaAberta = () => (naRota() ? acervo.acharPessoa(idDaRota()) : null);
 let deps = null;
 let pronta = false;
 let falhou = false;
+let subidaEm = 0;
 let semBase = true;
 let buscaFalhou = false;
 let visita = 0;
 const TEMPO_ENTRE_CONFERENCIAS = 10000;
+const TEMPO_ENTRE_SUBIDAS = 600000;
 let conferidaEm = 0;
 const ESPERA_DO_ATUALIZANDO = 400;
 let desenhoAdiado = null;
@@ -120,8 +122,41 @@ const vigia = new IntersectionObserver(
   { rootMargin: '300px' },
 );
 
+function guardarEndereco(chave, rosto, recorte) {
+  const espera = recorte.then((arquivo) => URL.createObjectURL(arquivo));
+  espera.graus = acervo.posicaoDoRosto(rosto);
+  enderecos.set(chave, espera);
+  return espera;
+}
+
+function virou(chave, rosto) {
+  const espera = enderecos.get(chave);
+  return Boolean(espera) && espera.graus !== acervo.posicaoDoRosto(rosto);
+}
+
+export function acertarRostos() {
+  for (const imagem of document.querySelectorAll('[data-rosto]')) {
+    if (!virou(imagem.dataset.rosto, imagem.dataset.rosto)) continue;
+    esquecerRecortes([imagem.dataset.rosto]);
+    trocarRosto(imagem.dataset.rosto).catch((erro) => console.error(erro));
+  }
+  const pessoa = carregada() && naRota() ? pessoaAberta() : null;
+  if (pessoa && parteAtual) papel.desenhar(pessoa);
+}
+
+async function trocarRosto(rosto) {
+  const endereco = await enderecoDoRosto(rosto);
+  for (const imagem of document.querySelectorAll(`[data-rosto="${rosto}"]`)) {
+    if (!imagem.src) continue;
+    imagem.src = endereco;
+    await imagem.decode().catch(() => {});
+    animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
+  }
+}
+
 async function enderecoDoRosto(rosto) {
-  if (!enderecos.has(rosto)) enderecos.set(rosto, acervo.recorteDe(rosto).then((recorte) => URL.createObjectURL(recorte)));
+  if (virou(rosto, rosto)) esquecerRecortes([rosto]);
+  if (!enderecos.has(rosto)) guardarEndereco(rosto, rosto, acervo.recorteDe(rosto));
   const espera = enderecos.get(rosto);
   espera.endereco = await espera;
   return espera.endereco;
@@ -178,7 +213,7 @@ function imagemDo(rosto, alt = '') {
     return imagem;
   }
   imagem.dataset.rosto = rosto;
-  const pronto = enderecos.get(rosto)?.endereco;
+  const pronto = virou(rosto, rosto) ? null : enderecos.get(rosto)?.endereco;
   if (pronto) imagem.src = pronto;
   else vigia.observe(imagem);
   return imagem;
@@ -631,9 +666,10 @@ const HORA = { hour: '2-digit', minute: '2-digit' };
 
 const fotosDaFila = (shas) => shas.map(acervo.fotoPorSha).filter(Boolean);
 
-function restoDaVez() {
-  const estas = new Set(analise.daVez());
-  const primeira = fotosDaFila(analise.naPrimeira().filter((sha) => estas.has(sha)));
+function restoDaVez(daVez) {
+  const estas = new Set(daVez);
+  const semLer = new Set([...acervo.semNenhumaLeitura().map(({ sha }) => sha), ...analise.naPrimeira()]);
+  const primeira = fotosDaFila([...estas].filter((sha) => semLer.has(sha)));
   if (primeira.length > 0) return { lista: primeira, etapa: 1 };
   return { lista: fotosDaFila(analise.naSegunda().filter((sha) => estas.has(sha))), etapa: 2 };
 }
@@ -979,13 +1015,13 @@ async function rostoGrandeDe(id) {
   const rosto = pessoa && acervo.rostoPrincipal(pessoa);
   if (!rosto) return null;
   const chave = `grande:${rosto.id}`;
+  if (virou(chave, rosto.id)) esquecerRecortes([rosto.id]);
   if (!enderecos.has(chave)) {
-    const espera = deps.rostoGrande(rosto).then((arquivo) => URL.createObjectURL(arquivo));
+    const espera = guardarEndereco(chave, rosto.id, deps.rostoGrande(rosto, acervo.posicaoDoRosto(rosto.id)));
     espera.catch((erro) => {
       console.error(erro);
       enderecos.delete(chave);
     });
-    enderecos.set(chave, espera);
   }
   return enderecos.get(chave);
 }
@@ -1187,10 +1223,19 @@ function faltaTerminar() {
 
 async function retomarAnalise() {
   clearTimeout(relogioDaAnalise);
-  if (!carregada() || !naRota() || analise.situacao.fase !== 'parada' || !analise.interrompida() || !faltaTerminar()) return;
-  const daVez = analise.daVez();
-  await comecarAnalise({ sozinha: true, daVez, proxima: daVez ? restoDaVez() : proximaAnalise() });
+  if (!podeComecarSozinha()) return;
+  if (analise.interrompida() && !analise.daVez() && faltaTerminar()) {
+    await comecarAnalise({ sozinha: true });
+    return;
+  }
+  if (deps.fimDoEnvio() || !(await deps.leitorBaixado())) return;
+  await conferirRepositorio();
+  if (conferidaEm === 0 || !podeComecarSozinha()) return;
+  const daVez = [...new Set([...(analise.daVez() ?? []), ...acervo.semNenhumaLeitura().map(({ sha }) => sha), ...analise.naSegunda()])];
+  await comecarAnalise({ sozinha: true, daVez, proxima: restoDaVez(daVez) });
 }
+
+const podeComecarSozinha = () => carregada() && naRota() && analise.situacao.fase === 'parada' && !analise.pausadaPelaPessoa();
 
 export async function analisarNovas(shas) {
   if (analise.situacao.fase !== 'parada') return;
@@ -1199,12 +1244,11 @@ export async function analisarNovas(shas) {
   if (!(await deps.leitorBaixado())) return;
   await conferirRepositorio();
   const daVez = new Set([...(analise.interrompida() ? analise.daVez() : []), ...shas]);
-  const naFila = new Set(analise.naPrimeira());
-  const semLer = new Set(acervo.semLeitura().map(({ sha }) => sha));
-  const lista = fotosDaFila([...daVez].filter((sha) => semLer.has(sha) || naFila.has(sha)));
-  if (lista.length === 0 || analise.situacao.fase !== 'parada') return;
-  await comecarAnalise({ sozinha: true, daVez: [...daVez], proxima: { lista, etapa: 1 } });
+  if (analise.situacao.fase !== 'parada') return;
+  await comecarAnalise({ sozinha: true, daVez: [...daVez], proxima: restoDaVez(daVez) });
 }
+
+export const jaLidas = (shas) => carregada() && analise.situacao.fase === 'parada' && restoDaVez(shas).lista.length === 0;
 
 function tentarMaisTarde() {
   clearTimeout(relogioDaAnalise);
@@ -1212,12 +1256,14 @@ function tentarMaisTarde() {
 }
 
 function subirAnalise() {
+  subidaEm = Date.now();
   acervo.subirAnalise().catch((erro) => console.error(erro));
 }
 
 async function comecarAnalise({ sozinha = false, daVez = null, proxima = proximaAnalise() } = {}) {
   const { lista, etapa, falhas } = proxima;
   if (lista.length === 0) return;
+  subidaEm = Date.now();
   if (falhas) await acervo.esquecerFalhas();
   const andamento = analise.comecar(lista, {
     ...deps,
@@ -1228,7 +1274,10 @@ async function comecarAnalise({ sozinha = false, daVez = null, proxima = proxima
     aoVerPosicoes,
     fotoPorSha: acervo.fotoPorSha,
     semLeitura: acervo.semLeitura,
-    aoJuntar: juntarNovos,
+    aoJuntar: async () => {
+      await juntarNovos();
+      if (Date.now() - subidaEm > TEMPO_ENTRE_SUBIDAS) subirAnalise();
+    },
     aoAcabarPrimeira: subirAnalise,
     aoTerminar: async () => {
       tentarMaisTarde();
@@ -2140,6 +2189,7 @@ export function atualizarFotos(fotos) {
   if (!acervo.atualizarFotos(fotos)) return;
   perguntas = null;
   conferidaEm = 0;
+  if (pronta) retomarAnalise().catch((erro) => console.error(erro));
 }
 
 export async function receberRespostas(quantas) {

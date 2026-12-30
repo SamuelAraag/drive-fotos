@@ -1,6 +1,9 @@
+import * as analiseDoBackup from './analise-do-backup.js';
+import * as enviadas from './enviadas-pelo-backup.js';
 import * as foto from './foto.js';
 import * as github from './github.js';
 import * as indices from './indice.js';
+import { comAVez } from './vez-do-envio.js';
 
 const $ = (id) => document.getElementById(id);
 const MAXIMO_POR_COMMIT = 10;
@@ -334,6 +337,42 @@ function renderizar(comLista = true) {
   $('backup-lista-detalhes').hidden = !concluida && !enviando;
   if (comLista) atualizarRelatorio();
   if (concluida && falhas === 0) salvarMarcador(false);
+}
+
+function textoDaAnalise({ situacao, fase, etapa, feitas, total, baixado, erro: falha }) {
+  if (situacao === 'pausada') return 'A análise de rostos está pausada. Continue em Pessoas.';
+  if (situacao === 'outra') return 'A análise de rostos continua em outra aba.';
+  if (situacao === 'parou') return falha;
+  if (situacao === 'pronta') return 'Os rostos das fotos novas já estão em Pessoas.';
+  if (fase === 'baixando') return `Baixando o leitor de rostos: ${Math.floor(baixado * 100)}%. São 54 MB, só na primeira vez neste navegador.`;
+  if (fase === 'preparando') return 'Preparando a análise de rostos.';
+  if (fase === 'enviando') return 'A análise de rostos espera o envio terminar.';
+  if (fase === 'esperando') return 'O GitHub pediu uma pausa. A análise de rostos continua sozinha.';
+  return `${etapa === 2 ? 'Segunda análise' : 'Análise de rostos'}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
+}
+
+function mostrarAnalise(dados) {
+  const caixa = $('backup-analise');
+  const texto = textoDaAnalise(dados);
+  $('backup-analise-texto').setAttribute('aria-live', ['baixando', 'lendo'].includes(dados.fase) ? 'off' : 'polite');
+  if ($('backup-analise-texto').textContent !== texto) $('backup-analise-texto').textContent = texto;
+  $('backup-analise-botao').hidden = dados.situacao !== 'parou';
+  $('backup-analise-pessoas').hidden = !['pronta', 'pausada'].includes(dados.situacao);
+  if ($('backup-andamento').hidden) $('backup-andamento').after(caixa);
+  else if (caixa.nextElementSibling !== $('backup-lista-detalhes')) $('backup-lista-detalhes').before(caixa);
+  if (!caixa.hidden) return;
+  caixa.hidden = false;
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) caixa.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: 'ease-out' });
+}
+
+const analisarEnviadas = () => analiseDoBackup.analisar().catch((falha) => console.error(falha));
+
+function tokenVenceu(falha) {
+  if (falha.tipo !== 'token') return false;
+  github.apagarToken();
+  $('backup-login').hidden = false;
+  mensagemLogin(falha.message);
+  return true;
 }
 
 function nomeSemColisao(nome, nomesUsados) {
@@ -699,6 +738,7 @@ async function prepararFoto(item) {
   entradas.push({ caminho: caminhos.registro, texto });
   item.pronta = {
     id,
+    sha: shaOriginal,
     entradas,
     noIndice: [caminhos.registro, indices.entradaDe(registro, await foto.shaDoGit(texto))],
   };
@@ -713,6 +753,7 @@ async function gravarLote(lote) {
       renderizar();
       await aguardarRitmo(3);
       await github.gravar(lote.flatMap((item) => item.pronta.entradas), lote.length === 1 ? `foto: ${lote[0].pronta.id}` : `fotos: ${lote.length}`);
+      enviadas.incluir(lote.map((item) => item.pronta.sha));
       for (const item of lote) {
         item.estado = 'concluido';
         item.progresso = 1;
@@ -800,9 +841,12 @@ async function bombear() {
           if (!(await enviarFoto(leva[proxima++]))) semToken = true;
         }
       };
-      await Promise.all(Array.from({ length: ENVIOS_SIMULTANEOS }, trabalhar));
-      lote = leva.filter((item) => item.estado === 'gravando');
-      if (semToken || await gravarLote(lote) === false) break;
+      const seguir = await comAVez(async () => {
+        await Promise.all(Array.from({ length: ENVIOS_SIMULTANEOS }, trabalhar));
+        lote = leva.filter((item) => item.estado === 'gravando');
+        return !semToken && (await gravarLote(lote)) !== false;
+      });
+      if (!seguir) break;
       lote = [];
     }
   } catch (falha) {
@@ -816,6 +860,7 @@ async function bombear() {
     enviando = false;
     renderizar();
   }
+  await analiseDoBackup.analisar();
 }
 
 async function iniciar() {
@@ -897,6 +942,7 @@ async function entrar(token) {
     $('backup-conteudo').hidden = false;
     botaoDePasta();
     if (backupAtivo) bombear();
+    else analisarEnviadas();
   } catch (falha) {
     github.apagarToken();
     mensagemLogin(falha.message);
@@ -974,6 +1020,13 @@ $('backup-nova-escolha-final').addEventListener('click', () => {
   erro(null);
 });
 
+analiseDoBackup.ligar({ aoMudar: mostrarAnalise, tokenVenceu });
+$('backup-analise-botao').addEventListener('click', async () => {
+  $('backup-analise-botao').disabled = true;
+  await analisarEnviadas();
+  $('backup-analise-botao').disabled = false;
+});
+
 window.addEventListener('beforeunload', (evento) => {
   if (leituraAtiva || enviando && backupAtivo?.candidatas.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado))) {
     evento.preventDefault();
@@ -983,3 +1036,4 @@ window.addEventListener('beforeunload', (evento) => {
 mostrarPagina();
 botaoDePasta();
 if (!github.lerToken()) $('backup-login').hidden = false;
+else analisarEnviadas();

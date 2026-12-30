@@ -98,7 +98,7 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 | `indices/<ano>.json` | Registros do ano reunidos, para abrir rápido | `src/indice.js` |
 | `favoritas.json` | Fotos favoritas | `src/app.js` |
 | `giros.json` | Quantos graus cada foto foi girada, à mão ou pelo app (`sozinha`). O arquivo original não muda | `src/giros.js` |
-| `pessoas/` | Pessoas, rostos, assinaturas, respostas e papéis de parede | `src/pessoas-arquivos.js` |
+| `pessoas/` | Pessoas, rostos, assinaturas, respostas, papéis de parede e fotos para reler | `src/pessoas-arquivos.js` |
 
 ### Até onde olhar
 
@@ -114,14 +114,24 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
 
 1. **Primeira, rápida:** lê cada foto uma vez, como ela está. Nada que gire a foto ou leia de novo entra aqui.
-2. **Segunda, demorada:** recebe só foto sem rosto, com rosto em dúvida ou com rosto pequeno. Lê a foto nas
+2. **Segunda, demorada:** recebe só foto sem rosto, com rosto em dúvida, com rosto pequeno ou em que
+   nenhum rosto chega à nitidez 9, sinal de foto que pode estar virada. Lê a foto nas
    quatro posições, procura rostos pequenos no original e deixa em pé a foto deitada. Começa sozinha
    quando a primeira termina. Foto nova que chega no meio dela é lida antes, pela primeira.
 3. Depois de um envio, a análise começa sozinha só com as fotos novas, se o leitor já estiver no aparelho.
-   O envio sempre vem antes: enquanto ele roda, a análise espera. Foto antiga sem análise continua no botão.
-4. Se o app fechar ou a rede cair, a análise retoma sozinha em Pessoas, na etapa e na foto em que parou.
+   O envio sempre vem antes, também o do Backup em outra aba: enquanto ele roda, a análise espera.
+4. A página Backup analisa as fotos que enviou, na própria tela, assim que o envio termina. Se ela fechar
+   antes do fim, o app continua ao abrir. Se faltar o leitor no aparelho, ela o baixa sozinha.
+5. Ao abrir Pessoas, o app lê sozinho toda foto que nunca foi lida, como as que vieram do Backup ou de outro
+   aparelho. Antes ele confere o repositório, para não ler de novo o que outro aparelho já leu. Se o leitor
+   não estiver no aparelho, espera o botão "Analisar agora".
+6. As fotos que esperam a segunda e as que falharam ficam em `pessoas/fotos-para-reler.json`, com o motivo.
+   A segunda pode continuar em outro aparelho. A foto sai do arquivo quando a leitura termina ou quando é
+   apagada. Esse arquivo sobe sempre antes das leituras; na ordem contrária, outro aparelho acharia que a foto terminou.
+   Foto que falhou só volta pelo botão "Tentar de novo".
+7. Se o app fechar ou a rede cair, a análise retoma sozinha em Pessoas, na etapa e na foto em que parou.
    Se a pessoa pausar, ela só volta pelo botão "Continuar análise".
-5. A escolha do que vai para a segunda está em `motivoDaSegunda`, em `src/analise-de-rostos.js`.
+8. A escolha do que vai para a segunda está em `motivoDaSegunda`, em `src/analise-de-rostos.js`.
 
 ### O que o app ainda não faz
 
@@ -131,7 +141,7 @@ A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
 4. Enviar vídeo, HEIC ou arquivo acima de 25 MB.
 5. Copiar o acervo para fora do GitHub. A página Backup envia fotos para o repositório.
 6. Baixar ou copiar o link da foto já girada. Os dois entregam o arquivo original.
-7. Girar os rostos recortados, o quadro de marcar rosto e o papel de parede.
+7. Girar o quadro de marcar rosto.
 
 ## Estrutura
 
@@ -160,6 +170,11 @@ src/convite-de-pessoas.js      quando a folha aparece
 src/arquivo-do-repositorio.js  guarda pequenas escolhas em um arquivo do repositório de dados
 src/respostas.js               respostas, em pessoas/respostas.json
 src/papeis-de-parede.js        papéis de parede, em pessoas/papeis-de-parede.json
+src/fotos-para-reler.js        fotos para a segunda análise e as que falharam, em pessoas/fotos-para-reler.json
+src/analise-do-backup.js       análise das fotos novas na página Backup
+src/enviadas-pelo-backup.js    fotos do Backup que ainda esperam a análise, neste navegador
+src/lista-de-fotos.js          monta a lista de fotos a partir da árvore do repositório
+src/vez-do-envio.js            faz a análise esperar o envio do Backup
 src/papel-de-parede.js         faixa do papel de parede na página da pessoa
 src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
 src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório

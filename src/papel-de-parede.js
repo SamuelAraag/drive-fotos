@@ -1,7 +1,9 @@
 import * as acervo from './acervo-de-pessoas.js';
+import { giroDe } from './giros.js';
 
 const PASSO = 5;
 const PROPORCAO_DA_FAIXA = 3;
+const MAIOR_LARGURA_GIRADA = 2560;
 const $ = (id) => document.getElementById(id);
 
 let deps = null;
@@ -11,22 +13,38 @@ let ajuste = null;
 let arraste = null;
 let vez = 0;
 
-const mesmo = (a, b) => a?.foto.sha === b?.foto.sha;
+const mesmo = (a, b) => a?.foto.sha === b?.foto.sha && a?.giro === b?.giro;
+const deLado = (giro) => giro % 180 !== 0;
 const limitar = (valor) => Math.min(100, Math.max(0, valor));
 
 export const ajustando = () => Boolean(ajuste);
 
-export function posicaoDoRosto({ y, altura, foto }) {
-  const sobra = (foto.altura / foto.largura) * PROPORCAO_DA_FAIXA;
+function alturaDoMeio({ x, y, largura, altura, foto }, giro) {
+  const [aoLado, abaixo] = [(x + largura / 2) / foto.largura, (y + altura / 2) / foto.altura];
+  return { 90: aoLado, 180: 1 - abaixo, 270: 1 - aoLado }[giro] ?? abaixo;
+}
+
+export function posicaoDoRosto(rosto) {
+  const { foto } = rosto;
+  const giro = giroDe(foto);
+  const proporcao = foto.altura / foto.largura;
+  const sobra = (deLado(giro) ? 1 / proporcao : proporcao) * PROPORCAO_DA_FAIXA;
   if (!(sobra > 1)) return 50;
-  return limitar((((y + altura / 2) / foto.altura) * sobra - 0.5) / (sobra - 1) * 100);
+  return limitar(((alturaDoMeio(rosto, giro) * sobra - 0.5) / (sobra - 1)) * 100);
+}
+
+function comGiroAtual(pessoa, escolhido) {
+  const giro = giroDe(escolhido.foto);
+  if (escolhido.giro === giro) return escolhido;
+  const rosto = acervo.rostoDaPessoaNaFoto(pessoa, escolhido.foto);
+  return { ...escolhido, giro, posicao: rosto ? posicaoDoRosto(rosto) : 50 };
 }
 
 function papelNaPagina(pessoa) {
   const escolhido = acervo.papelDe(pessoa);
-  if (escolhido) return escolhido;
+  if (escolhido) return comGiroAtual(pessoa, escolhido);
   const rosto = acervo.rostoPrincipal(pessoa);
-  return rosto ? { foto: rosto.foto, posicao: posicaoDoRosto(rosto), padrao: true } : null;
+  return rosto ? { foto: rosto.foto, giro: giroDe(rosto.foto), posicao: posicaoDoRosto(rosto), padrao: true } : null;
 }
 
 function situar(situacao) {
@@ -58,13 +76,26 @@ function comDeslize(desliza, mudanca) {
   if (desliza && Math.abs(distancia) >= 1) deps.animar($('pessoa-corpo'), [{ transform: `translateY(${distancia}px)` }, { transform: 'none' }], 360);
 }
 
-async function abrirImagem(endereco) {
+function emPe(imagem, giro) {
+  const [largura, altura] = deLado(giro) ? [imagem.naturalHeight, imagem.naturalWidth] : [imagem.naturalWidth, imagem.naturalHeight];
+  const escala = Math.min(1, MAIOR_LARGURA_GIRADA / largura);
+  const quadro = document.createElement('canvas');
+  Object.assign(quadro, { width: Math.round(largura * escala), height: Math.round(altura * escala) });
+  const pincel = quadro.getContext('2d');
+  pincel.translate(quadro.width / 2, quadro.height / 2);
+  pincel.rotate((giro * Math.PI) / 180);
+  pincel.scale(escala, escala);
+  pincel.drawImage(imagem, -imagem.naturalWidth / 2, -imagem.naturalHeight / 2);
+  return quadro;
+}
+
+async function abrirImagem(endereco, giro) {
   const imagem = new Image();
   imagem.alt = '';
   imagem.draggable = false;
   imagem.src = await endereco;
   await imagem.decode();
-  return imagem;
+  return giro ? emPe(imagem, giro) : imagem;
 }
 
 async function trocarImagem(imagem) {
@@ -90,10 +121,10 @@ async function mostrar(novo, { desliza = false } = {}) {
   }
   papel = novo;
   comDeslize(desliza, () => situar($('faixa-fundo').childElementCount > 0 ? 'com' : 'carregando'));
-  const { foto } = novo;
+  const { foto, giro } = novo;
   let mostrou = false;
   const usar = async (endereco) => {
-    const imagem = await abrirImagem(endereco);
+    const imagem = await abrirImagem(endereco, giro);
     if (!vale()) return;
     mostrou = true;
     situar('com');
@@ -166,7 +197,7 @@ function escolher() {
   const pessoa = acervo.acharPessoa(pessoaNaTela);
   if (!pessoa) return;
   const rostos = deps.rostosParaEscolher(pessoa);
-  const deitada = ({ foto }) => Number(foto.largura > foto.altura);
+  const deitada = ({ foto }) => Number(deLado(giroDe(foto)) ? foto.altura > foto.largura : foto.largura > foto.altura);
   rostos.sort((a, b) => deitada(b) - deitada(a) || (a.foto.id < b.foto.id ? 1 : -1));
   const escolhido = papel && !papel.padrao;
   const marcado = escolhido && rostos.find((rosto) => rosto.foto.sha === papel.foto.sha);
@@ -181,7 +212,7 @@ function escolher() {
     aoConfirmar: ([id]) => async () => {
       const rosto = rostos.find((opcao) => opcao.id === id);
       if (rosto === marcado) focarBotao();
-      else await mudar({ foto: rosto.foto, posicao: posicaoDoRosto(rosto) }, escolhido ? 'Papel de parede trocado.' : 'Papel de parede adicionado.');
+      else await mudar({ foto: rosto.foto, giro: giroDe(rosto.foto), posicao: posicaoDoRosto(rosto) }, escolhido ? 'Papel de parede trocado.' : 'Papel de parede adicionado.');
     },
   });
 }
@@ -237,8 +268,8 @@ async function fecharAjuste(salvar) {
 function sobraDaFoto() {
   const imagem = $('faixa-fundo').lastElementChild;
   const { clientWidth: largura, clientHeight: altura } = $('faixa-fundo');
-  const escala = Math.max(largura / imagem.naturalWidth, altura / imagem.naturalHeight);
-  return imagem.naturalHeight * escala - altura;
+  const [larguraDaFoto, alturaDaFoto] = [imagem.naturalWidth ?? imagem.width, imagem.naturalHeight ?? imagem.height];
+  return alturaDaFoto * Math.max(largura / larguraDaFoto, altura / alturaDaFoto) - altura;
 }
 
 function andar(evento) {

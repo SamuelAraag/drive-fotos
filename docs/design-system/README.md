@@ -80,6 +80,8 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
 6. Ao abrir a foto girada, o `recado` pergunta: Desfazer ou Manter. Ele não some sozinho e volta a cada
    abertura até ter resposta. A resposta fica em `giros.json` e vale em todos os aparelhos.
 7. Quem aparece deitado em uma foto em pé pode ser confundido com foto deitada.
+8. O recorte do rosto já nasce em pé, sem `data-giro`. Ele usa a posição lida na segunda análise, guardada
+   com o rosto em `pessoas/rostos/`. Rosto sem essa posição segue o giro da foto.
 
 ## Juntar com outra
 
@@ -98,6 +100,7 @@ A classe `faixa` põe uma foto no topo da página da pessoa, de ponta a ponta da
 4. Remover não pede confirmação, porque o recado tem Desfazer.
 5. Sem papel de parede escolhido, a faixa usa a foto do rosto e acompanha a troca de rosto. Esse padrão
    não é gravado e não mostra Remover.
+6. A faixa segue o giro da foto, escolhida ou padrão. Se a foto girar depois, a posição volta para o rosto.
 
 ## Pessoa principal
 

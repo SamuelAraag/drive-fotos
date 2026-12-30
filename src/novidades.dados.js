@@ -1,5 +1,18 @@
 export const NOVIDADES = [
   {
+    versao: '1.35.0',
+    quando: '2026-12-30T14:00',
+    titulo: 'Rostos do Backup e fotos de cabeça para baixo',
+    mudancas: [
+      'Quando o Backup termina de enviar, o app já procura os rostos das fotos novas, na mesma tela.',
+      'Ao abrir Pessoas, o app também lê as fotos que nenhum aparelho leu.',
+      'Se a segunda análise parar em um aparelho, outro pode continuar.',
+      'Mais fotos de cabeça para baixo ficam em pé sozinhas.',
+      'Em Pessoas e nas perguntas, o rosto de uma foto deitada agora aparece em pé em todos os aparelhos.',
+      'O papel de parede da pessoa acompanha o giro da foto.',
+    ],
+  },
+  {
     versao: '1.34.0',
     quando: '2026-12-30T11:00',
     titulo: 'Fotos deitadas e juntar pessoas',

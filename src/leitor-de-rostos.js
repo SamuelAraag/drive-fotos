@@ -43,4 +43,4 @@ export const ler = (arquivo, { comGiros = false } = {}) => pedir({ tipo: 'ler', 
 export const baixado = () => pedir({ tipo: 'baixado' });
 export const detalhar = (arquivo) => pedir({ tipo: 'detalhar', arquivo });
 export const descrever = (arquivo, caixa) => pedir({ tipo: 'descrever', arquivo, caixa });
-export const recortar = (arquivo, caixa, tamanho) => pedir({ tipo: 'recortar', arquivo, caixa, tamanho });
+export const recortar = (arquivo, caixa, { tamanho, graus } = {}) => pedir({ tipo: 'recortar', arquivo, caixa, tamanho, graus });
