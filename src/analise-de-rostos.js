@@ -20,10 +20,10 @@ const ouvintes = new Set();
 const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('drive-fotos-analise');
 
 function filasVazias() {
-  return { versao: VERSAO_DA_FILA, andando: false, primeira: [], segunda: [] };
+  return { versao: VERSAO_DA_FILA, andando: false, pausada: false, daVez: null, primeira: [], segunda: [] };
 }
 
-const resumo = () => ({ fase: situacao.fase, etapa: situacao.etapa, feitas: situacao.feitas, total: situacao.total, erro: situacao.erro, faltam: filas.primeira.length + filas.segunda.length });
+const resumo = () => ({ fase: situacao.fase, etapa: situacao.etapa, feitas: situacao.feitas, total: situacao.total, erro: situacao.erro, faltam: filas.primeira.length + (filas.andando || filas.pausada ? filas.segunda.length : 0) });
 
 const avisar = (dados) => {
   for (const ouvinte of ouvintes) ouvinte(dados);
@@ -72,6 +72,10 @@ export const naSegunda = () => [...filas.segunda].sort((a, b) => ORDEM[a.motivo]
 
 export const interrompida = () => Boolean(filas.andando);
 
+export const pausadaPelaPessoa = () => Boolean(filas.pausada);
+
+export const daVez = () => filas.daVez ?? null;
+
 const guardarFilas = () => guardados.guardarAnalise(filas);
 
 function dormirAte(quando, sinal) {
@@ -110,6 +114,14 @@ async function esperar(deps, quando, sinal) {
   mudar(deps, { fase: 'esperando', ate: new Date(quando) });
   await dormirAte(quando, sinal);
   if (!sinal.aborted) mudar(deps, { fase: 'lendo', ate: null });
+}
+
+async function darVezAoEnvio(deps, sinal) {
+  const fim = deps.fimDoEnvio();
+  if (!fim) return;
+  mudar(deps, { fase: 'enviando' });
+  await Promise.race([fim, new Promise((resolver) => sinal.addEventListener('abort', resolver, { once: true }))]);
+  if (!sinal.aborted) mudar(deps, { fase: 'lendo' });
 }
 
 async function baixarOriginal(foto, deps, sinal) {
@@ -168,6 +180,8 @@ async function lerTodas(lista, deps, sinal, etapa, ceder = () => false) {
   };
   let completa = false;
   while (!sinal.aborted) {
+    await darVezAoEnvio(deps, sinal);
+    if (sinal.aborted) break;
     if (ceder()) {
       completa = true;
       break;
@@ -238,20 +252,30 @@ async function lerTodas(lista, deps, sinal, etapa, ceder = () => false) {
   return completa;
 }
 
+function comAsQueSobraram(lista) {
+  return [...new Set([...lista.map(({ sha }) => sha), ...filas.primeira])];
+}
+
 async function lerEmOrdem(lista, deps, sinal, etapa) {
   const vistas = new Set(lista.map(({ sha }) => sha));
+  const soEstas = filas.daVez ? new Set(filas.daVez) : null;
+  if (soEstas) for (const { sha } of deps.semLeitura()) if (!soEstas.has(sha)) vistas.add(sha);
   const novas = () => deps.semLeitura().filter(({ sha }) => !vistas.has(sha));
   let completa = await lerTodas(lista, deps, sinal, etapa, () => etapa === 2 && novas().length > 0);
   while (completa) {
     const chegaram = novas();
     if (chegaram.length > 0) {
-      for (const { sha } of chegaram) vistas.add(sha);
-      filas.primeira = chegaram.map(({ sha }) => sha);
+      for (const { sha } of chegaram) {
+        vistas.add(sha);
+        soEstas?.add(sha);
+      }
+      if (soEstas) filas.daVez = [...soEstas];
+      filas.primeira = comAsQueSobraram(chegaram);
       await guardarFilas();
       completa = await lerTodas(chegaram, deps, sinal, 1);
       continue;
     }
-    const segunda = naSegunda().map(deps.fotoPorSha).filter(Boolean);
+    const segunda = naSegunda().filter((sha) => !soEstas || soEstas.has(sha)).map(deps.fotoPorSha).filter(Boolean);
     if (segunda.length === 0) return true;
     await deps.aoJuntar();
     deps.aoAcabarPrimeira();
@@ -269,7 +293,7 @@ async function comTrava(tarefa, deps, sozinha) {
   });
 }
 
-export function comecar(lista, deps, { etapa = 1, sozinha = false } = {}) {
+export function comecar(lista, deps, { etapa = 1, sozinha = false, daVez: soEstas = null } = {}) {
   if (rodando) return rodando;
   cancelar = new AbortController();
   pausada = false;
@@ -277,10 +301,11 @@ export function comecar(lista, deps, { etapa = 1, sozinha = false } = {}) {
   Object.assign(situacao, { fase: 'preparando', etapa, erro: null, semRede: false });
   const ler = async () => {
     await lerFilas();
-    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha);
-    filas.andando = true;
+    if (etapa === 1) filas.primeira = soEstas ? comAsQueSobraram(lista) : lista.map(({ sha }) => sha);
+    Object.assign(filas, { andando: true, pausada: false, daVez: soEstas });
     await guardarFilas();
-    if (await lerEmOrdem(lista, deps, sinal, etapa) || pausada) filas.andando = false;
+    const completa = await lerEmOrdem(lista, deps, sinal, etapa);
+    if (completa || pausada) Object.assign(filas, { andando: false, pausada: !completa, daVez: null });
     await guardarFilas();
   };
   rodando = comTrava(() => comTelaAcordada(ler), deps, sozinha)

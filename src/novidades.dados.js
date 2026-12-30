@@ -4,6 +4,7 @@ export const NOVIDADES = [
     quando: '2026-12-30T11:00',
     titulo: 'Fotos deitadas e juntar pessoas',
     mudancas: [
+      'Depois do envio, o app já procura os rostos das fotos novas, sem você abrir Pessoas. Em um aparelho novo, faça a primeira análise em Pessoas, que baixa o leitor de rostos.',
       'A segunda análise de rostos agora começa sozinha quando a primeira termina.',
       'Se o app fechar ou a internet cair no meio da análise, ela continua sozinha em Pessoas, de onde parou.',
       'A segunda análise também deixa em pé as fotos deitadas, quando um rosto mostra a posição certa.',

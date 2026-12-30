@@ -330,6 +330,7 @@ self.addEventListener('message', async ({ data }) => {
     if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
     else if (data.tipo === 'ler') resultado = await ler(data.arquivo, data.comGiros);
     else if (data.tipo === 'detalhar') resultado = await lerDetalhe(data.arquivo);
+    else if (data.tipo === 'baixado') resultado = Boolean(leitor) || (await jaBaixado());
     else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
     else resultado = await recortarDe(data.arquivo, data.caixa, data.tamanho);
     self.postMessage({ n: data.n, pronto: true, resultado });

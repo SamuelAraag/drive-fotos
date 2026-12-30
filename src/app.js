@@ -25,6 +25,7 @@ function mostrarAnaliseNoTopo(dados) {
   aviso.hidden = pessoas.naLista() || (parada && !erro && faltam === 0);
   const nome = etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
   if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
+  else if (fase === 'enviando') aviso.textContent = `${nome}: esperando o envio`;
   else aviso.textContent = fase === 'preparando' ? nome : `${nome}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
 }
 
@@ -64,6 +65,8 @@ let gravarFavoritasEm = null;
 let fila = [];
 let proximoItem = 1;
 let enviando = false;
+let fimDoEnvio = null;
+let enviadasAgora = [];
 let pausadaAte = null;
 let trava = null;
 let progresso = 0;
@@ -1247,6 +1250,7 @@ function sair() {
   fotos = null;
   limparSelecao();
   fila = [];
+  enviadasAgora = [];
   pausadaAte = null;
   ui.esquecerEnvio();
   ui.mostrarSincronia('');
@@ -1567,6 +1571,7 @@ function registrarLote(lote) {
   giros.esquecer(novas.map(({ sha }) => sha).filter((sha) => !jaTinham.has(sha)));
   fotos = [...novas, ...antigas].sort(porIdDecrescente);
   armazem.guardarFotos(fotos);
+  enviadasAgora.push(...novas.map(({ sha }) => sha));
   render();
 
   const acabou = !fila.some((outro) => outro.estado === 'aguardando');
@@ -1613,9 +1618,19 @@ async function fecharLote(lote) {
   }
 }
 
+function analisarEnviadas() {
+  const shas = enviadasAgora;
+  enviadasAgora = [];
+  if (shas.length > 0) pessoas.analisarNovas(shas).catch((erro) => console.error(erro));
+}
+
 async function bombear() {
   if (enviando || !github.lerToken()) return;
   enviando = true;
+  let avisarFim;
+  fimDoEnvio = new Promise((resolver) => {
+    avisarFim = resolver;
+  });
   await manterTelaAcordada();
   const inicio = performance.now();
   let lote = [];
@@ -1660,7 +1675,10 @@ async function bombear() {
     renderFila();
   }
   enviando = false;
+  fimDoEnvio = null;
+  avisarFim();
   soltarTela();
+  analisarEnviadas();
 
   const enviadas = fila.filter((item) => item.estado === 'concluido').length;
   fila = fila.filter((item) => item.estado !== 'concluido');
@@ -1773,6 +1791,8 @@ pessoas.ligar({
   gravar: github.gravar,
   fotosDa: montarFotos,
   cota: () => github.cota,
+  fimDoEnvio: () => fimDoEnvio,
+  leitorBaixado: leitor.baixado,
   baixar: baixarParaLeitura,
   baixarOriginal: async ({ sha }) => (await armazem.ler(sha)) ?? github.lerBlob(sha),
   recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa),

@@ -117,9 +117,11 @@ A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
 2. **Segunda, demorada:** recebe só foto sem rosto, com rosto em dúvida ou com rosto pequeno. Lê a foto nas
    quatro posições, procura rostos pequenos no original e deixa em pé a foto deitada. Começa sozinha
    quando a primeira termina. Foto nova que chega no meio dela é lida antes, pela primeira.
-3. Se o app fechar ou a rede cair, a análise retoma sozinha em Pessoas, na etapa e na foto em que parou.
+3. Depois de um envio, a análise começa sozinha só com as fotos novas, se o leitor já estiver no aparelho.
+   O envio sempre vem antes: enquanto ele roda, a análise espera. Foto antiga sem análise continua no botão.
+4. Se o app fechar ou a rede cair, a análise retoma sozinha em Pessoas, na etapa e na foto em que parou.
    Se a pessoa pausar, ela só volta pelo botão "Continuar análise".
-4. A escolha do que vai para a segunda está em `motivoDaSegunda`, em `src/analise-de-rostos.js`.
+5. A escolha do que vai para a segunda está em `motivoDaSegunda`, em `src/analise-de-rostos.js`.
 
 ### O que o app ainda não faz
 

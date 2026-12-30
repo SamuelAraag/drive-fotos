@@ -631,6 +631,13 @@ const HORA = { hour: '2-digit', minute: '2-digit' };
 
 const fotosDaFila = (shas) => shas.map(acervo.fotoPorSha).filter(Boolean);
 
+function restoDaVez() {
+  const estas = new Set(analise.daVez());
+  const primeira = fotosDaFila(analise.naPrimeira().filter((sha) => estas.has(sha)));
+  if (primeira.length > 0) return { lista: primeira, etapa: 1 };
+  return { lista: fotosDaFila(analise.naSegunda().filter((sha) => estas.has(sha))), etapa: 2 };
+}
+
 function proximaAnalise() {
   const pendentes = acervo.semLeitura();
   const primeira = [...new Set([...fotosDaFila(analise.naPrimeira()), ...pendentes])];
@@ -652,6 +659,7 @@ function textosDaAnalise() {
   if (fase === 'esperando') {
     return { texto: deTotal, detalhe: `O GitHub limita quantas fotos dá para ler por hora. A análise continua sozinha às ${ate.toLocaleTimeString('pt-BR', HORA)}.`, barra: feitas / total, acao: 'Pausar' };
   }
+  if (fase === 'enviando') return { texto: deTotal, detalhe: 'A análise continua quando o envio das fotos terminar.', barra: feitas / total, acao: 'Pausar' };
   if (fase === 'pausando') return { texto: deTotal, detalhe: 'Pausando...', barra: feitas / total, acao: 'Pausar', travado: true };
   if (faltam > 0 && acervo.semNenhumaLeitura().length === 0) {
     const detalhe = acervo.soFaltaAssinatura()
@@ -1180,7 +1188,22 @@ function faltaTerminar() {
 async function retomarAnalise() {
   clearTimeout(relogioDaAnalise);
   if (!carregada() || !naRota() || analise.situacao.fase !== 'parada' || !analise.interrompida() || !faltaTerminar()) return;
-  await comecarAnalise({ sozinha: true });
+  const daVez = analise.daVez();
+  await comecarAnalise({ sozinha: true, daVez, proxima: daVez ? restoDaVez() : proximaAnalise() });
+}
+
+export async function analisarNovas(shas) {
+  if (analise.situacao.fase !== 'parada') return;
+  await aprontar();
+  if (!carregada() || analise.pausadaPelaPessoa() || (analise.interrompida() && !analise.daVez())) return;
+  if (!(await deps.leitorBaixado())) return;
+  await conferirRepositorio();
+  const daVez = new Set([...(analise.interrompida() ? analise.daVez() : []), ...shas]);
+  const naFila = new Set(analise.naPrimeira());
+  const semLer = new Set(acervo.semLeitura().map(({ sha }) => sha));
+  const lista = fotosDaFila([...daVez].filter((sha) => semLer.has(sha) || naFila.has(sha)));
+  if (lista.length === 0 || analise.situacao.fase !== 'parada') return;
+  await comecarAnalise({ sozinha: true, daVez: [...daVez], proxima: { lista, etapa: 1 } });
 }
 
 function tentarMaisTarde() {
@@ -1192,8 +1215,8 @@ function subirAnalise() {
   acervo.subirAnalise().catch((erro) => console.error(erro));
 }
 
-async function comecarAnalise({ sozinha = false } = {}) {
-  const { lista, etapa, falhas } = proximaAnalise();
+async function comecarAnalise({ sozinha = false, daVez = null, proxima = proximaAnalise() } = {}) {
+  const { lista, etapa, falhas } = proxima;
   if (lista.length === 0) return;
   if (falhas) await acervo.esquecerFalhas();
   const andamento = analise.comecar(lista, {
@@ -1218,7 +1241,7 @@ async function comecarAnalise({ sozinha = false } = {}) {
       desenharAnalise();
       subirAnalise();
     },
-  }, { etapa, sozinha });
+  }, { etapa, sozinha, daVez });
   desenharAnalise();
   await andamento;
 }
