@@ -12,6 +12,7 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
   let pendentes = lerPendentes();
   let relogio = null;
   let gravando = false;
+  let aoMudar = () => {};
 
   function lerLidos() {
     try {
@@ -77,6 +78,22 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     return em;
   }
 
+  function valorDe(chave) {
+    const valor = pendentes.get(chave) ?? lidos.get(chave);
+    return valor && vale(valor) ? valor : null;
+  }
+
+  function voltarAoGuardado(chave, ehIgual) {
+    if (gravando || !ehIgual(lidos.get(chave))) return false;
+    pendentes.delete(chave);
+    guardarPendentes();
+    if (pendentes.size === 0) {
+      clearTimeout(relogio);
+      relogio = null;
+    }
+    return true;
+  }
+
   async function lerArquivo(arvore) {
     const arquivo = arvore.find((item) => item.caminho === caminho);
     if (!arquivo) return { sha: null, valores: comRecentes(new Map()) };
@@ -124,11 +141,15 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
       guardarPendentes();
     } catch (erro) {
       console.error(erro);
-      if (!deps.tokenVenceu(erro)) agendar(ESPERA_DEPOIS_DO_ERRO);
+      if (!deps.tokenVenceu(erro)) {
+        agendar(ESPERA_DEPOIS_DO_ERRO);
+        aoMudar('falhou', [...enviados.keys()]);
+      }
       return;
     } finally {
       gravando = false;
     }
+    aoMudar('salvo', [...enviados.keys()].filter((chave) => !pendentes.has(chave)));
     if (pendentes.size > 0) agendar();
   }
 
@@ -139,5 +160,10 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     guardarLidos(new Map(), null);
   }
 
-  return { ligar: (dependencias) => (deps = dependencias), todos, anotar, puxar, retomar, limpar };
+  function ligar({ aoMudar: avisar, ...dependencias }) {
+    deps = dependencias;
+    if (avisar) aoMudar = avisar;
+  }
+
+  return { ligar, todos, temPendente: (chave) => pendentes.has(chave), valorDe, voltarAoGuardado, anotar, puxar, retomar, limpar };
 }

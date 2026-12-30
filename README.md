@@ -52,7 +52,7 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 | --- | --- | --- | --- |
 | Fotos | `index.html` | Enviar, colar ou arrastar fotos. Ver a grade por dia, abrir, selecionar, favoritar e apagar várias | `src/app.js`, `src/ui.js` |
 | Favoritas | `#favoritas` | Ver só as favoritas. A faixa com elas também aparece na tela Fotos | `src/app.js`, `src/ui.js` |
-| Foto aberta | `?foto=<id>` | Passar, ampliar, favoritar, baixar, copiar link, renomear, apagar, ver dados e marcar rosto | `src/app.js`, `src/ui.js`, `src/gestos.js` |
+| Foto aberta | `?foto=<id>` | Passar, ampliar, favoritar, baixar, copiar link, renomear, girar, apagar, ver dados e marcar rosto | `src/app.js`, `src/ui.js`, `src/gestos.js` |
 | Fotos sem data | `#sem-data` | Dar data a uma foto ou a um bloco | `src/app.js`, `src/ui.js` |
 | Pessoas | `#pessoas` | Analisar rostos, pausar e ver quem tem nome e quem falta | `src/tela-pessoas.js`, `src/analise-de-rostos.js` |
 | É a mesma pessoa? | `#pessoas/duvidas` | Responder por botão, gesto ou tecla, corrigir rostos e desfazer | `src/tela-pessoas.js`, `src/deslize-de-duvida.js` |
@@ -97,6 +97,7 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 | `registros/<ano>/` | Nome, data, tamanho e medidas de cada foto | `src/foto.js` |
 | `indices/<ano>.json` | Registros do ano reunidos, para abrir rápido | `src/indice.js` |
 | `favoritas.json` | Fotos favoritas | `src/app.js` |
+| `giros.json` | Quantos graus cada foto foi girada. O arquivo original não muda | `src/giros.js` |
 | `pessoas/` | Pessoas, rostos, assinaturas, respostas e papéis de parede | `src/pessoas-arquivos.js` |
 
 ### Até onde olhar
@@ -110,11 +111,13 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 
 ### O que o app ainda não faz
 
-1. Girar uma foto e salvar a rotação. A análise de rostos gira uma cópia só para a leitura.
+1. Girar sozinho uma foto deitada. O botão Girar já existe na foto aberta.
 2. Mudar a data de uma foto que já tem data.
 3. Guardar fotos apagadas em uma lixeira.
 4. Enviar vídeo, HEIC ou arquivo acima de 25 MB.
 5. Copiar o acervo para fora do GitHub. A página Backup envia fotos para o repositório.
+6. Baixar ou copiar o link da foto já girada. Os dois entregam o arquivo original.
+7. Girar os rostos recortados, o quadro de marcar rosto e o papel de parede.
 
 ## Estrutura
 
@@ -128,6 +131,7 @@ src/github.js    leitura e gravação via API do GitHub
 src/foto.js      id, miniatura e registro de cada foto
 src/armazem.js   o que fica guardado no aparelho, para abrir sem esperar a rede
 src/ui.js        telas
+src/giros.js     giro de cada foto, em giros.json
 src/imagem.js    abre a imagem antes de mostrar, com quadro tracejado se falhar
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 

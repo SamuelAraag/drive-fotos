@@ -2,6 +2,7 @@ import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
 import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
+import { giroDe, marcarGiro } from './giros.js';
 import { abrirImagem, marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
 import { VERSAO_ATUAL } from './novidades.dados.js';
 
@@ -199,6 +200,7 @@ function carregarQuadro(quadro) {
       imagem.className = jaMostradas.has(foto.miniatura) ? 'grade__imagem' : 'grade__imagem grade__imagem--nova';
       jaMostradas.add(foto.miniatura);
       imagem.alt = '';
+      marcarGiro(imagem, giroDe(foto));
       quadro.classList.remove('brilho');
       quadro.querySelector('.grade__botao').append(imagem);
       pedido.carregada = true;
@@ -622,6 +624,7 @@ function itemDaFaixa(foto) {
         item.classList.remove('brilho');
         imagem.className = 'grade__imagem--nova';
         imagem.alt = '';
+        marcarGiro(imagem, giroDe(foto));
         botao.prepend(imagem);
       },
       () => item.classList.remove('brilho'),
@@ -871,7 +874,8 @@ const entre = (valor, minimo, maximo) => Math.min(maximo, Math.max(minimo, valor
 
 function zoomMaximo() {
   const largura = $('visor-foto').offsetWidth;
-  return Math.max(ZOOM_MAXIMO, largura ? $('visor-original').naturalWidth / largura : 0);
+  const original = $('visor-original');
+  return Math.max(ZOOM_MAXIMO, largura ? (estaDeLado() ? original.naturalHeight : original.naturalWidth) / largura : 0);
 }
 
 function pintarZoom() {
@@ -965,18 +969,64 @@ function alternarPainel() {
   aplicarPainel();
 }
 
+const giroNoVisor = () => (ficha ? giroDe(ficha.foto) : 0);
+const estaDeLado = () => giroNoVisor() % 180 === 90;
+
 function ajustarFoto() {
   const caixa = $('visor-foto');
+  for (const imagem of [$('visor-previa'), $('visor-original')]) marcarGiro(imagem, giroNoVisor());
   if (!proporcaoNoVisor) {
     caixa.style.width = '';
     caixa.style.height = '';
     return;
   }
   const palco = $('visor-palco');
-  const [largura, altura] = proporcaoNoVisor;
+  const [largura, altura] = estaDeLado() ? [...proporcaoNoVisor].reverse() : proporcaoNoVisor;
   const escala = Math.min(palco.clientWidth / largura, palco.clientHeight / altura);
   caixa.style.width = `${Math.round(largura * escala)}px`;
   caixa.style.height = `${Math.round(altura * escala)}px`;
+  caixa.style.setProperty('--largura-da-foto', caixa.style.width);
+  caixa.style.setProperty('--altura-da-foto', caixa.style.height);
+}
+
+let giroAnimado = null;
+
+export function renderGiroNoVisor() {
+  if (!$('visor').open || !ficha) return;
+  ajustarFoto();
+  definirZoom(1, 0, 0);
+  renderFicha();
+}
+
+export function girarNoVisor(foto) {
+  const caixa = $('visor-foto');
+  soltarAssento();
+  zoom = { escala: 1, x: 0, y: 0 };
+  pintarZoom();
+  const antes = giroAnimado ? new DOMMatrix(getComputedStyle(caixa).transform) : new DOMMatrix();
+  const angulo = (Math.atan2(antes.b, antes.a) * 180) / Math.PI;
+  const larguraAntes = caixa.offsetWidth * Math.hypot(antes.a, antes.b);
+  giroAnimado?.cancel();
+  giroAnimado = null;
+  ajustarFoto();
+  renderFicha();
+  for (const imagem of document.querySelectorAll(`[data-id="${foto.id}"] img, [data-foto="${foto.id}"] img`)) marcarGiro(imagem, giroDe(foto));
+  if (!podeAnimar() || !proporcaoNoVisor) return;
+  const animacao = animar(caixa, [{ transform: `rotate(${angulo - 90}deg) scale(${larguraAntes / caixa.offsetHeight})` }, { transform: 'rotate(0deg) scale(1)' }], { duration: 360 });
+  giroAnimado = animacao;
+  animacao.finished.catch(() => {}).finally(() => {
+    if (giroAnimado === animacao) giroAnimado = null;
+  });
+}
+
+let esconderSituacao = null;
+
+export function situacaoDoGiro(situacao) {
+  clearTimeout(esconderSituacao);
+  avisoNoVisor(situacao === 'falhou' ? 'O giro ainda não foi salvo. O app tenta de novo em 1 minuto.' : null);
+  $('visor-situacao').textContent = { salvando: 'Salvando...', salvo: 'Salvo' }[situacao] ?? '';
+  $('visor-girar').setAttribute('aria-busy', String(situacao === 'salvando'));
+  if (situacao === 'salvo') esconderSituacao = setTimeout(() => ($('visor-situacao').textContent = ''), 2500);
 }
 
 function trocarAmbiente(url) {
@@ -1033,7 +1083,8 @@ function proporcaoEmTexto(largura, altura) {
 const ORIGEM_DA_DATA = { nome: 'pelo nome do arquivo', informada: 'informada no envio', envio: 'data do envio' };
 
 function renderFicha() {
-  const { foto, posicao, total, nome, temNome, largura, altura, origem, enviadaEm } = ficha;
+  const { foto, posicao, total, nome, temNome, origem, enviadaEm } = ficha;
+  const [largura, altura] = estaDeLado() ? [ficha.altura, ficha.largura] : [ficha.largura, ficha.altura];
   $('painel-tipo').textContent = `${(foto.ext ?? 'foto').toUpperCase()} · ${posicao} de ${total}`;
 
   $('painel-nome').textContent = nome ?? (temNome ? foto.id : 'Carregando o nome...');
@@ -1104,7 +1155,8 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   $('visor-erro').hidden = true;
   $('visor-carregando').hidden = false;
   $('painel-analise').hidden = true;
-  avisoNoVisor(null);
+  situacaoDoGiro(null);
+  giroAnimado?.cancel();
   estadoDoLink(null);
   confirmarNoVisor(null);
   ficha = { foto, posicao, total, nome: null, temNome: false, largura: null, altura: null, origem: null, enviadaEm: null };
@@ -1375,6 +1427,7 @@ export function abrirApagar(foto, nome) {
       (url) => {
         if (miniatura.dataset.id !== foto.id) return;
         miniatura.src = url;
+        marcarGiro(miniatura, giroDe(foto));
         miniatura.hidden = false;
       },
       () => {},
@@ -1474,6 +1527,13 @@ function ligarAcoesDaFoto(acoes) {
   $('visor-link').addEventListener('click', acoes.copiarLink);
   $('visor-baixar').addEventListener('click', acoes.baixarFoto);
   $('visor-renomear').addEventListener('click', acoes.pedirRenomear);
+  $('visor-girar').addEventListener('click', () => {
+    try {
+      acoes.girarAberta();
+    } catch (erro) {
+      console.error(erro);
+    }
+  });
   $('visor-apagar').addEventListener('click', acoes.pedirApagar);
   $('renomear-form').addEventListener('submit', (evento) => {
     evento.preventDefault();
@@ -1513,6 +1573,11 @@ function teclaNoVisor(evento, acoes) {
   const mover = (dx, dy) => definirZoom(zoom.escala, zoom.x + dx, zoom.y + dy, true);
   const letra = evento.key.length === 1 ? evento.key.toLowerCase() : evento.key;
   const comShift = { f: () => $('visor-favoritar')?.click(), d: () => $('visor-baixar').click() };
+  if (letra === 'r' && evento.shiftKey) {
+    evento.preventDefault();
+    if (!evento.repeat) $('visor-girar').click();
+    return;
+  }
   if (letra in comShift) {
     if (!evento.shiftKey) return;
     evento.preventDefault();
@@ -2120,6 +2185,7 @@ export function renderSemData(grupos, { lendo, incompleta }, baixar) {
         const miniatura = el('img', 'pendentes__imagem miniatura');
         miniatura.alt = '';
         miniatura.decoding = 'async';
+        marcarGiro(miniatura, giroDe(foto));
         if (foto.miniatura) {
           miniaturasDasPendentes.set(miniatura, { sha: foto.miniatura, baixar, pedida: false });
           observadorDasPendentes.observe(miniatura);
