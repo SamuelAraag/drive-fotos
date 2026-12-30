@@ -41,6 +41,81 @@ python3 -m http.server 8000
 
 Depois abra `http://localhost:8000`.
 
+## Mapa das telas
+
+Consulte este mapa antes de planejar uma mudança. Ele diz o que o app já tem e em quais arquivos
+olhar. Mudou uma tela, atualize o mapa no mesmo PR.
+
+### Páginas e rotas
+
+| Tela | Endereço | O que dá para fazer | Onde olhar |
+| --- | --- | --- | --- |
+| Fotos | `index.html` | Enviar, colar ou arrastar fotos. Ver a grade por dia, abrir, selecionar, favoritar e apagar várias | `src/app.js`, `src/ui.js` |
+| Favoritas | `#favoritas` | Ver só as favoritas. A faixa com elas também aparece na tela Fotos | `src/app.js`, `src/ui.js` |
+| Foto aberta | `?foto=<id>` | Passar, ampliar, favoritar, baixar, copiar link, renomear, apagar, ver dados e marcar rosto | `src/app.js`, `src/ui.js`, `src/gestos.js` |
+| Fotos sem data | `#sem-data` | Dar data a uma foto ou a um bloco | `src/app.js`, `src/ui.js` |
+| Pessoas | `#pessoas` | Analisar rostos, pausar e ver quem tem nome e quem falta | `src/tela-pessoas.js`, `src/analise-de-rostos.js` |
+| É a mesma pessoa? | `#pessoas/duvidas` | Responder por botão, gesto ou tecla, corrigir rostos e desfazer | `src/tela-pessoas.js`, `src/deslize-de-duvida.js` |
+| Página da pessoa | `#pessoas/<id>` | Dar nome, trocar rosto, juntar, separar, marcar como principal e escolher papel de parede | `src/tela-pessoas.js`, `src/papel-de-parede.js` |
+| Backup de uma pasta | `backup.html` | Enviar pasta, arquivos ou Fototeca, pausar, retomar e baixar relatório | `backup.html`, `src/backup-app.js` |
+| Baixar | `baixar.html#u=<link>` | Baixar uma foto por um link temporário, sem entrar no app | `baixar.html`, `src/baixar.js` |
+| Novidades | `novidades.html` | Ler o que mudou em cada versão | `src/novidades.js`, `src/novidades.dados.js` |
+
+O menu Mais leva a Pessoas, Backup, Fotos sem data, Novidades, Atalhos de teclado e Sair.
+
+### Janelas e folhas
+
+O HTML de todas fica em `index.html`.
+
+| Janela | `id` | Abre quando | Onde olhar |
+| --- | --- | --- | --- |
+| Entrar | `login` | Não há token ou ele venceu | `src/ui.js` |
+| Sair | `confirmar-sair` | Toca em Sair | `src/ui.js` |
+| Renomear | `renomear` | Toca em Renomear na foto aberta | `src/ui.js` |
+| Apagar uma | `apagar` | Toca em Apagar na foto aberta | `src/ui.js` |
+| Apagar várias | `apagar-selecao` | Toca em Apagar com fotos selecionadas | `src/ui.js` |
+| Fotos repetidas | `repetidas` | Uma foto do envio já está guardada | `src/ui.js` |
+| Envio sem data | `sem-data` | Uma foto do envio não traz data | `src/ui.js` |
+| Atalhos | `ajuda` | Tecla ? ou menu Mais | `src/atalhos.js` |
+| Tutorial | `tutorial` | Primeira vez no computador, ou pela lista de atalhos | `src/atalhos.js` |
+| Quem é? | `quem` | Dá nome a uma pessoa ou a um rosto marcado | `src/tela-pessoas.js` |
+| Marque o rosto | `marcar` | Adiciona um rosto na foto aberta | `src/marcar-rosto.js` |
+| Escolha | `escolha` | Troca rosto, junta, separa ou escolhe papel de parede | `src/tela-pessoas.js` |
+| Rostos diferentes | `diferentes` | Vai juntar rostos muito diferentes | `src/tela-pessoas.js` |
+| Corrigir rostos | `corrigir` | Toca em Corrigir rostos em uma pergunta | `src/tela-pessoas.js` |
+| Pergunta na tela inicial | `folha` | Há dúvida de rosto e a tela Fotos está livre | `src/folha-de-pessoas.js`, `src/convite-de-pessoas.js` |
+| Recado | `recado` | Uma ação em Pessoas terminou, quase sempre com Desfazer | `src/tela-pessoas.js` |
+
+### Dados gravados
+
+Tudo isto fica no repositório de dados, na branch da base em uso.
+
+| Caminho | O que guarda | Onde olhar |
+| --- | --- | --- |
+| `fotos/<ano>/` | Arquivo original | `src/foto.js` |
+| `miniaturas/<ano>/` | Imagem pequena da grade | `src/foto.js` |
+| `registros/<ano>/` | Nome, data, tamanho e medidas de cada foto | `src/foto.js` |
+| `indices/<ano>.json` | Registros do ano reunidos, para abrir rápido | `src/indice.js` |
+| `favoritas.json` | Fotos favoritas | `src/app.js` |
+| `pessoas/` | Pessoas, rostos, assinaturas, respostas e papéis de parede | `src/pessoas-arquivos.js` |
+
+### Até onde olhar
+
+1. O app inteiro está nas quatro páginas HTML da raiz e em `src/`. Não há servidor nem build.
+2. Toda leitura e gravação do acervo passa por `src/github.js`. A página Baixar lê direto o link que
+   recebeu. A análise de rostos baixa os próprios arquivos em `src/trabalhador-de-rostos.js`.
+3. O que fica no aparelho está em `src/armazem.js` e, no caso dos rostos, em `src/rostos-guardados.js`.
+4. Cores, botões e movimento estão em `src/style.css`, com as regras em `docs/design-system/README.md`.
+5. `docs/planos/` guarda o histórico e as decisões. Confira no código antes de tratar um item como pendente.
+
+### O que o app ainda não faz
+
+1. Girar uma foto e salvar a rotação. A análise de rostos gira uma cópia só para a leitura.
+2. Mudar a data de uma foto que já tem data.
+3. Guardar fotos apagadas em uma lixeira.
+4. Enviar vídeo, HEIC ou arquivo acima de 25 MB.
+5. Copiar o acervo para fora do GitHub. A página Backup envia fotos para o repositório.
+
 ## Estrutura
 
 ```
@@ -53,6 +128,7 @@ src/github.js    leitura e gravação via API do GitHub
 src/foto.js      id, miniatura e registro de cada foto
 src/armazem.js   o que fica guardado no aparelho, para abrir sem esperar a rede
 src/ui.js        telas
+src/imagem.js    abre a imagem antes de mostrar, com quadro tracejado se falhar
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 
 src/tela-pessoas.js            tela Pessoas
