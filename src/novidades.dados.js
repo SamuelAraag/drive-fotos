@@ -1,13 +1,15 @@
 export const NOVIDADES = [
   {
-    versao: '1.36.0',
+    versao: '1.35.0',
     quando: '2026-12-30T14:00',
-    titulo: 'A análise de rostos continua em outro aparelho',
+    titulo: 'Rostos do Backup e fotos de cabeça para baixo',
     mudancas: [
-      'As fotos enviadas pelo Backup agora são analisadas sozinhas quando você abre Pessoas.',
+      'Quando o Backup termina de enviar, o app já procura os rostos das fotos novas, na mesma tela.',
+      'Ao abrir Pessoas, o app também lê as fotos que nenhum aparelho leu.',
       'Se a segunda análise parar em um aparelho, outro pode continuar.',
-      'A análise espera enquanto o Backup envia fotos em outra aba.',
-      'Em um aparelho novo, comece por Analisar agora, em Pessoas, que baixa o leitor de rostos.',
+      'Mais fotos de cabeça para baixo ficam em pé sozinhas.',
+      'Em Pessoas e nas perguntas, o rosto de uma foto deitada agora aparece em pé em todos os aparelhos.',
+      'O papel de parede da pessoa acompanha o giro da foto.',
     ],
   },
   {

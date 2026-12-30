@@ -1,6 +1,6 @@
 import * as giros from './giros.js';
 
-const FORCA_MINIMA = 9;
+export const FORCA_MINIMA = 9;
 const VANTAGEM = 1.5;
 
 const maiorForca = (rostos) => rostos.reduce((maior, { forca }) => Math.max(maior, forca), 0);

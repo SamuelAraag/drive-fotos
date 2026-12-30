@@ -1,7 +1,9 @@
 import * as armazem from './armazem.js';
 import * as foto from './foto.js';
 import * as github from './github.js';
+import * as enviadasPeloBackup from './enviadas-pelo-backup.js';
 import * as giros from './giros.js';
+import { montarFotos, porIdDecrescente } from './lista-de-fotos.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as analise from './analise-de-rostos.js';
@@ -12,8 +14,6 @@ import * as ui from './ui.js';
 const MAX_DOWNLOADS = 6;
 const TETO_NA_MEMORIA = 150 * 1024 * 1024;
 const INTERVALO_DE_CONFERENCIA = 30000;
-
-const CAMINHO = /^(fotos|miniaturas|registros)\/(\d{4})\/((\d{8})T(\d{6})-[0-9a-z]+)\.([0-9a-z]+)$/i;
 
 let ultimaAnalise = null;
 
@@ -72,27 +72,6 @@ let trava = null;
 let progresso = 0;
 let conferindoLevas = 0;
 
-const porIdDecrescente = (a, b) => (a.id < b.id ? 1 : -1);
-
-function montarFotos(arvore) {
-  const porId = new Map();
-  for (const arquivo of arvore) {
-    const partes = CAMINHO.exec(arquivo.caminho);
-    if (!partes) continue;
-    const [, pasta, ano, id, dia, hora, ext] = partes;
-    if (!id.startsWith(ano)) continue;
-    const item = porId.get(id) ?? { id, dia, hora, sha: null, miniatura: null, registro: null, tamanho: 0, peso: 0, ext: null };
-    item.peso += arquivo.tamanho ?? 0;
-    if (pasta === 'fotos') {
-      item.sha = arquivo.sha;
-      item.tamanho = arquivo.tamanho ?? 0;
-      item.ext = ext.toLowerCase();
-    } else if (pasta === 'miniaturas') item.miniatura = arquivo.sha;
-    else item.registro = arquivo.sha;
-    porId.set(id, item);
-  }
-  return [...porId.values()].filter((item) => item.sha).sort(porIdDecrescente);
-}
 
 function agruparPorDia(lista) {
   const grupos = [];
@@ -894,6 +873,7 @@ function girarAberta() {
 }
 
 function giroMudou(situacao, shas) {
+  pessoas.acertarRostos();
   if (!shas.includes(fotoAberta()?.sha)) return;
   ui.situacaoDoGiro(situacao);
 }
@@ -903,6 +883,7 @@ async function lerGiros() {
     if (await giros.puxar(arvoreLida)) {
       if (fotos) render();
       ui.renderGiroNoVisor();
+      pessoas.acertarRostos();
     }
     giros.retomar();
   } catch (erro) {
@@ -1144,6 +1125,13 @@ async function carregar() {
     ui.mostrarTela('erro');
     ui.focarTela('erro');
   }
+}
+
+async function analisarDoBackup() {
+  const shas = enviadasPeloBackup.ler();
+  if (shas.length === 0 || !fotos || enviando) return;
+  await pessoas.analisarNovas(shas);
+  if (pessoas.jaLidas(shas)) enviadasPeloBackup.tirar(shas);
 }
 
 async function relerLista() {
@@ -1795,8 +1783,8 @@ pessoas.ligar({
   leitorBaixado: leitor.baixado,
   baixar: baixarParaLeitura,
   baixarOriginal: async ({ sha }) => (await armazem.ler(sha)) ?? github.lerBlob(sha),
-  recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa),
-  rostoGrande: async ({ foto: { sha }, caixa }) => leitor.recortar(await obterBlob(sha, { original: true }), caixa, 1080),
+  recortar: async ({ foto: { sha, miniatura }, caixa, marcado, pequeno }, graus) => leitor.recortar(await (marcado || pequeno ? obterBlob(sha, { original: true }) : baixarParaLeitura({ sha, miniatura })), caixa, { graus }),
+  rostoGrande: async ({ foto: { sha }, caixa }, graus) => leitor.recortar(await obterBlob(sha, { original: true }), caixa, { tamanho: 1080, graus }),
   descrever: leitor.descrever,
   original: (item) => obterBlob(item.sha, { original: true }),
   enderecoDoOriginal: baixarOriginal,
@@ -1879,7 +1867,7 @@ document.addEventListener('visibilitychange', () => {
   conferir();
 });
 
-if (github.lerToken()) carregar();
+if (github.lerToken()) carregar().then(analisarDoBackup).catch((erro) => console.error(erro));
 else {
   ui.mostrarTela(null);
   ui.abrirLogin();

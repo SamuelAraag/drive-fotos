@@ -53,6 +53,7 @@ export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
       caixa: rosto.caixa.map(arredondar),
       certeza: arredondar(rosto.certeza),
       forca: arredondar(rosto.forca),
+      ...(rosto.graus ? { graus: rosto.graus } : {}),
       vetor: vetorParaTexto(rosto.vetor),
     })),
   };
@@ -80,6 +81,11 @@ export function montarAssinaturas({ leituras, estado, fotos }) {
   }));
 }
 
+function numerosDo({ caixa, certeza, forca, graus }) {
+  if (!Number.isFinite(forca)) return [...caixa, certeza];
+  return graus ? [...caixa, certeza, forca, graus] : [...caixa, certeza, forca];
+}
+
 export function montarLeituras({ leituras, fotos }) {
   const anos = new Map();
   for (const { sha, dia } of fotos) {
@@ -97,7 +103,7 @@ export function montarLeituras({ leituras, fotos }) {
       texto: emTexto({
         versao: VERSAO,
         modelo: MODELO,
-        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza, forca }) => (Number.isFinite(forca) ? [...caixa, certeza, forca] : [...caixa, certeza])) }])),
+        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(numerosDo) }])),
       }),
     });
   }
@@ -147,7 +153,7 @@ function conciliar(sha, foto, local) {
   const novosIds = new Map();
   let semVetor = false;
   let mudou = !mesmosNumeros(local?.tamanho ?? [], foto.tamanho);
-  const rostos = foto.rostos.map(([x, y, largura, altura, certeza, forcaLida], ordem) => {
+  const rostos = foto.rostos.map(([x, y, largura, altura, certeza, forcaLida, grausLidos], ordem) => {
     const id = idDoRosto(sha, ordem);
     const caixa = [x, y, largura, altura];
     const meu = maisParecido(livres, caixa);
@@ -155,8 +161,9 @@ function conciliar(sha, foto, local) {
     if (!meu) semVetor = true;
     else if (meu.id !== id) novosIds.set(meu.id, id);
     const forca = forcaLida ?? meu?.forca;
-    if (meu && (meu.certeza !== certeza || meu.forca !== forca || !mesmosNumeros(meu.caixa, caixa))) mudou = true;
-    return { id, caixa, certeza, forca, vetor: meu?.vetor ?? null };
+    const graus = grausLidos ?? meu?.graus;
+    if (meu && (meu.certeza !== certeza || meu.forca !== forca || meu.graus !== graus || !mesmosNumeros(meu.caixa, caixa))) mudou = true;
+    return { id, caixa, certeza, forca, ...(graus ? { graus } : {}), vetor: meu?.vetor ?? null };
   });
   for (const rosto of livres) {
     const id = idDoRosto(sha, rostos.length);

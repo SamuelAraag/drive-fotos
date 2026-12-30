@@ -1,7 +1,7 @@
 import { criarArquivo } from './arquivo-do-repositorio.js';
 
-export const MOTIVOS = { duvida: 'rosto-em-duvida', pequeno: 'rosto-pequeno', semRosto: 'sem-rosto', falha: 'falha-na-leitura' };
-const DA_SEGUNDA = [MOTIVOS.duvida, MOTIVOS.pequeno, MOTIVOS.semRosto];
+export const MOTIVOS = { duvida: 'rosto-em-duvida', fraco: 'rosto-pouco-nitido', pequeno: 'rosto-pequeno', semRosto: 'sem-rosto', falha: 'falha-na-leitura' };
+const DA_SEGUNDA = [MOTIVOS.duvida, MOTIVOS.fraco, MOTIVOS.pequeno, MOTIVOS.semRosto];
 
 const arquivo = criarArquivo({
   caminho: 'pessoas/fotos-para-reler.json',

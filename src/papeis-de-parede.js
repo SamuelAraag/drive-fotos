@@ -12,8 +12,8 @@ const arquivo = criarArquivo({
 export const { ligar, puxar, retomar, limpar } = arquivo;
 export const todos = arquivo.todos;
 
-export function anotar(rosto, { foto, posicao }) {
-  arquivo.anotar(rosto, { foto, posicao: Math.round(posicao * 10) / 10 });
+export function anotar(rosto, { foto, posicao, giro }) {
+  arquivo.anotar(rosto, { foto, ...(giro ? { giro } : {}), posicao: Math.round(posicao * 10) / 10 });
 }
 
 export function tirar(rostos) {

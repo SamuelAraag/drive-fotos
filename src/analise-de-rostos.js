@@ -2,6 +2,7 @@ import * as leitor from './leitor-de-rostos.js';
 import { unirRostos } from './pessoas.js';
 import * as guardados from './rostos-guardados.js';
 import * as reler from './fotos-para-reler.js';
+import { FORCA_MINIMA } from './posicao-das-fotos.js';
 import { fimDoBackup } from './vez-do-envio.js';
 
 const ADIANTADAS = 4;
@@ -162,7 +163,8 @@ function falhaDaBusca(erro) {
 function motivoDaSegunda({ rostos, pequenos, duvidas }) {
   if (duvidas > 0) return reler.MOTIVOS.duvida;
   if (pequenos > 0) return reler.MOTIVOS.pequeno;
-  return rostos.length === 0 ? reler.MOTIVOS.semRosto : null;
+  if (rostos.length === 0) return reler.MOTIVOS.semRosto;
+  return rostos.every(({ forca }) => forca < FORCA_MINIMA) ? reler.MOTIVOS.fraco : null;
 }
 
 async function lerTodas(lista, deps, sinal, etapa, ceder = () => false) {
