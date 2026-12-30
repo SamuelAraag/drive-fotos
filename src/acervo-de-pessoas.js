@@ -48,22 +48,6 @@ export const estado = () => registro.estado;
 export const rostos = () => porId;
 export const todasAsFotos = () => [...fotoDe.values()];
 
-export const semPosicao = () => todasAsFotos().filter(({ sha }) => {
-  const leitura = leituras.get(sha);
-  return leitura && !leitura.falhou && !leitura.posicao;
-});
-
-export const temPosicao = ({ sha }) => Boolean(leituras.get(sha)?.posicao);
-
-export async function anotarPosicao({ sha }) {
-  const minha = vez;
-  const antiga = leituras.get(sha);
-  if (!antiga || antiga.falhou) return;
-  const leitura = { ...antiga, posicao: true };
-  await guardados.guardarLeituras([leitura]);
-  if (minha === vez) leituras.set(sha, leitura);
-}
-
 export const fotoPorSha = (sha) => fotoDe.get(sha) ?? null;
 export const temLeituras = () => leituras.size > 0;
 export const acharPessoa = (id) => registro.estado.pessoas.find((pessoa) => pessoa.id === id) ?? null;
@@ -371,11 +355,9 @@ function unirLeitura(sha, resultado, completa) {
   return { leitura: { ...montada, rostos: [...conferidos, ...montada.rostos] }, recortes, girados };
 }
 
-export async function incluirLeitura(foto, resultado, completa, viuPosicao = false) {
+export async function incluirLeitura(foto, resultado, completa) {
   const minha = vez;
-  const jaTinha = Boolean(leituras.get(foto.sha)?.posicao);
   const { leitura, recortes, girados } = unirLeitura(foto.sha, resultado, completa);
-  if (viuPosicao || jaTinha) leitura.posicao = true;
   await guardados.guardarLeituras([leitura], recortes);
   if (minha !== vez) return;
   leituras.set(foto.sha, leitura);

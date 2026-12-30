@@ -629,17 +629,10 @@ const HORA = { hour: '2-digit', minute: '2-digit' };
 
 const fotosDaFila = (shas) => shas.map(acervo.fotoPorSha).filter(Boolean);
 
-const faltaPosicao = () => acervo.semPosicao().filter(posicao.podeGirar);
-
-function naPrimeiraAnalise() {
-  const paraLer = [...new Set([...fotosDaFila(analise.naPrimeira()), ...acervo.semLeitura()])];
-  const lidas = new Set(paraLer);
-  return { paraLer, soPosicao: faltaPosicao().filter((foto) => !lidas.has(foto)) };
-}
-
 function proximaAnalise() {
-  const { paraLer, soPosicao } = naPrimeiraAnalise();
-  if (paraLer.length + soPosicao.length > 0) return { lista: [...paraLer, ...soPosicao], etapa: 1, soPosicao: new Set(soPosicao.map(({ sha }) => sha)) };
+  const pendentes = acervo.semLeitura();
+  const primeira = [...new Set([...fotosDaFila(analise.naPrimeira()), ...pendentes])];
+  if (primeira.length > 0) return { lista: primeira, etapa: 1 };
   const segunda = fotosDaFila(analise.naSegunda());
   if (segunda.length > 0) return { lista: segunda, etapa: 2 };
   const falhas = acervo.queFalharam();
@@ -657,14 +650,6 @@ function textosDaAnalise() {
     return { texto: deTotal, detalhe: `O GitHub limita quantas fotos dá para ler por hora. A análise continua sozinha às ${ate.toLocaleTimeString('pt-BR', HORA)}.`, barra: feitas / total, acao: 'Pausar' };
   }
   if (fase === 'pausando') return { texto: deTotal, detalhe: 'Pausando...', barra: feitas / total, acao: 'Pausar', travado: true };
-  const { paraLer, soPosicao } = naPrimeiraAnalise();
-  if (soPosicao.length > 0) {
-    return {
-      texto: contar(paraLer.length + soPosicao.length, 'foto para analisar', 'fotos para analisar'),
-      detalhe: paraLer.length > 0 ? 'O app procura os rostos e deixa em pé as fotos deitadas.' : 'Os rostos já foram lidos. Agora o app procura fotos deitadas e deixa em pé.',
-      acao: 'Analisar agora',
-    };
-  }
   if (faltam > 0 && acervo.semNenhumaLeitura().length === 0) {
     const detalhe = acervo.soFaltaAssinatura()
       ? 'Elas já foram analisadas em outro aparelho. Abra Pessoas nele para trazer a análise pronta, sem ler tudo de novo aqui.'
@@ -681,7 +666,7 @@ function textosDaAnalise() {
   if (segunda > 0) {
     return {
       texto: contar(segunda, 'foto para a segunda análise', 'fotos para a segunda análise'),
-      detalhe: 'O app gira cada foto para achar quem está deitado e procura rostos pequenos. Demora mais que a primeira, então você escolhe quando fazer.',
+      detalhe: 'O app procura rostos deitados e pequenos, e deixa em pé as fotos deitadas. Demora mais que a primeira, então você escolhe quando fazer.',
       acao: 'Fazer segunda análise',
     };
   }
@@ -728,10 +713,8 @@ function desenharGiradas(giradas) {
   for (const item of lista.children) if (!antigas.has(item.dataset.foto)) animar(item, [{ opacity: 0, transform: 'scale(0.6)' }, { opacity: 1, transform: 'none' }], 240);
 }
 
-function aoVerPosicao(foto, posicoes) {
-  if (!posicao.podeGirar(foto)) return false;
+function aoVerPosicoes(foto, posicoes) {
   if (posicao.girarSeDeitada(foto, posicoes)) deps.aoGirarSozinha(foto);
-  return true;
 }
 
 function desenharAnalise() {
@@ -1182,7 +1165,7 @@ async function alternarAnalise() {
     await parou;
     return;
   }
-  const { lista, etapa, falhas, soPosicao } = proximaAnalise();
+  const { lista, etapa, falhas } = proximaAnalise();
   if (lista.length === 0) return;
   if (falhas) await acervo.esquecerFalhas();
   const andamento = analise.comecar(lista, {
@@ -1191,9 +1174,7 @@ async function alternarAnalise() {
       if (naRota()) desenharAnalise();
     },
     aoLer: acervo.incluirLeitura,
-    aoVerPosicao,
-    faltaPosicao: (foto) => posicao.podeGirar(foto) && !acervo.temPosicao(foto),
-    anotarPosicao: acervo.anotarPosicao,
+    aoVerPosicoes,
     aoJuntar: juntarNovos,
     aoTerminar: async () => {
       deps.salvarGiros();
@@ -1205,7 +1186,7 @@ async function alternarAnalise() {
       desenharAnalise();
       acervo.subirAnalise().catch((erro) => console.error(erro));
     },
-  }, { etapa, soPosicao });
+  }, { etapa });
   desenharAnalise();
   await andamento;
 }

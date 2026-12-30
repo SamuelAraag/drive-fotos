@@ -5,7 +5,6 @@ import * as giros from './giros.js';
 import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as analise from './analise-de-rostos.js';
-import * as posicao from './posicao-das-fotos.js';
 import * as pessoas from './tela-pessoas.js';
 import * as convite from './convite-de-pessoas.js';
 import * as ui from './ui.js';
@@ -882,13 +881,6 @@ function mostrarAvisoDoGiro(item) {
   if (giros.porConferir(item) && avisoDoGiro !== item.id) avisarGiro(item);
 }
 
-async function conferirNovas(novas) {
-  for (const nova of novas) {
-    if (await posicao.conferir(nova, baixarParaLeitura)) ui.marcarGiroNasListas(nova);
-  }
-  giros.salvarAgora();
-}
-
 function girarAberta() {
   const item = fotoAberta();
   if (!item) return;
@@ -1271,7 +1263,6 @@ function sair() {
   esquecerOriginais();
   armazem.limpar();
   giros.limpar();
-  posicao.limpar();
   pessoas.sair().catch((erro) => console.error(erro));
   ui.mostrarTela(null);
   ui.abrirLogin();
@@ -1579,7 +1570,6 @@ function registrarLote(lote) {
   render();
 
   const acabou = !fila.some((outro) => outro.estado === 'aguardando');
-  conferirNovas(novas).catch((erro) => console.error(erro));
   novas.forEach((nova, i) => ui.fotoChegou(nova.id, { ultimaDaLeva: acabou && i === novas.length - 1 }));
 }
 

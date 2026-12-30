@@ -139,7 +139,7 @@ function motivoDaSegunda({ rostos, pequenos, duvidas }) {
   return rostos.length === 0 ? 'semRosto' : null;
 }
 
-async function lerTodas(lista, deps, sinal, etapa, soPosicao) {
+async function lerTodas(lista, deps, sinal, etapa) {
   mudar(deps, { fase: 'preparando', etapa, feitas: 0, total: lista.length, baixado: 0, ate: null, erro: null });
   try {
     await leitor.preparar((baixado) => mudar(deps, { baixado }));
@@ -180,12 +180,9 @@ async function lerTodas(lista, deps, sinal, etapa, soPosicao) {
       break;
     }
     let resultado = null;
-    const jaLida = soPosicao.has(atual.foto.sha);
-    let posicoes = jaLida ? [] : null;
     if (arquivo) {
       try {
-        if (!jaLida) resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
-        if (deps.faltaPosicao(atual.foto)) posicoes = await leitor.verPosicoes(arquivo);
+        resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
         falhas = 0;
       } catch (falha) {
         console.error(falha);
@@ -208,15 +205,10 @@ async function lerTodas(lista, deps, sinal, etapa, soPosicao) {
       }
     }
     if (sinal.aborted) break;
-    const viuPosicao = posicoes ? deps.aoVerPosicao(atual.foto, posicoes) : false;
-    if (jaLida) {
-      if (viuPosicao) await deps.anotarPosicao(atual.foto);
-      mudar(deps, { feitas: situacao.feitas + 1 });
-      continue;
-    }
+    if (resultado?.posicoes) deps.aoVerPosicoes(atual.foto, resultado.posicoes);
     const { sha } = atual.foto;
     const motivo = etapa === 1 && resultado ? motivoDaSegunda(resultado) : null;
-    await deps.aoLer(atual.foto, resultado, !motivo, viuPosicao);
+    await deps.aoLer(atual.foto, resultado, !motivo);
     if (etapa === 1) filas.primeira = filas.primeira.filter((outra) => outra !== sha);
     filas.segunda = filas.segunda.filter((outra) => outra.sha !== sha);
     if (motivo) filas.segunda.push({ sha, motivo });
@@ -238,16 +230,16 @@ async function comTrava(tarefa, deps) {
   });
 }
 
-export function comecar(lista, deps, { etapa = 1, soPosicao = new Set() } = {}) {
+export function comecar(lista, deps, { etapa = 1 } = {}) {
   if (rodando) return rodando;
   cancelar = new AbortController();
   const { signal: sinal } = cancelar;
   Object.assign(situacao, { fase: 'preparando', etapa, erro: null });
   const ler = async () => {
     await lerFilas();
-    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha).filter((sha) => !soPosicao.has(sha));
+    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha);
     await guardarFilas();
-    await lerTodas(lista, deps, sinal, etapa, soPosicao);
+    await lerTodas(lista, deps, sinal, etapa);
   };
   rodando = comTrava(() => comTelaAcordada(ler), deps)
     .catch((erro) => {

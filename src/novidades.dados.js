@@ -4,8 +4,7 @@ export const NOVIDADES = [
     quando: '2026-12-30T11:00',
     titulo: 'Fotos deitadas e juntar pessoas',
     mudancas: [
-      'A análise de rostos agora também gira fotos deitadas, quando um rosto mostra a posição certa.',
-      'As fotos já analisadas voltam para a análise uma vez, só para conferir a posição.',
+      'A segunda análise de rostos agora também deixa em pé as fotos deitadas, quando um rosto mostra a posição certa.',
       'Ao abrir uma foto girada pelo app, escolha Manter ou Desfazer. A resposta vale em todos os aparelhos. Foto que você girou ou desfez não muda sozinha.',
       'Apagar uma foto também apaga o giro dela. Se você enviar a mesma foto de novo, ela começa sem giro.',
       'Uma pessoa deitada pode enganar o app. Já estamos resolvendo; até lá, use Desfazer.',

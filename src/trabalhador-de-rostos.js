@@ -9,7 +9,6 @@ const CERTEZA_DE_PISTA = 0.5;
 const LADO_MENOR_DA_FOTO = 400;
 const LADO_MENOR_DO_DETALHE = 1200;
 const MENOR_ROSTO_NO_DETALHE = 30;
-const MENOR_ROSTO_DA_POSICAO = 24;
 const DOBRA = 160;
 const LADO_DA_AMOSTRA = 192;
 const FOLGA = 0.18;
@@ -217,45 +216,19 @@ async function lerOrientacao(imagem, graus, pecas) {
   return { rostos, pequenos, duvidas };
 }
 
-async function medirPosicao(imagem, graus, pecas) {
-  const orientada = girar(imagem, graus);
-  const escala = LADO / Math.max(orientada.width, orientada.height);
-  contexto.imageSmoothingQuality = 'high';
-  contexto.fillRect(0, 0, LADO, LADO);
-  contexto.drawImage(orientada, 0, 0, orientada.width * escala, orientada.height * escala);
-  const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
-  const saidas = await pecas.detector.run({ [pecas.detector.inputNames[0]]: new pecas.ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
-  const rostos = [];
-  for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_DE_PISTA)) {
-    const lado = Math.min(rosto.largura, rosto.altura);
-    if (lado < MENOR_ROSTO_DA_POSICAO) continue;
-    const { forca } = await assinar(orientada, rosto, pecas);
-    rostos.push({ certeza: rosto.certeza, forca, lado });
-  }
-  return rostos;
-}
-
-async function verPosicoes(arquivo) {
-  const pecas = await preparar();
-  const imagem = await abrirImagem(arquivo);
-  try {
-    const posicoes = [];
-    for (const graus of [0, ...GIROS]) posicoes.push({ graus, rostos: await medirPosicao(imagem, graus, pecas) });
-    return posicoes;
-  } finally {
-    imagem.close();
-  }
-}
+const medidaDaPosicao = (graus, rostos) => ({ graus, rostos: rostos.map(({ certeza, forca }) => ({ certeza, forca })) });
 
 async function girarEUnir(imagem, rostos, pecas) {
   let unidos = rostos;
   let pequenos = 0;
+  const posicoes = [medidaDaPosicao(0, rostos)];
   for (const graus of GIROS) {
     const girada = await lerOrientacao(imagem, graus, pecas);
+    posicoes.push(medidaDaPosicao(graus, girada.rostos));
     unidos = unirRostos(unidos, girada.rostos);
     pequenos += girada.pequenos;
   }
-  return { rostos: unidos, pequenos };
+  return { rostos: unidos, pequenos, posicoes };
 }
 
 async function ler(arquivo, comGiros) {
@@ -266,7 +239,7 @@ async function ler(arquivo, comGiros) {
     const medida = { largura: imagem.width, altura: imagem.height };
     if (!comGiros) return { ...medida, ...emPe };
     const girada = await girarEUnir(imagem, emPe.rostos, pecas);
-    return { ...medida, ...emPe, rostos: girada.rostos, pequenos: emPe.pequenos + girada.pequenos };
+    return { ...medida, ...emPe, rostos: girada.rostos, posicoes: girada.posicoes, pequenos: emPe.pequenos + girada.pequenos };
   } finally {
     imagem.close();
   }
@@ -357,8 +330,6 @@ self.addEventListener('message', async ({ data }) => {
     if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
     else if (data.tipo === 'ler') resultado = await ler(data.arquivo, data.comGiros);
     else if (data.tipo === 'detalhar') resultado = await lerDetalhe(data.arquivo);
-    else if (data.tipo === 'baixado') resultado = Boolean(leitor) || (await jaBaixado());
-    else if (data.tipo === 'posicoes') resultado = await verPosicoes(data.arquivo);
     else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
     else resultado = await recortarDe(data.arquivo, data.caixa, data.tamanho);
     self.postMessage({ n: data.n, pronto: true, resultado });

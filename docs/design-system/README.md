@@ -72,9 +72,8 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
    `src/posicao-das-fotos.js`: força 9 ou mais, e 1,5 vez a força da segunda melhor posição.
 2. Foto girada ou desfeita à mão nunca muda sozinha. O giro 0 fica guardado em `giros.json` para isso.
    Ao apagar a foto, o giro sai junto, se não houver outra cópia do arquivo. Foto reenviada começa sem giro.
-3. A posição é conferida na análise de rostos, sem botão separado. Foto com rosto já lido passa só pela
-   posição, na mesma análise. O campo `posicao` em `pessoas/rostos/` evita repetir em outro aparelho.
-   Foto recém-enviada também é conferida, se o leitor já estiver no aparelho.
+3. O giro é decidido só na segunda análise, com as quatro posições que ela já lê. A primeira lê cada foto
+   uma vez, como ela está, e não recebe trabalho extra. As duas etapas estão no README, em "Análise de rostos".
 4. O andamento no topo, `analise-global`, some na lista de Pessoas, onde o cartão já mostra o mesmo.
    Nas outras telas ele continua e leva de volta a Pessoas.
 5. O cartão da análise mostra as fotos giradas que ainda esperam essa resposta.

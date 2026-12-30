@@ -109,6 +109,16 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 4. Cores, botões e movimento estão em `src/style.css`, com as regras em `docs/design-system/README.md`.
 5. `docs/planos/` guarda o histórico e as decisões. Confira no código antes de tratar um item como pendente.
 
+### Análise de rostos
+
+A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
+
+1. **Primeira, rápida:** lê cada foto uma vez, como ela está. Nada que gire a foto ou leia de novo entra aqui.
+2. **Segunda, demorada:** recebe só foto sem rosto, com rosto em dúvida ou com rosto pequeno. Lê a foto nas
+   quatro posições, procura rostos pequenos no original e deixa em pé a foto deitada. Só começa quando a
+   pessoa toca em "Fazer segunda análise".
+3. A escolha do que vai para a segunda está em `motivoDaSegunda`, em `src/analise-de-rostos.js`.
+
 ### O que o app ainda não faz
 
 1. Girar sozinho uma foto deitada em que nenhum rosto aparece bem. Para essas, use o botão Girar.
