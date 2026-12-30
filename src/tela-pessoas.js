@@ -58,6 +58,7 @@ let marcadaSozinha = null;
 let parteAtual = null;
 let relogio = null;
 let aoDesfazer = null;
+let aoManter = null;
 let fechandoRecado = null;
 let aoEscolher = null;
 let aoConferirDiferentes = null;
@@ -247,7 +248,7 @@ function mostrarMudanca(texto) {
   avisar(texto);
 }
 
-export function avisar(texto, { desfazer = true } = {}) {
+export function avisar(texto, { desfazer = true, manter = null } = {}) {
   clearTimeout(relogio);
   const casa = $('visor').open ? $('visor') : document.body;
   if ($('recado').parentElement !== casa) casa.append($('recado'));
@@ -256,6 +257,8 @@ export function avisar(texto, { desfazer = true } = {}) {
   fechandoRecado = null;
   $('recado-texto').textContent = texto;
   $('recado-desfazer').hidden = !desfazer;
+  $('recado-manter').hidden = !manter;
+  aoManter = manter;
   aoDesfazer = typeof desfazer === 'function' ? desfazer : null;
   mudancaDoRecado = desfazer ? acervo.ultimaMudanca() : null;
   $('recado-corpo').hidden = false;
@@ -265,6 +268,7 @@ export function avisar(texto, { desfazer = true } = {}) {
 
 function contarTempo() {
   clearTimeout(relogio);
+  if (aoManter) return;
   relogio = setTimeout(protegido(fecharRecado), TEMPO_DO_RECADO);
 }
 
@@ -714,7 +718,7 @@ function desenharGiradas(giradas) {
   const naTela = giradas.slice(0, GIRADAS_NA_TELA);
   const chave = naTela.map(({ sha }) => sha).join();
   const lista = $('analise-giradas');
-  $('analise-giradas-texto').textContent = giradas.length > 0 ? `${contar(giradas.length, 'foto girada', 'fotos giradas')}. Abra para conferir ou desfazer.` : '';
+  $('analise-giradas-texto').textContent = giradas.length > 0 ? `${contar(giradas.length, 'foto girada', 'fotos giradas')}. Abra para manter ou desfazer.` : '';
   $('analise-giradas-texto').hidden = giradas.length === 0;
   lista.hidden = giradas.length === 0;
   if (lista.dataset.chave === chave) return;
@@ -1946,7 +1950,12 @@ function ligarTela() {
     podeComecar: () => (respondendo || salvando ? null : perguntaAberta),
     responder: protegido(responder),
   });
-  $('recado-desfazer').addEventListener('click', protegido(() => comTrava([$('recado-desfazer')], async () => {
+  $('recado-manter').addEventListener('click', protegido(() => comTrava([$('recado-manter'), $('recado-desfazer')], async () => {
+    aoManter?.();
+    await fecharRecado();
+    if ($('visor').open) $('visor-girar').focus({ preventScroll: true });
+  })));
+  $('recado-desfazer').addEventListener('click', protegido(() => comTrava([$('recado-manter'), $('recado-desfazer')], async () => {
     if (aoDesfazer) {
       const volta = aoDesfazer;
       await fecharRecado();

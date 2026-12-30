@@ -4714,16 +4714,33 @@ html:has(#corrigir[open]) {
   pointer-events: auto;
 }
 
+.recado__corpo span {
+  margin-inline-end: auto;
+}
+
 .recado__corpo[hidden] {
   display: none;
 }
 
-.recado__corpo .botao {
+.recado__corpo .botao--fantasma {
   color: var(--foco);
   font-weight: 600;
 }
 
-.recado__corpo:has(.botao[hidden]) {
+@media (max-width: 420px) {
+  .recado__corpo:has(#recado-manter:not([hidden])) {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 0 var(--e2);
+    padding: var(--e3) var(--e2) var(--e2) var(--e4);
+  }
+
+  .recado__corpo:has(#recado-manter:not([hidden])) span {
+    flex: 1 0 100%;
+  }
+}
+
+.recado__corpo:has(#recado-desfazer[hidden]) {
   padding-right: var(--e4);
 }
 

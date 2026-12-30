@@ -77,8 +77,9 @@ A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de um
    Foto recém-enviada também é conferida, se o leitor já estiver no aparelho.
 4. O andamento no topo, `analise-global`, some na lista de Pessoas, onde o cartão já mostra o mesmo.
    Nas outras telas ele continua e leva de volta a Pessoas.
-5. O cartão da análise mostra as fotos giradas que ainda não foram abertas neste aparelho.
-6. Na primeira vez que a foto girada abre, o `recado` avisa e oferece Desfazer.
+5. O cartão da análise mostra as fotos giradas que ainda esperam essa resposta.
+6. Ao abrir a foto girada, o `recado` pergunta: Desfazer ou Manter. Ele não some sozinho e volta a cada
+   abertura até ter resposta. A resposta fica em `giros.json` e vale em todos os aparelhos.
 7. Quem aparece deitado em uma foto em pé pode ser confundido com foto deitada.
 
 ## Juntar com outra

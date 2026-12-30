@@ -858,9 +858,14 @@ function fecharAvisoDoGiro() {
 }
 
 function avisarGiro(item) {
-  giros.marcarVista(item);
   avisoDoGiro = item.id;
-  pessoas.avisar('Giramos esta foto para deixar em pé.', { desfazer: () => desfazerGiro(item) });
+  pessoas.avisar('Giramos esta foto', { desfazer: () => desfazerGiro(item), manter: () => manterGiro(item) });
+}
+
+function manterGiro(item) {
+  avisoDoGiro = null;
+  giros.manterSozinha(item);
+  if (aberta === item.id) ui.situacaoDoGiro('salvando');
 }
 
 function desfazerGiro(item) {
@@ -888,7 +893,6 @@ function girarAberta() {
   const item = fotoAberta();
   if (!item) return;
   fecharAvisoDoGiro();
-  giros.marcarVista(item);
   giros.girar(item);
   ui.girarNoVisor(item);
   ui.situacaoDoGiro(giros.temMudanca(item) ? 'salvando' : null);
