@@ -1,4 +1,4 @@
-import { agrupar, juncoes, normalizar, semelhanca } from './rosto.js';
+import { agrupar, juncoes, normalizar, rostoFraco, semelhanca } from './rosto.js';
 
 const ANOS_DO_PERIODO = 4;
 const ANOS_DE_DISTANCIA = 4;
@@ -6,6 +6,8 @@ const MINIMA_DO_GRUPO = 0.42;
 const MINIMA_DA_DUVIDA = 0.45;
 const MINIMA_AUTOMATICA = 0.6;
 const MINIMA_ENTRE_IDADES = 0.35;
+const MINIMA_DA_DUVIDA_ENTRE_IDADES = 0.45;
+const GANHO_DE_FORCA = 1.2;
 const LIMITE_DE_IDADES = 3;
 const MINIMA_DE_COESAO = 0.5;
 const ROSTOS_PARA_MEDIR = 400;
@@ -194,6 +196,23 @@ export function sobreposicao([ax, ay, al, aa], [bx, by, bl, ba]) {
 
 export const mesmoLugar = (a, b) => sobreposicao(a, b) >= MESMO_ROSTO;
 
+const centroPerto = ([ax, ay, al, aa], [bx, by, bl, ba]) => Math.abs(ax + al / 2 - bx - bl / 2) < Math.min(al, bl) / 2 && Math.abs(ay + aa / 2 - by - ba / 2) < Math.min(aa, ba) / 2;
+
+export const mesmoRosto = (a, b) => mesmoLugar(a, b) || centroPerto(a, b);
+
+export const maisForte = (novo, atual) => !Number.isFinite(atual.forca) || novo.forca > atual.forca * GANHO_DE_FORCA;
+
+export function unirRostos(atuais, novos) {
+  const unidos = [...atuais];
+  for (const novo of novos) {
+    if (rostoFraco(novo)) continue;
+    const onde = unidos.findIndex(({ caixa }) => mesmoRosto(caixa, novo.caixa));
+    if (onde < 0) unidos.push(novo);
+    else if (rostoFraco(unidos[onde]) || maisForte(novo, unidos[onde])) unidos[onde] = novo;
+  }
+  return unidos;
+}
+
 function reconhecerMarcados(estado, novos, porId) {
   const porFoto = new Map();
   for (const [id, marca] of Object.entries(estado.marcados ?? {})) {
@@ -220,22 +239,28 @@ function darVetor(estado, id, vetor, porId) {
 
 export function incluirNovos(estado, porId, intocaveis = new Set()) {
   const conhecidos = new Set([...estado.ocultos, ...estado.pessoas.flatMap((pessoa) => Object.keys(pessoa.rostos))]);
-  const achados = [...porId.values()].filter((rosto) => rosto.vetor && !conhecidos.has(rosto.id));
+  const achados = [...porId.values()].filter((rosto) => rosto.vetor && !conhecidos.has(rosto.id) && !rostoFraco(rosto));
   const novos = reconhecerMarcados(estado, achados, porId).sort((a, b) => (a.foto.dia < b.foto.dia ? 1 : a.foto.dia > b.foto.dia ? -1 : a.id < b.id ? -1 : 1));
   for (let i = 0; i < novos.length; i += ROSTOS_POR_VEZ) incluirParte(estado, novos.slice(i, i + ROSTOS_POR_VEZ), porId, intocaveis);
   numerar(estado);
   return achados.length > 0;
 }
 
+function perfilDaPergunta(pessoa, porId) {
+  const perfil = perfilDe(pessoa, porId);
+  if (pessoa.nome || !perfil.rostos.some(rostoFraco)) return perfil;
+  return montarPerfil(perfil.rostos.filter((rosto) => !rostoFraco(rosto)));
+}
+
 export function perguntas(estado, porId) {
-  const itens = estado.pessoas.map((pessoa) => ({ pessoa, perfil: perfilDe(pessoa, porId) })).filter((item) => item.perfil.rostos.length > 0);
+  const itens = estado.pessoas.map((pessoa) => ({ pessoa, perfil: perfilDaPergunta(pessoa, porId) })).filter((item) => item.perfil.rostos.length > 0);
   const comNome = itens.filter(({ pessoa }) => pessoa.nome);
   const semNome = itens.filter(({ pessoa }) => !pessoa.nome);
   const achadas = [];
   const semResposta = new Set(estado.sem_resposta ?? []);
   const conferir = (a, b) => {
     const { nota, separados } = comparar(a.perfil.periodos, b.perfil.periodos);
-    if (nota < (separados ? MINIMA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) return;
+    if (nota < (separados ? MINIMA_DA_DUVIDA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) return;
     if (a.pessoa.diferente_de.includes(b.pessoa.id) || b.pessoa.diferente_de.includes(a.pessoa.id)) return;
     if (semResposta.has(chaveDoPar(a.pessoa.id, b.pessoa.id))) return;
     if (mesmaFoto(a.perfil, b.perfil)) return;

@@ -1,7 +1,10 @@
-import { LADO, LADO_DO_RECORTE, MENOR_ROSTO, alinhamento, entradaDaAssinatura, entradaDoDetector, lerDeteccoes, normalizar } from './rosto.js';
+import { LADO, LADO_DO_RECORTE, MENOR_ROSTO, alinhamento, entradaDaAssinatura, entradaDoDetector, lerDeteccoes, normalizar, rostoFraco } from './rosto.js';
+import { unirRostos } from './pessoas.js';
 
 const CERTEZA_MINIMA = 0.7;
-const FORCA_MINIMA = 4.8;
+const CERTEZA_SEM_DUVIDA = 0.75;
+const FORCA_SEM_DUVIDA = 7;
+const GIROS = [90, 180, 270];
 const CERTEZA_DE_PISTA = 0.5;
 const LADO_MENOR_DA_FOTO = 400;
 const LADO_MENOR_DO_DETALHE = 1200;
@@ -147,7 +150,8 @@ async function abrirImagem(arquivo, ladoMenor = LADO_MENOR_DA_FOTO) {
 
 function girar(imagem, graus) {
   if (graus === 0) return imagem;
-  const canvas = new OffscreenCanvas(imagem.height, imagem.width);
+  const deLado = graus !== 180;
+  const canvas = new OffscreenCanvas(deLado ? imagem.height : imagem.width, deLado ? imagem.width : imagem.height);
   const pincel = canvas.getContext('2d');
   pincel.imageSmoothingQuality = 'high';
   pincel.translate(canvas.width / 2, canvas.height / 2);
@@ -156,11 +160,11 @@ function girar(imagem, graus) {
   return canvas;
 }
 
-function caixaOriginal(caixa, imagem, graus) {
-  if (graus === 0) return caixa;
-  const [x, y, largura, altura] = caixa;
-  if (graus === 90) return [1 - y - altura * imagem.width / imagem.height, x * imagem.height / imagem.width, altura * imagem.width / imagem.height, largura * imagem.height / imagem.width];
-  return [y * imagem.width / imagem.height, 1 - x - largura * imagem.height / imagem.width, altura * imagem.width / imagem.height, largura * imagem.height / imagem.width];
+function caixaOriginal([x, y, largura, altura], graus) {
+  if (graus === 90) return [y, 1 - x - largura, altura, largura];
+  if (graus === 180) return [1 - x - largura, 1 - y - altura, largura, altura];
+  if (graus === 270) return [1 - y - altura, x, altura, largura];
+  return [x, y, largura, altura];
 }
 
 async function assinar(imagem, rosto, { ort, assinador }) {
@@ -177,53 +181,61 @@ async function assinar(imagem, rosto, { ort, assinador }) {
   return { vetor: normalizar(bruto), forca: Math.hypot(...bruto) };
 }
 
-async function completar(imagem, rosto, pecas, original = imagem, graus = 0) {
+async function completar(imagem, rosto, pecas, graus = 0) {
   return {
-    caixa: caixaOriginal([rosto.x / imagem.width, rosto.y / imagem.height, rosto.largura / imagem.width, rosto.altura / imagem.height], original, graus),
+    caixa: caixaOriginal([rosto.x / imagem.width, rosto.y / imagem.height, rosto.largura / imagem.width, rosto.altura / imagem.height], graus),
     certeza: rosto.certeza,
+    graus,
     ...(await assinar(imagem, rosto, pecas)),
     amostra: await recortar(imagem, rosto),
   };
 }
 
+const temDuvida = (rosto) => rostoFraco(rosto) || (rosto.certeza < CERTEZA_SEM_DUVIDA && rosto.forca < FORCA_SEM_DUVIDA);
+
 async function lerOrientacao(imagem, graus, pecas) {
   const orientada = girar(imagem, graus);
-  try {
-    const escala = LADO / Math.max(orientada.width, orientada.height);
-    contexto.imageSmoothingQuality = 'high';
-    contexto.fillRect(0, 0, LADO, LADO);
-    contexto.drawImage(orientada, 0, 0, orientada.width * escala, orientada.height * escala);
-    const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
-    const saidas = await pecas.detector.run({ [pecas.detector.inputNames[0]]: new pecas.ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
-    const rostos = [];
-    let pequenos = 0;
-    let pistas = 0;
-    let melhorCerteza = 0;
-    for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_DE_PISTA)) {
-      pistas++;
-      melhorCerteza = Math.max(melhorCerteza, rosto.certeza);
-      if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) pequenos++;
-      else if (rosto.certeza >= CERTEZA_MINIMA) {
-        const completo = await completar(orientada, rosto, pecas, imagem, graus);
-        if (completo.forca >= FORCA_MINIMA) rostos.push(completo);
-      }
+  const escala = LADO / Math.max(orientada.width, orientada.height);
+  contexto.imageSmoothingQuality = 'high';
+  contexto.fillRect(0, 0, LADO, LADO);
+  contexto.drawImage(orientada, 0, 0, orientada.width * escala, orientada.height * escala);
+  const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
+  const saidas = await pecas.detector.run({ [pecas.detector.inputNames[0]]: new pecas.ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
+  const rostos = [];
+  let pequenos = 0;
+  let duvidas = 0;
+  for (const rosto of lerDeteccoes(saidas, escala, CERTEZA_DE_PISTA)) {
+    if (Math.min(rosto.largura, rosto.altura) < MENOR_ROSTO) pequenos++;
+    else if (rosto.certeza < CERTEZA_MINIMA) duvidas++;
+    else {
+      const completo = await completar(orientada, rosto, pecas, graus);
+      if (temDuvida(completo)) duvidas++;
+      rostos.push(completo);
     }
-    return { rostos, pequenos, pistas, melhorCerteza };
-  } finally {
-    if (graus !== 0) orientada.close?.();
   }
+  return { rostos, pequenos, duvidas };
 }
 
-async function ler(arquivo, modo = 'resgate') {
+async function girarEUnir(imagem, rostos, pecas) {
+  let unidos = rostos;
+  let pequenos = 0;
+  for (const graus of GIROS) {
+    const girada = await lerOrientacao(imagem, graus, pecas);
+    unidos = unirRostos(unidos, girada.rostos);
+    pequenos += girada.pequenos;
+  }
+  return { rostos: unidos, pequenos };
+}
+
+async function ler(arquivo, comGiros) {
   const pecas = await preparar();
   const imagem = await abrirImagem(arquivo);
   try {
-    const original = await lerOrientacao(imagem, 0, pecas);
-    if (modo === 'rapido' || (original.rostos.length > 0 && original.pistas === original.rostos.length && original.pequenos === 0)) return { largura: imagem.width, altura: imagem.height, ...original };
-    const tentativas = [];
-    for (const graus of [90, 270]) tentativas.push(await lerOrientacao(imagem, graus, pecas));
-    const resultado = [original, ...tentativas].sort((a, b) => b.rostos.length - a.rostos.length || b.pistas - a.pistas || b.pequenos - a.pequenos)[0] ?? original;
-    return { largura: imagem.width, altura: imagem.height, ...resultado };
+    const emPe = await lerOrientacao(imagem, 0, pecas);
+    const medida = { largura: imagem.width, altura: imagem.height };
+    if (!comGiros) return { ...medida, ...emPe };
+    const girada = await girarEUnir(imagem, emPe.rostos, pecas);
+    return { ...medida, ...emPe, rostos: girada.rostos, pequenos: emPe.pequenos + girada.pequenos };
   } finally {
     imagem.close();
   }
@@ -240,24 +252,11 @@ async function lerDetalhe(arquivo) {
   const pecas = await preparar();
   const imagem = await abrirImagem(arquivo, LADO_MENOR_DO_DETALHE);
   try {
-    const original = await lerDetalheOrientacao(imagem, 0, pecas);
-    if (original.length > 0) return original;
-    const tentativas = [];
-    for (const graus of [90, 270]) tentativas.push(await lerDetalheOrientacao(imagem, graus, pecas));
-    return tentativas.sort((a, b) => b.length - a.length)[0] ?? original;
-  } finally {
-    imagem.close();
-  }
-}
-
-async function lerDetalheOrientacao(imagem, graus, pecas) {
-  const orientada = girar(imagem, graus);
-  try {
     const achados = [];
-    for (const y of inicios(orientada.height)) {
-      for (const x of inicios(orientada.width)) {
+    for (const y of inicios(imagem.height)) {
+      for (const x of inicios(imagem.width)) {
         contexto.fillRect(0, 0, LADO, LADO);
-        contexto.drawImage(orientada, -x, -y);
+        contexto.drawImage(imagem, -x, -y);
         const pixels = contexto.getImageData(0, 0, LADO, LADO).data;
         const saidas = await pecas.detector.run({ [pecas.detector.inputNames[0]]: new pecas.ort.Tensor('float32', entradaDoDetector(pixels), [1, 3, LADO, LADO]) });
         for (const rosto of lerDeteccoes(saidas, 1, CERTEZA_MINIMA)) {
@@ -273,12 +272,11 @@ async function lerDetalheOrientacao(imagem, graus, pecas) {
     for (const achado of achados) {
       if (ficam.some((outro) => perto(outro, achado))) continue;
       ficam.push(achado);
-      const completo = await completar(orientada, achado, pecas, imagem, graus);
-      if (completo.forca >= FORCA_MINIMA) rostos.push(completo);
+      rostos.push(await completar(imagem, achado, pecas));
     }
-    return rostos;
+    return (await girarEUnir(imagem, rostos, pecas)).rostos;
   } finally {
-    if (graus !== 0) orientada.close?.();
+    imagem.close();
   }
 }
 
@@ -326,7 +324,7 @@ self.addEventListener('message', async ({ data }) => {
   try {
     let resultado = null;
     if (data.tipo === 'preparar') await preparar((fracao) => self.postMessage({ n: data.n, fracao }));
-    else if (data.tipo === 'ler') resultado = await ler(data.arquivo, data.modo);
+    else if (data.tipo === 'ler') resultado = await ler(data.arquivo, data.comGiros);
     else if (data.tipo === 'detalhar') resultado = await lerDetalhe(data.arquivo);
     else if (data.tipo === 'descrever') resultado = await descrever(data.arquivo, data.caixa);
     else resultado = await recortarDe(data.arquivo, data.caixa, data.tamanho);

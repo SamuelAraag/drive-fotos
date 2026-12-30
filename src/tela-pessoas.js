@@ -33,6 +33,7 @@ const TEMPO_ENTRE_CONFERENCIAS = 10000;
 let conferidaEm = 0;
 let desenhoAdiado = null;
 let perguntas = null;
+let falhasTentadas = 0;
 let perguntaAberta = null;
 let perguntaMantida = null;
 let respondendo = false;
@@ -607,14 +608,21 @@ function desenharAvulsas() {
 
 const HORA = { hour: '2-digit', minute: '2-digit' };
 
+const fotosDaFila = (shas) => shas.map(acervo.fotoPorSha).filter(Boolean);
+
+function proximaAnalise() {
+  const pendentes = acervo.semLeitura();
+  const primeira = [...new Set([...fotosDaFila(analise.naPrimeira()), ...pendentes])];
+  if (primeira.length > 0) return { lista: primeira, etapa: 1 };
+  const segunda = fotosDaFila(analise.naSegunda());
+  if (segunda.length > 0) return { lista: segunda, etapa: 2 };
+  const falhas = acervo.queFalharam();
+  if (falhas.length > falhasTentadas) return { lista: falhas, etapa: 1, falhas: true };
+  return { lista: acervo.fotosSemNome(), etapa: 1 };
+}
+
 function textosDaAnalise() {
   const { fase, feitas, total, baixado, ate } = analise.situacao;
-  const salvo = analise.filaPendente();
-  if (fase === 'parada' && salvo) {
-    const segmento = salvo.resumo.segmento === 2 ? '2' : '1';
-    const pendentes = segmento === '2' ? salvo.fila2.length : salvo.fila1.length;
-    return { texto: `Prioridade ${segmento}: ${pendentes.toLocaleString('pt-BR')} fotos aguardando`, detalhe: 'A fila foi preservada. Você pode retomar a análise sem perder o progresso.', acao: 'Retomar análise' };
-  }
   const faltam = acervo.semLeitura().length;
   const deTotal = `${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} fotos analisadas`;
   if (fase === 'preparando') return { texto: 'Baixando o leitor de rostos', detalhe: 'São 54 MB, só na primeira vez neste navegador.', barra: baixado, acao: 'Pausar' };
@@ -633,15 +641,24 @@ function textosDaAnalise() {
     const detalhe = 'A leitura acontece neste navegador. Nenhuma foto vai para outro serviço.';
     return { texto: `${contar(faltam, 'foto ainda não analisada', 'fotos ainda não analisadas')}`, detalhe, acao: 'Analisar agora' };
   }
+  const paradas = fotosDaFila(analise.naPrimeira()).length;
+  if (paradas > 0) return { texto: contar(paradas, 'foto para terminar de ler', 'fotos para terminar de ler'), detalhe: 'A análise continua de onde parou.', acao: 'Continuar análise' };
+  const segunda = fotosDaFila(analise.naSegunda()).length;
+  if (segunda > 0) {
+    return {
+      texto: contar(segunda, 'foto para a segunda análise', 'fotos para a segunda análise'),
+      detalhe: 'O app gira cada foto para achar quem está deitado e procura rostos pequenos. Demora mais que a primeira, então você escolhe quando fazer.',
+      acao: 'Fazer segunda análise',
+    };
+  }
   const falhas = acervo.queFalharam().length;
-  if (falhas > 0) return { texto: contar(falhas, 'foto não pôde ser lida', 'fotos não puderam ser lidas'), detalhe: '', acao: 'Tentar de novo', deNovo: true };
+  if (falhas > falhasTentadas) return { texto: contar(falhas, 'foto não pôde ser lida', 'fotos não puderam ser lidas'), detalhe: '', acao: 'Tentar de novo' };
   const semNome = acervo.fotosSemNome().length;
   if (semNome > 0) {
     return {
       texto: contar(semNome, 'foto com rosto sem nome', 'fotos com rostos sem nome'),
-      detalhe: 'A análise vai procurar novamente rostos nessas fotos, inclusive os que podem ter ficado pequenos demais na primeira leitura.',
-      acao: 'Reanalisar rostos sem nome',
-      reanalisar: true,
+      detalhe: 'Ler de novo confere se são rostos mesmo e procura outros nessas fotos. Os nomes e as respostas que você já deu não mudam.',
+      acao: 'Ler de novo',
     };
   }
   return null;
@@ -1046,24 +1063,18 @@ async function alternarAnalise() {
     await parou;
     return;
   }
-  const salvo = analise.filaPendente();
-  const retomar = Boolean(salvo);
-  const pendentes = acervo.semLeitura();
-  if (!retomar && pendentes.length === 0) await acervo.esquecerFalhas();
-  const lista = retomar
-    ? (salvo.resumo.segmento === 1 ? salvo.fila1 : salvo.fila2).map((sha) => acervo.fotoPorSha(sha)).filter(Boolean)
-    : pendentes.length > 0 ? pendentes : acervo.fotosSemNome();
+  const { lista, etapa, falhas } = proximaAnalise();
   if (lista.length === 0) return;
-  const substituir = retomar ? salvo.substituir : pendentes.length === 0;
+  if (falhas) await acervo.esquecerFalhas();
   const andamento = analise.comecar(lista, {
     ...deps,
-    todasFotos: acervo.todasFotos,
     aoAndar: () => {
       if (naRota()) desenharAnalise();
     },
-    aoLer: (foto, resultado) => acervo.incluirLeitura(foto, resultado, { substituir }),
+    aoLer: acervo.incluirLeitura,
     aoJuntar: juntarNovos,
     aoTerminar: async () => {
+      if (falhas) falhasTentadas = acervo.queFalharam().length;
       if (pronta) {
         await juntarNovos();
         duvidasAbertas();
@@ -1071,7 +1082,7 @@ async function alternarAnalise() {
       desenharAnalise();
       acervo.subirAnalise().catch((erro) => console.error(erro));
     },
-  }, { substituir, retomar });
+  }, { etapa });
   desenharAnalise();
   await andamento;
 }
@@ -1969,4 +1980,5 @@ export async function sair() {
   await analise.pausar();
   await acervo.limpar();
   analise.situacao.erro = null;
+  await analise.carregar();
 }

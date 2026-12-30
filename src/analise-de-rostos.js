@@ -1,5 +1,5 @@
 import * as leitor from './leitor-de-rostos.js';
-import { mesmoLugar } from './pessoas.js';
+import { unirRostos } from './pessoas.js';
 import * as guardados from './rostos-guardados.js';
 
 const ADIANTADAS = 4;
@@ -7,32 +7,56 @@ const FOTOS_POR_GRUPO = 40;
 const RESERVA_DE_PEDIDOS = 500;
 const FALHAS_SEGUIDAS = 5;
 const TRAVA = 'drive-fotos-analise-de-rostos';
-const VERSAO_DA_FILA = 1;
-const CONFIGURACAO = 'yunet+sface|rapido-0-resgate-90-270|forca-4.8';
-const CHAVE_DO_RESUMO = 'drive-fotos-analise-resumo';
+const VERSAO_DA_FILA = 2;
+const ORDEM = { duvida: 0, pequeno: 1, semRosto: 2 };
 
-export const situacao = { fase: 'parada', segmento: 0, feitas: 0, total: 0, feitas1: 0, total1: 0, feitas2: 0, total2: 0, fila2: 0, baixado: 0, ate: null, erro: null };
+export const situacao = { fase: 'parada', etapa: 1, feitas: 0, total: 0, baixado: 0, ate: null, erro: null };
 
 let cancelar = null;
 let rodando = null;
-let salvo = null;
-let carregando = null;
+let filas = filasVazias();
 const ouvintes = new Set();
 const canal = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel('drive-fotos-analise');
 
-const resumo = () => ({ fase: situacao.fase, segmento: situacao.segmento, feitas: situacao.feitas, total: situacao.total, feitas1: situacao.feitas1, total1: situacao.total1, feitas2: situacao.feitas2, total2: situacao.total2, fila2: situacao.fila2, erro: situacao.erro });
+function filasVazias() {
+  return { versao: VERSAO_DA_FILA, primeira: [], segunda: [] };
+}
+
+const resumo = () => ({ fase: situacao.fase, etapa: situacao.etapa, feitas: situacao.feitas, total: situacao.total, erro: situacao.erro, faltam: filas.primeira.length });
+
+const avisar = (dados) => {
+  for (const ouvinte of ouvintes) ouvinte(dados);
+};
 
 function publicar() {
   const dados = resumo();
-  try { localStorage.setItem(CHAVE_DO_RESUMO, JSON.stringify(dados)); } catch (erro) { console.error(erro); }
-  for (const ouvinte of ouvintes) ouvinte(dados);
+  avisar(dados);
   canal?.postMessage(dados);
 }
 
+async function lerFilas() {
+  const guardadas = await guardados.lerAnalise();
+  filas = guardadas?.versao === VERSAO_DA_FILA ? guardadas : filasVazias();
+}
+
+export async function carregar() {
+  if (rodando) return;
+  try {
+    await lerFilas();
+  } catch (erro) {
+    console.error(erro);
+  }
+  avisar(resumo());
+}
+
 canal?.addEventListener('message', ({ data }) => {
-  if (!data || typeof data !== 'object') return;
-  Object.assign(situacao, data);
-  for (const ouvinte of ouvintes) ouvinte(data);
+  if (rodando || !data) return;
+  avisar(data);
+  if (data.fase === 'parada') carregar();
+});
+
+globalThis.addEventListener?.('pagehide', () => {
+  if (rodando) canal?.postMessage({ ...resumo(), fase: 'parada' });
 });
 
 export function observar(ouvinte) {
@@ -41,27 +65,11 @@ export function observar(ouvinte) {
   return () => ouvintes.delete(ouvinte);
 }
 
-export async function carregar() {
-  carregando ??= (async () => {
-    salvo = await guardados.lerAnalise().catch(() => null);
-    if (!salvo || salvo.versao !== VERSAO_DA_FILA || salvo.configuracao !== CONFIGURACAO) {
-      salvo = null;
-      publicar();
-      return null;
-    }
-    Object.assign(situacao, salvo.resumo ?? {}, salvo.estado === 'pendente' ? { fase: 'parada' } : {});
-    publicar();
-    return salvo;
-  })().finally(() => { carregando = null; });
-  return carregando;
-}
+export const naPrimeira = () => [...filas.primeira];
 
-export const filaPendente = () => salvo?.estado === 'pendente' ? { ...salvo } : null;
+export const naSegunda = () => [...filas.segunda].sort((a, b) => ORDEM[a.motivo] - ORDEM[b.motivo]).map(({ sha }) => sha);
 
-async function guardarFila() {
-  await guardados.guardarAnalise(salvo);
-  publicar();
-}
+const guardarFilas = () => guardados.guardarAnalise(filas);
 
 function dormirAte(quando, sinal) {
   return new Promise((resolver) => {
@@ -118,19 +126,21 @@ async function procurarPequenos(foto, resultado, deps, sinal) {
   const original = await baixarOriginal(foto, deps, sinal);
   if (!original || sinal.aborted) return;
   try {
-    resultado.rostos.push(...(await leitor.detalhar(original)).filter(({ caixa }) => !resultado.rostos.some((rosto) => mesmoLugar(rosto.caixa, caixa))));
+    resultado.rostos = unirRostos(resultado.rostos, await leitor.detalhar(original));
   } catch (falha) {
     if (falha.parou) throw falha;
     console.error(falha);
   }
 }
 
-function precisaResgate(resultado) {
-  return !resultado || resultado.rostos.length === 0 || resultado.pequenos > 0 || resultado.pistas > resultado.rostos.length || resultado.melhorCerteza < 0.7;
+function motivoDaSegunda({ rostos, pequenos, duvidas }) {
+  if (duvidas > 0) return 'duvida';
+  if (pequenos > 0) return 'pequeno';
+  return rostos.length === 0 ? 'semRosto' : null;
 }
 
-async function lerTodas(lista, deps, sinal, segmento) {
-  mudar(deps, { fase: 'preparando', segmento, feitas: 0, total: lista.length, baixado: 0, ate: null, erro: null });
+async function lerTodas(lista, deps, sinal, etapa) {
+  mudar(deps, { fase: 'preparando', etapa, feitas: 0, total: lista.length, baixado: 0, ate: null, erro: null });
   try {
     await leitor.preparar((baixado) => mudar(deps, { baixado }));
   } catch (erro) {
@@ -172,7 +182,7 @@ async function lerTodas(lista, deps, sinal, segmento) {
     let resultado = null;
     if (arquivo) {
       try {
-        resultado = await leitor.ler(arquivo, segmento === 1 ? 'rapido' : 'resgate');
+        resultado = await leitor.ler(arquivo, { comGiros: etapa === 2 });
         falhas = 0;
       } catch (falha) {
         console.error(falha);
@@ -183,12 +193,7 @@ async function lerTodas(lista, deps, sinal, segmento) {
         }
       }
     }
-    if (segmento === 1 && precisaResgate(resultado)) {
-      if (!salvo.fila2.includes(atual.foto.sha)) salvo.fila2.push(atual.foto.sha);
-      salvo.fila2 = [...new Set(salvo.fila2)];
-      salvo.resumo.fila2 = salvo.fila2.length;
-    }
-    if (segmento === 2 && resultado?.pequenos && !sinal.aborted) {
+    if (etapa === 2 && resultado?.pequenos && !sinal.aborted) {
       try {
         await procurarPequenos(atual.foto, resultado, deps, sinal);
       } catch (falha) {
@@ -200,19 +205,14 @@ async function lerTodas(lista, deps, sinal, segmento) {
       }
     }
     if (sinal.aborted) break;
-    await deps.aoLer(atual.foto, resultado);
-    const fila = segmento === 1 ? salvo.fila1 : salvo.fila2;
-    const posicao = fila.indexOf(atual.foto.sha);
-    if (posicao >= 0) fila.splice(posicao, 1);
-    const feitas = situacao.feitas + 1;
-    mudar(deps, {
-      feitas,
-      feitas1: segmento === 1 ? situacao.feitas1 + 1 : situacao.feitas1,
-      feitas2: segmento === 2 ? situacao.feitas2 + 1 : situacao.feitas2,
-      fila2: salvo.fila2.length,
-    });
-    salvo.resumo = { ...resumo(), total: lista.length, feitas, total1: segmento === 1 ? lista.length : situacao.total1, total2: segmento === 2 ? lista.length : situacao.total2, fila2: salvo.fila2.length };
-    await guardarFila();
+    const { sha } = atual.foto;
+    const motivo = etapa === 1 && resultado ? motivoDaSegunda(resultado) : null;
+    await deps.aoLer(atual.foto, resultado, !motivo);
+    if (etapa === 1) filas.primeira = filas.primeira.filter((outra) => outra !== sha);
+    filas.segunda = filas.segunda.filter((outra) => outra.sha !== sha);
+    if (motivo) filas.segunda.push({ sha, motivo });
+    await guardarFilas();
+    mudar(deps, { feitas: situacao.feitas + 1 });
     if (++semGrupo >= FOTOS_POR_GRUPO) {
       semGrupo = 0;
       await deps.aoJuntar();
@@ -229,59 +229,27 @@ async function comTrava(tarefa, deps) {
   });
 }
 
-export function comecar(lista, deps, opcoes = {}) {
+export function comecar(lista, deps, { etapa = 1 } = {}) {
   if (rodando) return rodando;
-  if (!opcoes.retomar) {
-    salvo = {
-      versao: VERSAO_DA_FILA,
-      configuracao: CONFIGURACAO,
-      estado: 'pendente',
-      fila1: lista.map(({ sha }) => sha),
-      fila2: [],
-      resumo: { segmento: 1, feitas: 0, total: lista.length, feitas1: 0, total1: lista.length, feitas2: 0, total2: 0, fila2: 0, fase: 'parada', erro: null },
-      substituir: Boolean(opcoes.substituir),
-    };
-    guardarFila().catch((erro) => console.error(erro));
-  }
   cancelar = new AbortController();
   const { signal: sinal } = cancelar;
-  situacao.fase = 'preparando';
-  situacao.erro = null;
-  const segmento = opcoes.retomar ? salvo.resumo.segmento : 1;
-  rodando = comTrava(() => comTelaAcordada(async () => {
-    await guardarFila();
-    await lerTodas(lista, deps, sinal, segmento);
-    if (!sinal.aborted && !situacao.erro && segmento === 1 && salvo.fila2.length > 0) {
-      const mapa = new Map((deps.todasFotos?.() ?? lista).map((foto) => [foto.sha, foto]));
-      const segunda = salvo.fila2.map((sha) => mapa.get(sha)).filter(Boolean);
-      salvo.resumo = { ...resumo(), segmento: 2, feitas: 0, total: segunda.length, total2: segunda.length, feitas2: 0, fila2: segunda.length };
-      await guardarFila();
-      await lerTodas(segunda, deps, sinal, 2);
-    }
-  }), deps)
+  Object.assign(situacao, { fase: 'preparando', etapa, erro: null });
+  const ler = async () => {
+    await lerFilas();
+    if (etapa === 1) filas.primeira = lista.map(({ sha }) => sha);
+    await guardarFilas();
+    await lerTodas(lista, deps, sinal, etapa);
+  };
+  rodando = comTrava(() => comTelaAcordada(ler), deps)
     .catch((erro) => {
       console.error(erro);
       situacao.erro = 'A análise parou por um erro. Tente de novo.';
     })
     .then(async () => {
       leitor.desligar();
-      if (sinal.aborted) {
-        salvo.resumo = { ...resumo(), fase: 'parada', ate: null };
-        guardarFila().catch((erro) => console.error(erro));
-      } else if (situacao.erro) {
-        salvo.estado = 'pendente';
-        salvo.resumo = { ...resumo(), fase: 'parada', ate: null };
-        guardarFila().catch((erro) => console.error(erro));
-      } else {
-        salvo.estado = 'concluida';
-        salvo.fila1 = [];
-        salvo.fila2 = [];
-        salvo.resumo = { ...resumo(), fase: 'parada', segmento: 0, fila2: 0 };
-        guardarFila().catch((erro) => console.error(erro));
-      }
       Object.assign(situacao, { fase: 'parada', ate: null });
-      publicar();
       rodando = null;
+      publicar();
       await deps.aoTerminar();
     });
   return rodando;

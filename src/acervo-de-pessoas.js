@@ -1,4 +1,4 @@
-import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, lerArquivos, maisParecido, montarAnalise, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds, vetorParaTexto } from './pessoas-arquivos.js';
+import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, arredondarMedidas, lerArquivos, mesmoNaFoto, montarAnalise, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds } from './pessoas-arquivos.js';
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
@@ -45,7 +45,6 @@ export function ligar(dependencias) {
 
 export const estado = () => registro.estado;
 export const rostos = () => porId;
-export const todasFotos = () => [...fotoDe.values()];
 export const fotoPorSha = (sha) => fotoDe.get(sha) ?? null;
 export const temLeituras = () => leituras.size > 0;
 export const acharPessoa = (id) => registro.estado.pessoas.find((pessoa) => pessoa.id === id) ?? null;
@@ -55,10 +54,10 @@ function incluirRostos({ sha, tamanho, rostos: lidos }) {
   if (!foto || !lidos.length) return;
   const [largura, altura] = tamanho;
   const daFoto = { sha, id: foto.id, dia: foto.dia, miniatura: foto.miniatura, largura, altura };
-  for (const { id, caixa, certeza, vetor } of lidos) {
+  for (const { id, caixa, certeza, forca, vetor } of lidos) {
     const [x, y, l, a] = caixa;
     const pequeno = Math.min(l * largura, a * altura) < MENOR_ROSTO;
-    porId.set(id, { id, caixa, certeza, pequeno, vetorEmTexto: vetor, vetor: vetor ? textoParaVetor(vetor) : null, x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
+    porId.set(id, { id, caixa, certeza, forca, pequeno, vetorEmTexto: vetor, vetor: vetor ? textoParaVetor(vetor) : null, x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
   }
 }
 
@@ -315,33 +314,50 @@ export async function esquecerFalhas() {
   await guardados.tirar(falhas);
 }
 
-function unirLeitura(sha, resultado, { substituir = false } = {}) {
-  const antiga = leituras.get(sha);
-  const jaLidos = !substituir && antiga && !antiga.falhou ? antiga.rostos : [];
-  if (!resultado) return { leitura: jaLidos.length > 0 ? { ...antiga, passe: PASSE, faltaVetor: false } : { sha, falhou: true, tamanho: null, rostos: [] }, recortes: [] };
-  const novos = resultado.rostos.filter(({ caixa }) => !jaLidos.some((rosto) => logica.mesmoLugar(rosto.caixa, caixa)));
-  const montada = montarLeitura(sha, { ...resultado, rostos: novos }, jaLidos.length);
-  const recortes = montada.rostos.map(({ id }, ordem) => [id, novos[ordem].amostra]);
-  const completos = jaLidos.map((rosto) => {
-    const achado = rosto.vetor ? null : maisParecido(resultado.rostos, rosto.caixa);
-    if (!achado) return rosto;
-    recortes.push([rosto.id, achado.amostra]);
-    return { ...rosto, vetor: vetorParaTexto(achado.vetor) };
-  });
-  return { leitura: { ...montada, rostos: [...completos, ...montada.rostos] }, recortes };
+function rostosDecididos(sha) {
+  const inicio = sha.slice(0, 12);
+  const decididos = new Set(registro.estado.ocultos.filter((id) => fotoDoRosto(id) === inicio));
+  for (const pessoa of registro.estado.pessoas) {
+    for (const [id, situacao] of Object.entries(pessoa.rostos)) if (fotoDoRosto(id) === inicio && (pessoa.nome || situacao === 'confirmado')) decididos.add(id);
+  }
+  return decididos;
 }
 
-export async function incluirLeitura(foto, resultado, opcoes = {}) {
+function conferirRosto(rosto, achado, decidido, completa) {
+  if (!achado) return completa && !decidido && !Number.isFinite(rosto.forca) ? { ...rosto, forca: 0 } : rosto;
+  const medidas = arredondarMedidas(achado);
+  if (!rosto.vetor) return { ...rosto, vetor: medidas.vetor, forca: medidas.forca };
+  if (decidido || !logica.maisForte(medidas, rosto)) return rosto;
+  return { ...rosto, ...medidas };
+}
+
+function unirLeitura(sha, resultado, completa) {
+  const antiga = leituras.get(sha);
+  const jaLidos = antiga && !antiga.falhou ? antiga.rostos : [];
+  if (!resultado) return { leitura: jaLidos.length > 0 ? { ...antiga, passe: PASSE, faltaVetor: false } : { sha, falhou: true, tamanho: null, rostos: [] }, recortes: [], girados: [] };
+  const novos = resultado.rostos.filter(({ caixa }) => !mesmoNaFoto(jaLidos, caixa));
+  const montada = montarLeitura(sha, { ...resultado, rostos: novos }, jaLidos.length);
+  const recortes = montada.rostos.map(({ id }, ordem) => [id, novos[ordem].amostra]);
+  const decididos = rostosDecididos(sha);
+  const girados = [];
+  const conferidos = jaLidos.map((rosto) => {
+    const achado = mesmoNaFoto(resultado.rostos, rosto.caixa);
+    const conferido = conferirRosto(rosto, achado, decididos.has(rosto.id), completa);
+    if (!achado || conferido === rosto) return conferido;
+    if (!rosto.vetor || achado.graus) recortes.push([rosto.id, achado.amostra]);
+    if (achado.graus) girados.push(rosto.id);
+    return conferido;
+  });
+  return { leitura: { ...montada, rostos: [...conferidos, ...montada.rostos] }, recortes, girados };
+}
+
+export async function incluirLeitura(foto, resultado, completa) {
   const minha = vez;
-  if (opcoes.substituir && resultado) {
-    const inicio = foto.sha.slice(0, 12);
-    for (const [id, rosto] of porId) if (rosto.foto.sha === foto.sha) porId.delete(id);
-    if (logica.tirarRostos(registro.estado, (id) => fotoDoRosto(id) === inicio, porId)) registro.sujo = true;
-  }
-  const { leitura, recortes } = unirLeitura(foto.sha, resultado, opcoes);
+  const { leitura, recortes, girados } = unirLeitura(foto.sha, resultado, completa);
   await guardados.guardarLeituras([leitura], recortes);
   if (minha !== vez) return;
   leituras.set(foto.sha, leitura);
+  if (girados.length > 0) aoTrocarRostos(girados);
   if (!fotoDe.has(foto.sha)) return;
   incluirRostos(leitura);
 }

@@ -14,26 +14,16 @@ const INTERVALO_DE_CONFERENCIA = 30000;
 
 const CAMINHO = /^(fotos|miniaturas|registros)\/(\d{4})\/((\d{8})T(\d{6})-[0-9a-z]+)\.([0-9a-z]+)$/i;
 
-function renderAnaliseGlobal({ fase = 'parada', segmento = 0, feitas = 0, total = 0, fila2 = 0, erro = null } = {}) {
+function mostrarAnaliseNoTopo({ fase, etapa, feitas, total, faltam, erro }) {
   const aviso = document.getElementById('analise-global');
-  if (!aviso) return;
-  if (erro) {
-    aviso.hidden = false;
-    aviso.textContent = `Análise de rostos: ${erro}`;
-    return;
-  }
-  if (fase === 'parada' && segmento === 0) {
-    aviso.hidden = true;
-    return;
-  }
-  aviso.hidden = false;
-  const etapa = segmento === 2 ? 'prioridade 2' : 'prioridade 1';
-  aviso.textContent = fase === 'parada'
-    ? `Análise de rostos pausada · ${etapa} · ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} · ${fila2.toLocaleString('pt-BR')} difíceis aguardando`
-    : `Análise de rostos · ${etapa} · ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
+  const parada = fase === 'parada';
+  aviso.hidden = parada && !erro && faltam === 0;
+  const nome = etapa === 2 ? 'Segunda análise' : 'Análise de rostos';
+  if (parada) aviso.textContent = erro ? 'A análise de rostos parou' : 'Análise de rostos pausada';
+  else aviso.textContent = fase === 'preparando' ? nome : `${nome}: ${feitas.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')}`;
 }
 
-analise.observar(renderAnaliseGlobal);
+analise.observar(mostrarAnaliseNoTopo);
 analise.carregar().catch((erro) => console.error(erro));
 
 let fotos = null;

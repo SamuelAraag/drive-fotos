@@ -1,4 +1,4 @@
-import { sobreposicao, mesmoLugar } from './pessoas.js';
+import { sobreposicao, mesmoLugar, mesmoRosto } from './pessoas.js';
 
 export const PASTA = 'pessoas/';
 export const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
@@ -37,6 +37,10 @@ export function maisParecido(rostos, caixa) {
   return melhor;
 }
 
+export const mesmoNaFoto = (rostos, caixa) => maisParecido(rostos, caixa) ?? rostos.find((rosto) => mesmoRosto(rosto.caixa, caixa)) ?? null;
+
+export const arredondarMedidas = ({ certeza, forca, vetor }) => ({ certeza: arredondar(certeza), forca: arredondar(forca), vetor: vetorParaTexto(vetor) });
+
 export const passeDe = (leitura) => leitura.passe ?? 1;
 
 export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
@@ -48,6 +52,7 @@ export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
       id: idDoRosto(sha, jaTem + ordem),
       caixa: rosto.caixa.map(arredondar),
       certeza: arredondar(rosto.certeza),
+      forca: arredondar(rosto.forca),
       vetor: vetorParaTexto(rosto.vetor),
     })),
   };
@@ -92,7 +97,7 @@ export function montarLeituras({ leituras, fotos }) {
       texto: emTexto({
         versao: VERSAO,
         modelo: MODELO,
-        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza }) => [...caixa, certeza]) }])),
+        fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(({ caixa, certeza, forca }) => (Number.isFinite(forca) ? [...caixa, certeza, forca] : [...caixa, certeza])) }])),
       }),
     });
   }
@@ -142,15 +147,16 @@ function conciliar(sha, foto, local) {
   const novosIds = new Map();
   let semVetor = false;
   let mudou = !mesmosNumeros(local?.tamanho ?? [], foto.tamanho);
-  const rostos = foto.rostos.map(([x, y, largura, altura, certeza], ordem) => {
+  const rostos = foto.rostos.map(([x, y, largura, altura, certeza, forcaLida], ordem) => {
     const id = idDoRosto(sha, ordem);
     const caixa = [x, y, largura, altura];
     const meu = maisParecido(livres, caixa);
     livres.delete(meu);
     if (!meu) semVetor = true;
     else if (meu.id !== id) novosIds.set(meu.id, id);
-    if (meu && (meu.certeza !== certeza || !mesmosNumeros(meu.caixa, caixa))) mudou = true;
-    return { id, caixa, certeza, vetor: meu?.vetor ?? null };
+    const forca = forcaLida ?? meu?.forca;
+    if (meu && (meu.certeza !== certeza || meu.forca !== forca || !mesmosNumeros(meu.caixa, caixa))) mudou = true;
+    return { id, caixa, certeza, forca, vetor: meu?.vetor ?? null };
   });
   for (const rosto of livres) {
     const id = idDoRosto(sha, rostos.length);
