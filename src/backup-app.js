@@ -1,6 +1,7 @@
 import * as foto from './foto.js';
 import * as github from './github.js';
 import * as indices from './indice.js';
+import { comAVez } from './vez-do-envio.js';
 
 const $ = (id) => document.getElementById(id);
 const MAXIMO_POR_COMMIT = 10;
@@ -800,9 +801,12 @@ async function bombear() {
           if (!(await enviarFoto(leva[proxima++]))) semToken = true;
         }
       };
-      await Promise.all(Array.from({ length: ENVIOS_SIMULTANEOS }, trabalhar));
-      lote = leva.filter((item) => item.estado === 'gravando');
-      if (semToken || await gravarLote(lote) === false) break;
+      const seguir = await comAVez(async () => {
+        await Promise.all(Array.from({ length: ENVIOS_SIMULTANEOS }, trabalhar));
+        lote = leva.filter((item) => item.estado === 'gravando');
+        return !semToken && (await gravarLote(lote)) !== false;
+      });
+      if (!seguir) break;
       lote = [];
     }
   } catch (falha) {

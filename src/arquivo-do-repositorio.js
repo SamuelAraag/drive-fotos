@@ -159,6 +159,12 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     if (pendentes.size > 0) agendar();
   }
 
+  function recarregar() {
+    if (gravando) return;
+    ({ lidos, lidosDe } = lerLidos());
+    pendentes = lerPendentes();
+  }
+
   function limpar() {
     clearTimeout(relogio);
     relogio = null;
@@ -171,5 +177,5 @@ export function criarArquivo({ caminho, campo, chaveLocal, mensagem, espera, val
     if (avisar) aoMudar = avisar;
   }
 
-  return { ligar, todos, temPendente: (chave) => pendentes.has(chave), valorDe, voltarAoGuardado, anotar, puxar, retomar, salvarAgora, limpar };
+  return { ligar, todos, temPendente: (chave) => pendentes.has(chave), valorDe, voltarAoGuardado, anotar, puxar, retomar, salvarAgora, gravar, recarregar, limpar };
 }

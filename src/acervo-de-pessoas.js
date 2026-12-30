@@ -4,6 +4,7 @@ import { shaDoGit } from './foto.js';
 import * as guardados from './rostos-guardados.js';
 import * as logica from './pessoas.js';
 import * as papeis from './papeis-de-parede.js';
+import * as reler from './fotos-para-reler.js';
 import * as respostas from './respostas.js';
 
 const ESPERA_PARA_GRAVAR = 5000;
@@ -42,6 +43,7 @@ export function ligar(dependencias) {
   aoTrocarRostos = dependencias.aoTrocarRostos ?? aoTrocarRostos;
   respostas.ligar(dependencias);
   papeis.ligar(dependencias);
+  reler.ligar(dependencias);
 }
 
 export const estado = () => registro.estado;
@@ -116,6 +118,7 @@ export function atualizarFotos(lista) {
   fotos = lista;
   respostas.retomar();
   papeis.retomar();
+  reler.retomar();
   fotoDe = mapaDas(lista ?? []);
   refazerRostos();
   if (lista) retomar().catch((erro) => console.error(erro));
@@ -266,6 +269,11 @@ function tirarPapeisOrfaos(arvore) {
   return orfaos.length > 0;
 }
 
+function tirarRelidasOrfas(arvore) {
+  const existem = new Set(arvore.filter(({ caminho }) => caminho.startsWith('fotos/')).map(({ sha }) => sha));
+  if (existem.size > 0) reler.tirar(reler.todas().filter((sha) => !existem.has(sha) && !fotoDe.has(sha)));
+}
+
 async function sincronizarAgora(aoAndar) {
   const minha = vez;
   const arvore = await deps.lerArvore();
@@ -275,8 +283,13 @@ async function sincronizarAgora(aoAndar) {
     console.error(erro);
     return false;
   });
+  const trocouFila = await reler.puxar(arvore).catch((erro) => {
+    console.error(erro);
+    return false;
+  });
   if (minha !== vez) return false;
   const tirouPapel = tirarPapeisOrfaos(arvore);
+  tirarRelidasOrfas(arvore);
   const aplicadas = await aplicarRespostas();
   if (await temAnaliseParaSubir(arvore)) {
     if (minha !== vez) return false;
@@ -284,12 +297,15 @@ async function sincronizarAgora(aoAndar) {
     await guardar();
   }
   if (registro.sujo) agendar();
-  return mudou || aplicadas > 0 || trocouPapel || tirouPapel;
+  return mudou || aplicadas > 0 || trocouPapel || trocouFila || tirouPapel;
 }
+
+const falhouEmOutro = (sha) => !leituras.has(sha) && reler.falhou(sha);
 
 export function semLeitura() {
   return [...fotoDe.values()].filter(({ sha }) => {
     const leitura = leituras.get(sha);
+    if (falhouEmOutro(sha)) return false;
     return !leitura || (!leitura.falhou && (passeDe(leitura) < PASSE || leitura.faltaVetor));
   });
 }
@@ -308,12 +324,12 @@ export function fotosSemNome() {
 
 export const soFaltaAssinatura = () => semLeitura().every(({ sha }) => leituras.has(sha) && passeDe(leituras.get(sha)) >= PASSE);
 
-export const semNenhumaLeitura = () => [...fotoDe.values()].filter(({ sha }) => !leituras.has(sha));
+export const semNenhumaLeitura = () => [...fotoDe.values()].filter(({ sha }) => !leituras.has(sha) && !reler.falhou(sha));
 
-export const queFalharam = () => [...fotoDe.values()].filter((foto) => leituras.get(foto.sha)?.falhou);
+export const queFalharam = () => [...fotoDe.values()].filter(({ sha }) => leituras.get(sha)?.falhou || falhouEmOutro(sha));
 
 export async function esquecerFalhas() {
-  const falhas = queFalharam().map((foto) => leituras.get(foto.sha));
+  const falhas = queFalharam().map((foto) => leituras.get(foto.sha)).filter(Boolean);
   for (const { sha } of falhas) leituras.delete(sha);
   await guardados.tirar(falhas);
 }
@@ -359,11 +375,12 @@ export async function incluirLeitura(foto, resultado, completa) {
   const minha = vez;
   const { leitura, recortes, girados } = unirLeitura(foto.sha, resultado, completa);
   await guardados.guardarLeituras([leitura], recortes);
-  if (minha !== vez) return;
+  const naoLeu = Boolean(leitura.falhou);
+  if (minha !== vez) return naoLeu;
   leituras.set(foto.sha, leitura);
   if (girados.length > 0) aoTrocarRostos(girados);
-  if (!fotoDe.has(foto.sha)) return;
-  incluirRostos(leitura);
+  if (fotoDe.has(foto.sha)) incluirRostos(leitura);
+  return naoLeu;
 }
 
 export async function agruparNovos(intocaveis) {
@@ -497,6 +514,7 @@ export async function desfazer() {
 }
 
 export async function tirarFotos(shas) {
+  reler.tirar(shas);
   const apagadas = new Set(shas.map((sha) => sha.slice(0, 12)));
   papeis.tirar([...papeis.todos()].filter(([, { foto }]) => apagadas.has(foto)).map(([rosto]) => rosto));
   await preparar();
@@ -545,6 +563,7 @@ function agendar(espera = ESPERA_PARA_GRAVAR) {
 async function gravarAgora() {
   const minha = vez;
   await preparar();
+  await reler.salvar();
   const arvore = await deps.lerArvore();
   await puxar(arvore, minha);
   const doRepositorio = [...mapaDas(deps.fotosDa(arvore)).values()];
@@ -621,5 +640,6 @@ export async function limpar() {
   porFoto = null;
   respostas.limpar();
   papeis.limpar();
+  reler.limpar();
   await guardados.limpar();
 }

@@ -1,5 +1,16 @@
 export const NOVIDADES = [
   {
+    versao: '1.36.0',
+    quando: '2026-12-30T14:00',
+    titulo: 'A análise de rostos continua em outro aparelho',
+    mudancas: [
+      'As fotos enviadas pelo Backup agora são analisadas sozinhas quando você abre Pessoas.',
+      'Se a segunda análise parar em um aparelho, outro pode continuar.',
+      'A análise espera enquanto o Backup envia fotos em outra aba.',
+      'Em um aparelho novo, comece por Analisar agora, em Pessoas, que baixa o leitor de rostos.',
+    ],
+  },
+  {
     versao: '1.34.0',
     quando: '2026-12-30T11:00',
     titulo: 'Fotos deitadas e juntar pessoas',
