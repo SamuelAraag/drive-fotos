@@ -1020,6 +1020,28 @@ body:has(#tela-carregando:not([hidden])) .rodape {
   white-space: nowrap;
 }
 
+.zona--com-teclas {
+  min-height: 208px;
+}
+
+.zona__teclas {
+  display: flex;
+  align-items: center;
+  gap: var(--e2);
+  margin-top: var(--e2);
+}
+
+.zona__teclas[hidden] {
+  display: none;
+}
+
+.zona__mais {
+  color: var(--texto);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
 .zona__detalhe {
   font-size: var(--fonte-pequena);
   font-variant-numeric: tabular-nums;
@@ -1144,11 +1166,23 @@ body:has(#tela-carregando:not([hidden])) .rodape {
 
 .fila__topo {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--e3);
   min-height: 44px;
   font-weight: 600;
+}
+
+#fila-resumo {
+  white-space: nowrap;
+}
+
+.fila__acoes {
+  display: flex;
+  margin-left: auto;
+  flex: none;
+  gap: var(--e2);
 }
 
 .fila__lista {
@@ -3105,6 +3139,42 @@ body.modo-selecao .dia__selecao {
   color: var(--texto);
   font: 600 var(--fonte-pequena) / 1 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   transition: transform var(--rapido), border-color var(--rapido), background var(--rapido);
+}
+
+.tecla--desenho {
+  position: relative;
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  border: 2px solid currentColor;
+  background: transparent;
+  font-size: var(--fonte-base);
+}
+
+.tecla--larga {
+  align-items: flex-end;
+  justify-content: flex-end;
+  width: 76px;
+  padding: 0 7px 6px;
+  font-size: 0.75rem;
+}
+
+.tecla__simbolo {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  width: 13px;
+  height: 13px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.25;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.tecla__simbolo--cheio {
+  fill: currentColor;
+  stroke: none;
 }
 
 .tecla--pequena {

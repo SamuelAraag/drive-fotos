@@ -1,7 +1,8 @@
 # Drive Fotos
 
-App simples para guardar fotos, no mesmo molde do `beba-agua`: sem servidor, sem
-build e sem dependências.
+App simples para guardar fotos, sem servidor, sem build e sem dependências.
+
+![Tela Fotos do Drive Fotos, com a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
 
 ## Armazenamento
 
@@ -50,7 +51,7 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 
 | Tela | Endereço | O que dá para fazer | Onde olhar |
 | --- | --- | --- | --- |
-| Fotos | `index.html` | Enviar, colar ou arrastar fotos. Ver a grade por dia, abrir, selecionar, favoritar e apagar várias | `src/app.js`, `src/ui.js` |
+| Fotos | `index.html` | Enviar, colar ou arrastar fotos. Ver a grade por dia, abrir, selecionar, favoritar e apagar várias. Reenviar de uma vez as que falharam. Sem conexão, mostra um aviso e atualiza sozinha quando ela volta | `src/app.js`, `src/ui.js` |
 | Favoritas | `#favoritas` | Ver só as favoritas. A faixa com elas também aparece na tela Fotos | `src/app.js`, `src/ui.js` |
 | Foto aberta | `?foto=<id>` | Passar, ampliar, favoritar, baixar, copiar link, renomear, girar, apagar, ver dados e marcar rosto | `src/app.js`, `src/ui.js`, `src/gestos.js` |
 | Fotos sem data | `#sem-data` | Dar data a uma foto ou a um bloco | `src/app.js`, `src/ui.js` |

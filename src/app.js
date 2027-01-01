@@ -85,22 +85,36 @@ function agruparPorDia(lista) {
   return grupos;
 }
 
-function obterBlob(sha, { original }) {
-  if (!buscando.has(sha)) {
+function obterBlob(sha, { original, cancelavel = false }) {
+  const emCurso = buscando.get(sha);
+  if (emCurso && !cancelavel) emCurso.cancelavel = false;
+  if (!emCurso) {
+    const controle = new AbortController();
     const promessa = (async () => {
       const guardado = await armazem.ler(sha);
       if (guardado) return guardado;
-      const blob = await github.lerBlob(sha);
+      const blob = await github.lerBlob(sha, { sinal: controle.signal });
       armazem.guardar(sha, blob, { original });
       return blob;
     })();
-    promessa.then(
-      () => buscando.delete(sha),
-      () => buscando.delete(sha),
-    );
-    buscando.set(sha, promessa);
+    const busca = { promessa, controle, cancelavel };
+    const terminar = () => {
+      if (buscando.get(sha) === busca) buscando.delete(sha);
+    };
+    promessa.then(terminar, terminar);
+    buscando.set(sha, busca);
   }
-  return buscando.get(sha);
+  return buscando.get(sha).promessa;
+}
+
+function cancelarPassadas(ficam = []) {
+  const manter = new Set(ficam.map((item) => item.sha));
+  for (const [sha, busca] of buscando) {
+    if (!busca.cancelavel || manter.has(sha)) continue;
+    buscando.delete(sha);
+    originais.delete(sha);
+    busca.controle.abort();
+  }
 }
 
 function proximoDownload() {
@@ -141,6 +155,14 @@ function soltarMiniatura(sha) {
   promessa.then(URL.revokeObjectURL, () => {});
 }
 
+function baixarMiniaturaAteChegar(sha) {
+  return baixarMiniatura(sha).catch((erro) => {
+    if (erro?.name === 'AbortError') return baixarMiniaturaAteChegar(sha);
+    throw erro;
+  });
+}
+
+baixarMiniatura.ateChegar = baixarMiniaturaAteChegar;
 baixarMiniatura.cancelar = cancelarMiniatura;
 baixarMiniatura.soltar = soltarMiniatura;
 
@@ -150,15 +172,18 @@ function esquecerMiniaturas() {
   miniaturas.clear();
 }
 
-function baixarOriginal(item) {
+function baixarOriginal(item, { cancelavel = false } = {}) {
   const guardada = originais.get(item.sha);
   if (guardada) {
+    if (!cancelavel && buscando.has(item.sha)) buscando.get(item.sha).cancelavel = false;
     originais.delete(item.sha);
     originais.set(item.sha, guardada);
     return guardada.promessa;
   }
-  const promessa = obterBlob(item.sha, { original: true }).then((blob) => URL.createObjectURL(blob));
-  promessa.catch(() => originais.delete(item.sha));
+  const promessa = obterBlob(item.sha, { original: true, cancelavel }).then((blob) => URL.createObjectURL(blob));
+  promessa.catch(() => {
+    if (originais.get(item.sha)?.promessa === promessa) originais.delete(item.sha);
+  });
   originais.set(item.sha, { promessa, tamanho: item.tamanho });
 
   const shaAberta = fotos?.find((outra) => outra.id === aberta)?.sha;
@@ -189,7 +214,7 @@ function listaDoVisor() {
 function prepararVizinhas(indice) {
   const lista = listaDoVisor();
   for (const vizinha of [lista[indice + 1], lista[indice - 1]]) {
-    if (vizinha) baixarOriginal(vizinha).catch(() => {});
+    if (vizinha) baixarOriginal(vizinha, { cancelavel: true }).catch(() => {});
   }
 }
 
@@ -287,6 +312,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
     return;
   }
   const item = lista[indice];
+  cancelarPassadas([item, lista[indice + 1], lista[indice - 1]].filter(Boolean));
   if (avisoDoGiro !== item.id) fecharAvisoDoGiro();
   const dados = situacaoNaLista(lista, indice);
   if (abrindo) ui.abrirVisor(item, dados);
@@ -295,13 +321,13 @@ async function mostrarAberta({ abrindo = false } = {}) {
   pessoas.mostrarNaFoto(item);
   lerRegistro(item).then((registro) => ui.dadosDoRegistro(item.id, registro));
   try {
-    const url = await baixarOriginal(item);
+    const url = await baixarOriginal(item, { cancelavel: true });
     if (aberta !== item.id) return;
     ui.mostrarOriginal(item, url);
     mostrarAvisoDoGiro(item);
     prepararVizinhas(listaDoVisor().findIndex((outra) => outra.id === item.id));
   } catch (erro) {
-    if (aberta !== item.id) return;
+    if (aberta !== item.id || erro.name === 'AbortError') return;
     if (erro.tipo === 'token') {
       ui.fecharVisor();
       github.apagarToken();
@@ -334,13 +360,20 @@ function abrirFotoDoEndereco({ ultimaChance = false } = {}) {
   if (!id) return;
   const lista = parametros.get('lista');
   listaAberta = null;
-  history.replaceState(history.state, '', enderecoDaFoto(null));
-  if (!existe || naTelaSemData()) return;
-  if (pessoas.naRota()) pessoas.abrir().then(() => abrirFoto(id));
-  else abrirFoto(id, { lista });
+  const abre = existe && !naTelaSemData();
+  const retomando = abre && Boolean(history.state?.visor);
+  if (!retomando) history.replaceState(null, '', enderecoDaFoto(null));
+  if (!abre) return;
+  if (pessoas.naRota()) {
+    pessoas.abrir().then(() => {
+      const saiu = new URLSearchParams(location.search).get('foto') !== id || !history.state?.visor;
+      if (!pessoas.naRota() || (retomando && saiu)) return;
+      abrirFoto(id, { retomando });
+    }).catch((erro) => console.error(erro));
+  } else abrirFoto(id, { lista, retomando });
 }
 
-function abrirFoto(id, { lista = null } = {}) {
+function abrirFoto(id, { lista = null, retomando = false } = {}) {
   if (!fotos?.some((item) => item.id === id)) return;
   listaAberta = lista === 'favoritas' ? 'favoritas' : null;
   if (lista === 'favoritas') navegacao = favoritasEmOrdem().map((item) => item.id);
@@ -350,7 +383,8 @@ function abrirFoto(id, { lista = null } = {}) {
   if (navegacao && !navegacao.includes(id)) navegacao = null;
   aberta = id;
 
-  history.pushState({ visor: true }, '', enderecoDaFoto(id));
+  if (retomando) history.replaceState({ visor: true }, '', enderecoDaFoto(id));
+  else history.pushState({ visor: true }, '', enderecoDaFoto(id));
   mostrarAberta({ abrindo: true });
 }
 
@@ -372,6 +406,7 @@ function fotoFechada() {
   const id = aberta;
   aberta = null;
   navegacao = null;
+  cancelarPassadas();
   ui.fecharRenomear();
   ui.fecharApagar();
   pessoas.fotoFechou();
@@ -908,7 +943,7 @@ function favoritasEmOrdem() {
 }
 
 function renderFaixaDeFavoritas({ entrando = [] } = {}) {
-  ui.renderFavoritas({ lista: favoritasEmOrdem(), filtro: naTelaDeFavoritas(), entrando });
+  return ui.renderFavoritas({ lista: favoritasEmOrdem(), filtro: naTelaDeFavoritas(), entrando });
 }
 let lendoPendentes = false;
 let pendentesIncompletas = false;
@@ -938,6 +973,8 @@ function gruposDePendentes() {
     });
 }
 
+let faixaPronta = Promise.resolve();
+
 function render() {
   if (!fotos) return;
   pessoas.atualizarFotos(fotos);
@@ -962,7 +999,7 @@ function render() {
     { ativa: modoSelecao, ids: fotosSelecionadas },
     { ehFavorita },
   );
-  renderFaixaDeFavoritas();
+  faixaPronta = renderFaixaDeFavoritas();
   ui.mostrarTela('principal');
 }
 
@@ -978,15 +1015,34 @@ async function abrirSemData() {
   render();
 }
 
+let rotaNaTela = null;
+let lugarNaLista = 0;
+
+function guardarLugar() {
+  if (rotaNaTela === '' && location.hash === '' && ui.principalNaTela()) lugarNaLista = scrollY;
+}
+
+function voltarAoLugar() {
+  const lugar = lugarNaLista;
+  const rolar = () => {
+    if (rotaNaTela === '' && location.hash === '') scrollTo({ top: lugar, behavior: 'instant' });
+  };
+  rolar();
+  faixaPronta.then(rolar).catch((erro) => console.error(erro));
+}
+
 function aplicarRota() {
   if (ultimaAnalise) mostrarAnaliseNoTopo(ultimaAnalise);
   if (!fotos) return;
   if (naTelaDeFavoritas() && modoSelecao) limparSelecao();
-  if (naTelaDeFavoritas() || location.hash === '') scrollTo({ top: 0 });
+  const mudouDeTela = rotaNaTela !== null && rotaNaTela !== location.hash;
+  rotaNaTela = location.hash;
+  if (naTelaDeFavoritas() && mudouDeTela) scrollTo({ top: 0 });
   if (naTelaSemData() && modoSelecao) limparSelecao();
   if (pessoas.naRota() && modoSelecao) limparSelecao();
   if (naTelaSemData()) abrirSemData();
   else render();
+  if (mudouDeTela && rotaNaTela === '') voltarAoLugar();
   if (!pessoas.naRota()) pessoas.desenhar();
 }
 
@@ -1067,8 +1123,9 @@ function renderFila() {
 }
 
 async function lerFotos() {
+  const saindo = new Set(apagando);
   arvoreLida = await github.lerArvore();
-  const lista = montarFotos(arvoreLida).filter((item) => !apagando.has(item.id));
+  const lista = montarFotos(arvoreLida).filter((item) => !saindo.has(item.id) && !apagando.has(item.id));
   lerFavoritas();
   lerGiros();
   conferidoEm = Date.now();
@@ -1082,18 +1139,82 @@ function mesmaLista(a, b) {
   );
 }
 
-async function carregar() {
+const TENTAR_CONEXAO_DE_NOVO_MS = 30000;
+const AVISO_SEM_CONEXAO = 'Sem conexão com o GitHub. Você está vendo as fotos guardadas neste aparelho. A lista atualiza sozinha quando a conexão voltar.';
+
+let semConexao = false;
+let tentarConexaoEm = null;
+
+function conexaoCaiu() {
+  semConexao = true;
+  if (fotos) ui.erroAoAtualizar(AVISO_SEM_CONEXAO);
+  clearTimeout(tentarConexaoEm);
+  tentarConexaoEm = setTimeout(retomarConexao, TENTAR_CONEXAO_DE_NOVO_MS);
+}
+
+function anotarFalhaDeLeitura(erro) {
+  if (erro.tipo === 'rede') {
+    conexaoCaiu();
+    return;
+  }
+  const estavaSemConexao = semConexao;
+  clearTimeout(tentarConexaoEm);
+  semConexao = false;
+  if (erro.tipo === 'token') ui.erroAoAtualizar(null);
+  else if (estavaSemConexao || erro.tipo === 'cortada') ui.erroAoAtualizar(mensagemDe(erro, 'Não deu para atualizar. Tente de novo em instantes.'));
+}
+
+function conexaoVoltou() {
+  clearTimeout(tentarConexaoEm);
+  if (semConexao) ui.erroAoAtualizar(null);
+  semConexao = false;
+  ui.repetirMiniaturas();
+}
+
+async function retomarConexao() {
+  clearTimeout(tentarConexaoEm);
+  if (!semConexao || !github.lerToken()) return;
+  try {
+    if (!fotos) {
+      await carregar({ quieto: true });
+      return;
+    }
+    conferidoEm = 0;
+    await conferir();
+  } catch (erro) {
+    console.error(erro);
+  } finally {
+    if (semConexao) {
+      clearTimeout(tentarConexaoEm);
+      tentarConexaoEm = setTimeout(retomarConexao, TENTAR_CONEXAO_DE_NOVO_MS);
+    }
+  }
+}
+
+let carregamento = null;
+let carregandoQuieto = false;
+
+function carregar({ quieto = false } = {}) {
+  carregandoQuieto = quieto;
+  if (carregamento && !quieto && !fotos) ui.mostrarTela('carregando');
+  carregamento ??= carregarLista().finally(() => {
+    carregamento = null;
+  });
+  return carregamento;
+}
+
+async function carregarLista() {
   const guardadas = await armazem.lerFotos();
   if (guardadas) {
     fotos = guardadas;
     aplicarRota();
     abrirFotoDoEndereco();
-  } else {
+  } else if (!carregandoQuieto) {
     ui.mostrarTela('carregando');
   }
   try {
     const novas = await lerFotos();
-
+    conexaoVoltou();
     if (guardadas && fotos !== guardadas) return;
     armazem.guardarFotos(novas);
     aquecerIndice();
@@ -1102,9 +1223,12 @@ async function carregar() {
       return;
     }
     fotos = novas;
-    aplicarRota();
+    if (guardadas) render();
+    else aplicarRota();
     abrirFotoDoEndereco({ ultimaChance: true });
   } catch (erro) {
+    if (!github.lerToken()) return;
+    anotarFalhaDeLeitura(erro);
     if (erro.tipo === 'token') {
       github.apagarToken();
       ui.abrirLogin(erro.message);
@@ -1112,10 +1236,10 @@ async function carregar() {
     }
 
     if (guardadas) {
-      if (erro.tipo === 'cortada') ui.erroAoAtualizar(erro.message);
       abrirFotoDoEndereco({ ultimaChance: true });
       return;
     }
+    if (carregandoQuieto && erro.tipo === 'rede') return;
     ui.renderErro(erro.message);
     ui.mostrarTela('erro');
     ui.focarTela('erro');
@@ -1153,19 +1277,21 @@ async function conferir() {
   conferindo = true;
   try {
     await relerLista();
+    conexaoVoltou();
   } catch (erro) {
+    if (!github.lerToken()) return;
+    anotarFalhaDeLeitura(erro);
     if (erro.tipo === 'token') {
       ui.fecharVisor();
       github.apagarToken();
       ui.abrirLogin(erro.message);
-    } else if (erro.tipo === 'cortada') {
-      ui.erroAoAtualizar(erro.message);
     }
   } finally {
     conferindo = false;
   }
 }
 
+const LEITURAS_AO_ATUALIZAR = 3;
 let atualizandoAgora = false;
 
 async function atualizarAgora() {
@@ -1178,13 +1304,24 @@ async function atualizarAgora() {
   ui.atualizarOcupado(true);
   ui.erroAoAtualizar(null);
   try {
-    while ((enviando && !pausadaAte) || conferindo) await dormir(300);
-    await relerLista();
+    while (conferindo) await dormir(300);
+    let conferida = false;
+    for (let leitura = 0; leitura < LEITURAS_AO_ATUALIZAR && !conferida; leitura++) {
+      const antes = fotos;
+      conferida = (await relerLista()) || fotos === antes;
+      if (!fotos || !github.lerToken()) return;
+    }
+    conexaoVoltou();
+    if (!conferida) {
+      ui.erroAoAtualizar('A lista mudou enquanto o app lia. Tente de novo em instantes.');
+      return;
+    }
     const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     ui.mostrarSincronia(`Atualizado às ${hora}`);
   } catch (erro) {
-    if (tokenVenceu(erro)) return;
-    ui.erroAoAtualizar(`Não deu para atualizar. ${mensagemDe(erro, 'Tente de novo em instantes.')}`);
+    if (!github.lerToken() || tokenVenceu(erro)) return;
+    anotarFalhaDeLeitura(erro);
+    if (erro.tipo !== 'rede') ui.erroAoAtualizar(`Não deu para atualizar. ${mensagemDe(erro, 'Tente de novo em instantes.')}`);
   } finally {
     atualizandoAgora = false;
     ui.atualizarOcupado(false);
@@ -1205,6 +1342,7 @@ async function entrar(token) {
     armazem.guardarFotos(fotos);
     armazem.pedirPermanencia();
     ui.fecharLogin();
+    rotaNaTela = location.hash;
     render();
     if (!pessoas.naRota()) ui.focarTela('principal');
     abrirFotoDoEndereco({ ultimaChance: true });
@@ -1233,6 +1371,10 @@ async function guardarAntesDeSair() {
 function sair() {
   github.apagarToken();
   fotos = null;
+  semConexao = false;
+  clearTimeout(tentarConexaoEm);
+  rotaNaTela = null;
+  lugarNaLista = 0;
   limparSelecao();
   fila = [];
   enviadasAgora = [];
@@ -1566,6 +1708,7 @@ function registrarLote(lote) {
 async function fecharLote(lote) {
   if (lote.length === 0) return true;
   renderFila();
+  await carregarIndice();
   const noIndice = indiceNoCommit({
     entram: lote.map((item) => [caminhoDoRegistro(item), indices.entradaDe(item.pronta.registro, item.pronta.nova.registro)]),
   });
@@ -1685,6 +1828,16 @@ function tentarDeNovo(n) {
   bombear();
 }
 
+function tentarTodas() {
+  for (const item of fila) {
+    if (item.estado !== 'erro') continue;
+    item.estado = 'aguardando';
+    item.mensagem = null;
+  }
+  renderFila();
+  bombear();
+}
+
 function dispensarFalhas() {
   fila = fila.filter((item) => item.estado !== 'erro');
   renderFila();
@@ -1698,6 +1851,7 @@ ui.ligarEventos({
   trocarToken: () => ui.abrirLogin(),
   arquivos: adicionarArquivos,
   tentarDeNovo,
+  tentarTodas,
   limparFila: dispensarFalhas,
   podeEnviar: () => Boolean(fotos && github.lerToken()) && !modoSelecao && !ui.visorAberto() && conferindoLevas === 0 && !naTelaSemData() && !pessoas.naRota(),
   abrirFoto,
@@ -1785,7 +1939,7 @@ pessoas.ligar({
   descrever: leitor.descrever,
   original: (item) => obterBlob(item.sha, { original: true }),
   enderecoDoOriginal: baixarOriginal,
-  enderecoDaMiniatura: baixarMiniatura,
+  enderecoDaMiniatura: baixarMiniaturaAteChegar,
   tokenVenceu,
   temToken: () => Boolean(github.lerToken()),
   temPerguntas: convite.armar,
@@ -1850,6 +2004,11 @@ window.addEventListener('popstate', () => {
 });
 
 window.addEventListener('hashchange', aplicarRota);
+window.addEventListener('scroll', guardarLugar, { passive: true });
+window.addEventListener('online', retomarConexao);
+window.addEventListener('offline', () => {
+  if (github.lerToken()) conexaoCaiu();
+});
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;

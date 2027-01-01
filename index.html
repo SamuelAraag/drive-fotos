@@ -298,6 +298,12 @@
           <svg class="zona__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5m0 0-4.5 4.5M12 5l4.5 4.5M5 19h14"/></svg>
           <span class="zona__titulo" id="zona-titulo">Enviar fotos</span>
           <span class="zona__detalhe" id="zona-detalhe">Toque para escolher ou arraste as fotos para cá</span>
+          <span class="zona__teclas" id="zona-teclas" hidden>
+            <span class="so-leitor" id="zona-teclas-nome"></span>
+            <kbd class="tecla tecla--desenho tecla--larga" id="zona-tecla-modificadora" aria-hidden="true"></kbd>
+            <span class="zona__mais" aria-hidden="true">+</span>
+            <kbd class="tecla tecla--desenho" id="zona-tecla-v" aria-hidden="true">V</kbd>
+          </span>
           <span class="zona__barra" id="zona-barra" role="progressbar" aria-valuemin="0" aria-valuemax="100" hidden><span class="zona__barra-cheia" id="zona-barra-cheia"></span></span>
         </button>
         <input type="file" id="zona-entrada" accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp" multiple hidden>
@@ -306,7 +312,10 @@
         <div class="fila" id="fila" hidden>
           <div class="fila__topo">
             <p id="fila-resumo" role="status"></p>
-            <button type="button" class="botao botao--fantasma" id="fila-limpar">Dispensar</button>
+            <span class="fila__acoes">
+              <button type="button" class="botao botao--fantasma" id="fila-limpar">Dispensar</button>
+              <button type="button" class="botao botao--secundario" id="fila-tentar" hidden>Tentar todas</button>
+            </span>
           </div>
           <ol class="fila__lista" id="fila-lista"></ol>
         </div>
