@@ -55,6 +55,19 @@ export const fotoPorSha = (sha) => fotoDe.get(sha) ?? null;
 export const temLeituras = () => leituras.size > 0;
 export const acharPessoa = (id) => registro.estado.pessoas.find((pessoa) => pessoa.id === id) ?? null;
 
+function lerVetorNaHora(rosto, texto) {
+  Object.defineProperty(rosto, 'vetor', {
+    configurable: true,
+    enumerable: true,
+    get() {
+      const vetor = texto ? textoParaVetor(texto) : null;
+      Object.defineProperty(rosto, 'vetor', { value: vetor, writable: true, configurable: true, enumerable: true });
+      return vetor;
+    },
+  });
+  return rosto;
+}
+
 function incluirRostos({ sha, tamanho, rostos: lidos }) {
   const foto = fotoDe.get(sha);
   if (!foto || !lidos.length) return;
@@ -63,7 +76,7 @@ function incluirRostos({ sha, tamanho, rostos: lidos }) {
   for (const { id, caixa, certeza, forca, graus, vetor } of lidos) {
     const [x, y, l, a] = caixa;
     const pequeno = Math.min(l * largura, a * altura) < MENOR_ROSTO;
-    porId.set(id, { id, caixa, certeza, forca, graus, pequeno, vetorEmTexto: vetor, vetor: vetor ? textoParaVetor(vetor) : null, x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto });
+    porId.set(id, lerVetorNaHora({ id, caixa, certeza, forca, graus, pequeno, vetorEmTexto: vetor, x: x * largura, y: y * altura, largura: l * largura, altura: a * altura, foto: daFoto }, vetor));
   }
 }
 

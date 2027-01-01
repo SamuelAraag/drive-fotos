@@ -142,9 +142,7 @@ function maisProximo(origem, alvoY, sentido) {
 function vizinhaVertical(botao, sentido, distancia) {
   const origem = botao.getBoundingClientRect();
   const alvoY = origem.top + sentido * (distancia ?? origem.height);
-  let destino = maisProximo(origem, alvoY, sentido);
-  if (!destino && sentido > 0 && deps.desenharMais()) destino = maisProximo(botao.getBoundingClientRect(), alvoY, sentido);
-  return destino;
+  return maisProximo(origem, alvoY, sentido);
 }
 
 function tremer(elemento) {
@@ -187,13 +185,12 @@ function teclaNaGrade(evento) {
       avisarTutorial('setas');
       return;
     }
-    const posicao = lista.indexOf(foco);
+    deps.usarEmVolta(foco);
+    const vizinhos = botoesDaGrade();
+    const posicao = vizinhos.indexOf(foco);
     let destino = null;
-    if (evento.key === 'ArrowLeft') destino = lista[posicao - 1];
-    if (evento.key === 'ArrowRight') {
-      destino = lista[posicao + 1];
-      if (!destino && deps.desenharMais()) destino = botoesDaGrade()[posicao + 1];
-    }
+    if (evento.key === 'ArrowLeft') destino = vizinhos[posicao - 1];
+    if (evento.key === 'ArrowRight') destino = vizinhos[posicao + 1];
     if (evento.key === 'ArrowDown') destino = vizinhaVertical(foco, 1);
     if (evento.key === 'ArrowUp') destino = vizinhaVertical(foco, -1) ?? botoesDaFaixa()[0];
     if (destino) focar(destino);
@@ -204,7 +201,7 @@ function teclaNaGrade(evento) {
 
   if (naGrade && (evento.key === 'Home' || evento.key === 'End')) {
     evento.preventDefault();
-    if (evento.key === 'End') deps.desenharTudo();
+    deps.usarPonta(evento.key === 'Home' ? -1 : 1);
     const lista = botoesDaGrade();
     focar(evento.key === 'Home' ? lista[0] : lista.at(-1));
     return;
@@ -213,6 +210,7 @@ function teclaNaGrade(evento) {
   if (naGrade && (evento.key === 'PageDown' || evento.key === 'PageUp')) {
     evento.preventDefault();
     const sentido = evento.key === 'PageDown' ? 1 : -1;
+    deps.usarEmVolta(foco);
     const lista = botoesDaGrade();
     focar(vizinhaVertical(foco, sentido, innerHeight * 0.8) ?? (sentido > 0 ? lista.at(-1) : lista[0]));
     return;

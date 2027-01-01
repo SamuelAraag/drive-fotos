@@ -385,7 +385,10 @@ function abrirFoto(id, { lista = null, retomando = false } = {}) {
   aberta = id;
 
   if (retomando) history.replaceState({ visor: true }, '', enderecoDaFoto(id));
-  else history.pushState({ visor: true }, '', enderecoDaFoto(id));
+  else {
+    history.scrollRestoration = 'manual';
+    history.pushState({ visor: true }, '', enderecoDaFoto(id));
+  }
   mostrarAberta({ abrindo: true });
 }
 
@@ -2030,6 +2033,7 @@ window.addEventListener('popstate', () => {
     return;
   }
   if (ui.visorAberto()) ui.fecharVisor({ efeito: true });
+  if (!history.state?.visor && history.scrollRestoration === 'manual') requestAnimationFrame(() => requestAnimationFrame(() => (history.scrollRestoration = 'auto')));
 });
 
 window.addEventListener('hashchange', aplicarRota);

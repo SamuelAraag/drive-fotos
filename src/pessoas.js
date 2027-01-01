@@ -68,14 +68,22 @@ export function periodos(rostos) {
 const perfis = new WeakMap();
 
 function montarPerfil(rostos) {
-  return { rostos, periodos: periodos(rostos), fotos: new Set(rostos.map((rosto) => rosto.foto.sha)) };
+  let lidos = null;
+  return {
+    rostos,
+    fotos: new Set(rostos.map((rosto) => rosto.foto.sha)),
+    get periodos() {
+      lidos ??= periodos(rostos);
+      return lidos;
+    },
+  };
 }
 
 export function perfilDe(pessoa, porId) {
   const guardado = perfis.get(pessoa);
   if (guardado?.porId === porId && guardado.quantos === porId.size) return guardado;
   const rostos = rostosDe(pessoa, porId);
-  const perfil = { ...montarPerfil(rostos), porId, quantos: porId.size };
+  const perfil = Object.assign(montarPerfil(rostos), { porId, quantos: porId.size });
   perfis.set(pessoa, perfil);
   return perfil;
 }
