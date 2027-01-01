@@ -35,6 +35,8 @@ analise.carregar().catch((erro) => console.error(erro));
 let fotos = null;
 let modoSelecao = false;
 let apagandoSelecao = false;
+const apagando = new Set();
+let filaDeApagar = Promise.resolve();
 const fotosSelecionadas = new Set();
 const miniaturas = new Map();
 const espera = [];
@@ -270,6 +272,13 @@ function indiceNoCommit({ entram = [], saem = [] }) {
   };
 }
 
+const situacaoNaLista = (lista, indice) => ({
+  posicao: indice + 1,
+  total: lista.length,
+  temAnterior: indice > 0,
+  temProxima: indice < lista.length - 1,
+});
+
 async function mostrarAberta({ abrindo = false } = {}) {
   const lista = listaDoVisor();
   const indice = lista.findIndex((item) => item.id === aberta);
@@ -279,12 +288,7 @@ async function mostrarAberta({ abrindo = false } = {}) {
   }
   const item = lista[indice];
   if (avisoDoGiro !== item.id) fecharAvisoDoGiro();
-  const dados = {
-    posicao: indice + 1,
-    total: lista.length,
-    temAnterior: indice > 0,
-    temProxima: indice < lista.length - 1,
-  };
+  const dados = situacaoNaLista(lista, indice);
   if (abrindo) ui.abrirVisor(item, dados);
   else ui.renderVisor(item, dados);
   ui.marcarFavoritaNoVisor(ehFavorita(item));
@@ -533,48 +537,57 @@ function pedirApagar() {
   ui.abrirApagar(item, nomeDaFoto(item, dadosDe(item)));
 }
 
-async function apagarFoto() {
+function apagarFoto() {
   const item = fotoAberta();
   if (!item) return;
-  const caminhos = foto.caminhos(item.id, item.ext);
-
-  const arquivos = [{ caminho: caminhos.blob, apagar: true }];
-  if (item.miniatura) arquivos.push({ caminho: caminhos.miniatura, apagar: true });
-  if (item.registro) arquivos.push({ caminho: caminhos.registro, apagar: true });
-  const noIndice = indiceNoCommit({ saem: item.registro ? [caminhos.registro] : [] });
-  ui.erroNoApagar(null);
-  ui.apagarOcupado(true);
-  try {
-    await github.gravar([...arquivos, ...noIndice.arquivos], `apagar: ${item.id}`);
-    noIndice.aplicar();
-  } catch (erro) {
-    ui.apagarOcupado(false);
-    if (tokenVenceu(erro)) return;
-    ui.erroNoApagar(mensagemDe(erro, 'Não deu para apagar a foto. Tente de novo.'));
-    return;
-  }
-  ui.apagarOcupado(false);
-
-  const indice = listaDoVisor().findIndex((outra) => outra.id === item.id);
-  if (!removerFotosDaLista([item])) return;
+  const posicao = listaDoVisor().findIndex((outra) => outra.id === item.id);
+  apagando.add(item.id);
+  fotos = fotos.filter((outra) => outra.id !== item.id);
   ui.fecharApagar();
-  if (aberta !== item.id) {
-    render();
-    return;
-  }
+  filaDeApagar = filaDeApagar.then(() => gravarRemocao(item)).catch((erro) => console.error(erro));
 
   const restantes = listaDoVisor();
-  const vizinha = restantes[indice] ?? restantes[indice - 1];
+  const vizinha = restantes[posicao] ?? restantes[posicao - 1];
+  const saiu = ui.tirarFotoDoVisor({ fechando: !vizinha });
   if (!vizinha) {
     render();
-    ui.fecharVisor();
+    saiu.then(() => ui.fecharVisor()).catch((erro) => console.error(erro));
     return;
   }
   aberta = vizinha.id;
   history.replaceState(history.state, '', enderecoDaFoto(aberta));
-  ui.passouParaAFoto(vizinha.id);
+  ui.passouParaAFoto(vizinha.id, { sentido: restantes[posicao] ? 1 : -1 });
   render();
   mostrarAberta();
+}
+
+async function gravarRemocao(item) {
+  const caminhos = foto.caminhos(item.id, item.ext);
+  const arquivos = [{ caminho: caminhos.blob, apagar: true }];
+  if (item.miniatura) arquivos.push({ caminho: caminhos.miniatura, apagar: true });
+  if (item.registro) arquivos.push({ caminho: caminhos.registro, apagar: true });
+  try {
+    const noIndice = indiceNoCommit({ saem: item.registro ? [caminhos.registro] : [] });
+    await github.gravar([...arquivos, ...noIndice.arquivos], `apagar: ${item.id}`);
+    noIndice.aplicar();
+  } catch (erro) {
+    apagando.delete(item.id);
+    devolverFoto(item);
+    if (tokenVenceu(erro)) return;
+    pessoas.avisar('Não deu para apagar a foto, e ela voltou para a lista. Tente de novo.', { desfazer: false });
+    return;
+  }
+  apagando.delete(item.id);
+  removerFotosDaLista([item]);
+}
+
+function devolverFoto(item) {
+  if (!fotos || fotos.some((outra) => outra.id === item.id)) return;
+  fotos = [...fotos, item].sort(porIdDecrescente);
+  render();
+  const lista = listaDoVisor();
+  const posicao = lista.findIndex((outra) => outra.id === aberta);
+  if (posicao >= 0) ui.situarNoVisor(situacaoNaLista(lista, posicao));
 }
 
 function removerFotosDaLista(removidas) {
@@ -674,8 +687,9 @@ async function apagarSelecao() {
   ui.erroApagarSelecao(null);
   apagandoSelecao = true;
   ui.apagarSelecaoOcupada(true);
-  const noIndice = indiceNoCommit({ saem: removidas.filter((item) => item.registro).map(caminhoDoRegistro) });
   try {
+    await filaDeApagar;
+    const noIndice = indiceNoCommit({ saem: removidas.filter((item) => item.registro).map(caminhoDoRegistro) });
     await github.gravar([...arquivos, ...noIndice.arquivos], `apagar ${removidas.length} fotos`);
     noIndice.aplicar();
   } catch (erro) {
@@ -1073,7 +1087,7 @@ function renderFila() {
 
 async function lerFotos() {
   arvoreLida = await github.lerArvore();
-  const lista = montarFotos(arvoreLida);
+  const lista = montarFotos(arvoreLida).filter((item) => !apagando.has(item.id));
   lerFavoritas();
   lerGiros();
   conferidoEm = Date.now();
@@ -1841,7 +1855,7 @@ convite.ligar({ podeMostrar: podeMostrarFolha, mostrar: mostrarFolha });
 convite.armar();
 
 window.addEventListener('beforeunload', (evento) => {
-  if (apagandoSelecao || fila.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado))) evento.preventDefault();
+  if (apagandoSelecao || apagando.size > 0 || fila.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado))) evento.preventDefault();
 });
 
 window.addEventListener('popstate', () => {

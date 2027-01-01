@@ -1138,6 +1138,14 @@ async function mostrarAnalise(foto, url) {
   $('painel-analise').hidden = false;
 }
 
+export function situarNoVisor({ posicao, total, temAnterior, temProxima }) {
+  $('visor-posicao').textContent = `${posicao} de ${total}`;
+  $('visor-anterior').disabled = !temAnterior;
+  $('visor-proxima').disabled = !temProxima;
+  Object.assign(ficha, { posicao, total });
+  renderFicha();
+}
+
 export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   noVisor = foto.id;
   prontaNoVisor = null;
@@ -1154,9 +1162,6 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   }
   original.alt = descricaoDaFoto(foto);
   $('visor-legenda').textContent = descricaoDaFoto(foto).replace('Foto de ', '');
-  $('visor-posicao').textContent = `${posicao} de ${total}`;
-  $('visor-anterior').disabled = !temAnterior;
-  $('visor-proxima').disabled = !temProxima;
   $('visor-erro').hidden = true;
   $('visor-carregando').hidden = false;
   $('painel-analise').hidden = true;
@@ -1165,7 +1170,7 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   estadoDoLink(null);
   confirmarNoVisor(null);
   ficha = { foto, posicao, total, nome: null, temNome: false, largura: null, altura: null, origem: null, enviadaEm: null };
-  renderFicha();
+  situarNoVisor({ posicao, total, temAnterior, temProxima });
   ajustarFoto();
 
   if (!foto.miniatura) {
@@ -1216,10 +1221,34 @@ export async function abrirVisor(foto, dados) {
   for (const parte of cromo()) animar(parte, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 140, easing: 'ease', fill: 'backwards' });
 }
 
-export function passouParaAFoto(id) {
+export async function tirarFotoDoVisor({ fechando: fechaDepois }) {
+  const caixa = $('visor-foto');
+  if (!podeAnimar() || !proporcaoNoVisor) return;
+  const saindo = caixa.cloneNode(true);
+  for (const no of [saindo, ...saindo.querySelectorAll('[id]')]) no.removeAttribute('id');
+  saindo.classList.add('visor__foto--saindo');
+  saindo.setAttribute('aria-hidden', 'true');
+  saindo.style.left = `${caixa.offsetLeft}px`;
+  saindo.style.top = `${caixa.offsetTop}px`;
+  caixa.after(saindo);
+  const de = caixa.style.transform || 'none';
+  const para = `${caixa.style.transform} scale(0.7)`.trim();
+  const saida = animar(saindo, [{ opacity: 1, transform: de }, { opacity: 0, transform: para }], { duration: 260, fill: 'forwards' });
+  const visor = fechaDepois ? animar($('visor'), [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in', fill: 'forwards' }) : null;
+  if (fechaDepois) caixa.style.visibility = 'hidden';
+  await saida.finished.catch(() => {});
+  saindo.remove();
+  if (!visor) return;
+  if ($('visor').open) $('visor').close();
+  limparGestos();
+  caixa.style.visibility = '';
+  visor.cancel();
+}
+
+export function passouParaAFoto(id, { sentido = sentidoDaPassagem } = {}) {
   avisarTutorial('passar');
   if (foraDaGrade != null) tirarDaGrade(id);
-  const desloca = sentidoDaPassagem * 32;
+  const desloca = sentido * 32;
   sentidoDaPassagem = 0;
   if (!podeAnimar()) return;
   animar($('visor-foto'), [{ opacity: 0.3, transform: `translateX(${desloca}px)` }, { opacity: 1, transform: 'none' }], { duration: desloca ? 260 : 200, easing: desloca ? SUAVE : 'ease' });
@@ -1419,8 +1448,6 @@ export function renomearOcupado(ocupado) {
 }
 
 export function abrirApagar(foto, nome) {
-  erroNoApagar(null);
-  apagarOcupado(false);
   $('apagar-nome').textContent = nome;
   $('apagar-data').textContent = descricaoDaFoto(foto).replace('Foto de ', '');
   const miniatura = $('apagar-miniatura');
@@ -1443,16 +1470,6 @@ export function abrirApagar(foto, nome) {
 
 export function fecharApagar() {
   if ($('apagar').open) $('apagar').close();
-}
-
-export function erroNoApagar(mensagem) {
-  $('apagar-erro').hidden = !mensagem;
-  $('apagar-erro').textContent = mensagem ?? '';
-}
-
-export function apagarOcupado(ocupado) {
-  $('apagar-confirmar').disabled = ocupado;
-  $('apagar-confirmar').textContent = ocupado ? 'Apagando...' : 'Apagar foto';
 }
 
 export function abrirApagarSelecao(total) {

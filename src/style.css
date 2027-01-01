@@ -1975,6 +1975,12 @@ body.modo-selecao .dia__selecao {
   height: 100%;
 }
 
+.visor__foto--saindo {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .visor__foto img {
   position: absolute;
   inset: 0;
