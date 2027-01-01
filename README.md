@@ -62,6 +62,9 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 | Baixar | `baixar.html#u=<link>` | Baixar uma foto por um link temporário, sem entrar no app | `baixar.html`, `src/baixar.js` |
 | Novidades | `novidades.html` | Ler o que mudou em cada versão | `src/novidades.js`, `src/novidades.dados.js` |
 
+A busca abre pelo botão Buscar, pela lupa no celular ou por Command+K (Ctrl+K no Windows). Ela leva às
+páginas do app, às pessoas com nome e às fotos pelo nome do arquivo.
+
 O menu Mais leva a Pessoas, Backup, Fotos sem data, Novidades, Atalhos de teclado e Sair.
 
 ### Janelas e folhas
@@ -77,6 +80,7 @@ O HTML de todas fica em `index.html`.
 | Apagar várias | `apagar-selecao` | Toca em Apagar com fotos selecionadas. Elas saem na hora, como ao apagar uma | `src/app.js`, `src/ui.js` |
 | Fotos repetidas | `repetidas` | Uma foto do envio já está guardada | `src/ui.js` |
 | Envio sem data | `sem-data` | Uma foto do envio não traz data | `src/ui.js` |
+| Buscar | `busca` | Toca em Buscar ou na lupa, ou usa Command+K | `src/busca.js` |
 | Atalhos | `ajuda` | Tecla ? ou menu Mais | `src/atalhos.js` |
 | Tutorial | `tutorial` | Primeira vez no computador, ou pela lista de atalhos | `src/atalhos.js` |
 | Quem é? | `quem` | Dá nome a uma pessoa ou a um rosto marcado | `src/tela-pessoas.js` |

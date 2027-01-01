@@ -35,6 +35,18 @@ teclado. Acima disso, continua como diálogo no centro ou menu ao lado do botão
 
 As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
 
+## Buscar
+
+1. No computador, o botão `buscar` fica no centro do topo e mostra as teclas. A janela `busca` abre no
+   centro, com até 600 px de largura.
+2. Abaixo de 900 px, a classe `lupa` põe o botão no canto de baixo, à direita, no lugar do botão de
+   voltar ao início. A busca ocupa a tela toda, com Cancelar ao lado do campo.
+3. Sem texto, aparecem as pessoas com mais fotos e três páginas. O nome do arquivo entra na busca a
+   partir de 3 letras, com até 5 fotos.
+4. Setas escolhem, Enter abre e Esc fecha. Ao fechar, o campo perde o foco.
+5. Os nomes das fotos vêm de `indices/`. A busca não lê os registros um a um.
+6. Em um aparelho sem pessoas guardadas, a busca lê o que já está no GitHub, como a tela Pessoas faz.
+
 ## Aviso
 
 A classe `alerta`, junto de `dialogo dialogo--folha`, pede atenção antes de uma ação que costuma ser engano.
