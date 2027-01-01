@@ -2,7 +2,25 @@
 
 App simples para guardar fotos, sem servidor, sem build e sem dependências.
 
-![Tela Fotos do Drive Fotos, com a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
+![Tela Fotos do Drive Fotos, com o botão Buscar, a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
+
+## Telas
+
+| Buscar | Favoritas |
+| --- | --- |
+| ![Busca aberta com o resultado de uma pessoa](docs/tela-busca.jpg) | ![Tela Favoritas com três fotos](docs/tela-favoritas.jpg) |
+
+| Foto aberta | Página da pessoa |
+| --- | --- |
+| ![Foto aberta com o painel de informações](docs/tela-foto-aberta.jpg) | ![Página de uma pessoa com papel de parede e fotos](docs/tela-pessoa.jpg) |
+
+| Fotos sem data | Backup |
+| --- | --- |
+| ![Fotos sem data, com um campo de data em cada uma](docs/tela-sem-data.jpg) | ![Tela de backup com a escolha de pasta ou arquivos](docs/tela-backup.jpg) |
+
+| Novidades |
+| --- |
+| ![Lista de versões do app](docs/tela-novidades.jpg) |
 
 ## Armazenamento
 
