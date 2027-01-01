@@ -3,6 +3,8 @@
 App simples para guardar fotos, no mesmo molde do `beba-agua`: sem servidor, sem
 build e sem dependências.
 
+![Tela Fotos do Drive Fotos, com a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
+
 ## Armazenamento
 
 Este repositório só tem a interface. As fotos ficam em outro repositório, privado, de outra
