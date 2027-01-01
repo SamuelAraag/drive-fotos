@@ -1,5 +1,22 @@
 export const NOVIDADES = [
   {
+    versao: '1.37.0',
+    quando: '2026-12-31T23:22',
+    titulo: 'Lista que não pula e downloads que não travam',
+    mudancas: [
+      'Quando chega foto nova, a lista fica onde você estava. As fotos não piscam mais.',
+      'Ao voltar de Favoritas, Pessoas ou Fotos sem data, você volta ao mesmo lugar da lista.',
+      'Sem conexão, o app avisa e atualiza sozinho quando ela volta. As miniaturas que falharam também voltam.',
+      'Um download parado por 30 segundos é encerrado, para não segurar os outros.',
+      'Ao passar fotos rápido, o app cancela o download das que ficaram para trás.',
+      'As miniaturas vistas há pouco tempo ficam guardadas no aparelho. As que saem são as que você não vê há mais tempo.',
+      'O botão Fechar aparece assim que a foto abre, mesmo com a imagem ainda baixando.',
+      'O botão Atualizar funciona durante um envio.',
+      'Se várias fotos não subirem, toque em Tentar todas para reenviar de uma vez.',
+      'Recarregar a página com uma foto aberta não exige mais voltar duas vezes.',
+    ],
+  },
+  {
     versao: '1.36.1',
     quando: '2026-12-31T23:05',
     titulo: 'Fotos mais recentes primeiro em Pessoas',

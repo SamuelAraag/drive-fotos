@@ -306,7 +306,10 @@
         <div class="fila" id="fila" hidden>
           <div class="fila__topo">
             <p id="fila-resumo" role="status"></p>
-            <button type="button" class="botao botao--fantasma" id="fila-limpar">Dispensar</button>
+            <span class="fila__acoes">
+              <button type="button" class="botao botao--fantasma" id="fila-limpar">Dispensar</button>
+              <button type="button" class="botao botao--secundario" id="fila-tentar" hidden>Tentar todas</button>
+            </span>
           </div>
           <ol class="fila__lista" id="fila-lista"></ol>
         </div>

@@ -1144,11 +1144,23 @@ body:has(#tela-carregando:not([hidden])) .rodape {
 
 .fila__topo {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--e3);
   min-height: 44px;
   font-weight: 600;
+}
+
+#fila-resumo {
+  white-space: nowrap;
+}
+
+.fila__acoes {
+  display: flex;
+  margin-left: auto;
+  flex: none;
+  gap: var(--e2);
 }
 
 .fila__lista {

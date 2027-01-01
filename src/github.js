@@ -8,6 +8,7 @@ const BRANCH = LOCAL ? BRANCH_DE_TESTES : BRANCH_OFICIAL;
 
 const MAX_TENTATIVAS_DE_COMMIT = 4;
 const TEMPO_MAXIMO_DE_ENVIO_MS = 5 * 60 * 1000;
+const TEMPO_SEM_RESPOSTA_MS = 30000;
 
 const URL_REPO = `https://api.github.com/repos/${DONO}/${REPO}`;
 const CHAVE_TOKEN = 'drive-fotos.token';
@@ -93,6 +94,7 @@ function erroDaResposta(status, cabecalho) {
 }
 
 const ERRO_DE_REDE = 'Sem conexão com o GitHub. Confira a internet e tente de novo.';
+const ERRO_DE_DEMORA = 'O GitHub demorou para responder. Confira a internet e tente de novo.';
 
 function cabecalhos(extras) {
   return {
@@ -112,22 +114,54 @@ function anotarCota(resposta) {
   cota.volta = Number(resposta.headers.get('x-ratelimit-reset')) * 1000;
 }
 
-async function requisitar(caminho, opcoes = {}) {
-  let resposta;
-  try {
-    resposta = await fetch(`${URL_REPO}${caminho}`, {
-      ...opcoes,
+async function lerInteira(resposta, aoChegar) {
+  if (!resposta.body) return resposta;
+  const leitor = resposta.body.getReader();
+  const partes = [];
+  for (;;) {
+    const { done, value } = await leitor.read();
+    if (done) break;
+    aoChegar();
+    partes.push(value);
+  }
+  return new Response(new Blob(partes), { status: resposta.status, headers: resposta.headers });
+}
 
+async function requisitar(caminho, { sinal = null, ...opcoes } = {}) {
+  const ehLeitura = (opcoes.method ?? 'GET') === 'GET';
+  const controle = new AbortController();
+  const cancelar = () => controle.abort();
+  let relogio = null;
+  let demorou = false;
+  const contarTempo = () => {
+    clearTimeout(relogio);
+    if (!ehLeitura) return;
+    relogio = setTimeout(() => {
+      demorou = true;
+      controle.abort();
+    }, TEMPO_SEM_RESPOSTA_MS);
+  };
+  if (sinal?.aborted) cancelar();
+  sinal?.addEventListener('abort', cancelar, { once: true });
+  try {
+    contarTempo();
+    const resposta = await fetch(`${URL_REPO}${caminho}`, {
+      ...opcoes,
       cache: 'no-store',
       headers: cabecalhos(opcoes.headers),
+      signal: controle.signal,
     });
-  } catch {
-    throw new ErroGitHub('rede', ERRO_DE_REDE);
+    anotarCota(resposta);
+    if (!resposta.ok) throw erroDaResposta(resposta.status, (nome) => resposta.headers.get(nome));
+    return ehLeitura ? await lerInteira(resposta, contarTempo) : resposta;
+  } catch (erro) {
+    if (erro instanceof ErroGitHub) throw erro;
+    if (sinal?.aborted) throw new DOMException('O download foi cancelado.', 'AbortError');
+    throw new ErroGitHub('rede', demorou ? ERRO_DE_DEMORA : ERRO_DE_REDE);
+  } finally {
+    clearTimeout(relogio);
+    sinal?.removeEventListener('abort', cancelar);
   }
-
-  anotarCota(resposta);
-  if (resposta.ok) return resposta;
-  throw erroDaResposta(resposta.status, (nome) => resposta.headers.get(nome));
 }
 
 function enviarComProgresso(caminho, corpo, aoProgredir) {
@@ -269,8 +303,9 @@ export async function lerArvore() {
   return Object.values(listagem.pastas).flatMap((pasta) => pasta.arquivos);
 }
 
-export async function lerBlob(sha) {
+export async function lerBlob(sha, { sinal = null } = {}) {
   const resposta = await requisitar(`/git/blobs/${sha}`, {
+    sinal,
     headers: { Accept: 'application/vnd.github.raw+json' },
   });
   return resposta.blob();

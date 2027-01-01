@@ -55,8 +55,18 @@ export function mostrarSincronia(texto) {
 }
 
 export function erroAoAtualizar(mensagem) {
-  $('atualizar-erro').hidden = !mensagem;
-  $('atualizar-erro-texto').textContent = mensagem ?? '';
+  const aviso = $('atualizar-erro');
+  const estavaEscondido = aviso.hidden;
+  if (estavaEscondido === !mensagem && $('atualizar-erro-texto').textContent === (mensagem ?? '')) return;
+  mantendoOLugar(() => {
+    aviso.hidden = !mensagem;
+    $('atualizar-erro-texto').textContent = mensagem ?? '';
+  });
+  if (mensagem && estavaEscondido && podeAnimar()) animar(aviso, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+}
+
+export function principalNaTela() {
+  return !$('tela-principal').hidden;
 }
 
 function ligarPuxar(aoSoltar, podePuxarAgora) {
@@ -186,6 +196,7 @@ const MINIATURAS_NA_GRADE = 1000;
 let observador = null;
 let quadrosComMiniatura = [];
 const baixarDoQuadro = new WeakMap();
+const fotoDoQuadro = new WeakMap();
 const jaMostradas = new Set();
 
 function carregarQuadro(quadro) {
@@ -209,6 +220,7 @@ function carregarQuadro(quadro) {
     (falha) => {
       if (falha?.name !== 'AbortError') {
         observador?.unobserve(quadro);
+        pedido.falhou = true;
         marcarSemMiniatura(quadro, foto);
         return;
       }
@@ -221,6 +233,19 @@ function carregarQuadro(quadro) {
       }
     },
   );
+}
+
+export function repetirMiniaturas() {
+  for (const quadro of $('grade').querySelectorAll('.grade__quadro--vazio')) {
+    const pedido = baixarDoQuadro.get(quadro);
+    if (!pedido?.falhou) continue;
+    pedido.falhou = false;
+    pedido.pedida = false;
+    quadro.classList.remove('grade__quadro--vazio');
+    marcarFavoritaNoQuadro(quadro, pedido.foto, ehFavoritaNaGrade(pedido.foto));
+    observador?.observe(quadro);
+  }
+  for (const item of $('favoritas-faixa')?.querySelectorAll('[data-falhou]') ?? []) carregarItemDaFaixa(item);
 }
 
 function aliviarGrade() {
@@ -513,11 +538,21 @@ const LEVA = 300;
 
 let gruposPorDesenhar = [];
 let desenhadas = 0;
+let alcance = PRIMEIRA_LEVA;
 let selecaoNaGrade = { ativa: false, ids: new Set() };
 let fimDaGrade = null;
 
-function desenharGrupo(grupo) {
-  const selecao = selecaoNaGrade;
+function arrumarFilhos(pai, filhos) {
+  const ficam = new Set(filhos);
+  for (const no of [...pai.children]) if (!ficam.has(no)) no.remove();
+  let atual = pai.firstElementChild;
+  for (const no of filhos) {
+    if (no === atual) atual = atual.nextElementSibling;
+    else pai.insertBefore(no, atual);
+  }
+}
+
+function novaSecao(grupo) {
   const secao = el('section', 'dia');
   const titulo = el('h3', 'dia__titulo', tituloDoDia(grupo.dia));
   const cabeca = el('div', 'dia__cabeca');
@@ -528,49 +563,110 @@ function desenharGrupo(grupo) {
   caixaDia.setAttribute('aria-label', `Selecionar todas as fotos de ${titulo.textContent}`);
   rotuloDia.append(caixaDia);
   cabeca.append(titulo, rotuloDia);
-  secao.append(cabeca);
-  const lista = el('ul', 'grade');
-  for (const foto of grupo.fotos) {
-    const quadro = el('li', 'grade__quadro');
-    quadro.dataset.id = foto.id;
-    const botao = el('button', 'grade__botao');
-    botao.type = 'button';
-    botao.tabIndex = -1;
-    botao.setAttribute('aria-label', descricaoDaFoto(foto));
-    if (selecao.ativa) botao.setAttribute('aria-pressed', String(selecao.ids.has(foto.id)));
-    const favoritar = el('button', 'grade__favoritar');
-    favoritar.type = 'button';
-    favoritar.tabIndex = -1;
-    quadro.append(botao, favoritar);
-    marcarFavoritaNoQuadro(quadro, foto, ehFavoritaNaGrade(foto));
-    quadro.classList.toggle('grade__quadro--selecionado', selecao.ids.has(foto.id));
-    if (foto.id === destaqueId) marcarDestaque(quadro, false);
-    if (foto.id === foraDaGrade) quadro.style.visibility = 'hidden';
-    if (foto.miniatura) {
-      baixarDoQuadro.set(quadro, { foto, baixar: baixarAtual });
-      observador.observe(quadro);
-    } else {
-      marcarSemMiniatura(quadro, foto);
-    }
-    lista.append(quadro);
-  }
-  const marcadas = grupo.fotos.filter((foto) => selecao.ids.has(foto.id)).length;
-  caixaDia.checked = marcadas === grupo.fotos.length;
-  caixaDia.indeterminate = marcadas > 0 && marcadas < grupo.fotos.length;
-  secao.append(lista);
+  secao.append(cabeca, el('ul', 'grade'));
   return secao;
 }
 
-function desenharLeva(quantas) {
+function novoQuadro(foto) {
+  const quadro = el('li', 'grade__quadro');
+  quadro.dataset.id = foto.id;
+  const botao = el('button', 'grade__botao');
+  botao.type = 'button';
+  botao.tabIndex = -1;
+  const favoritar = el('button', 'grade__favoritar');
+  favoritar.type = 'button';
+  favoritar.tabIndex = -1;
+  quadro.append(botao, favoritar);
+  marcarFavoritaNoQuadro(quadro, foto, ehFavoritaNaGrade(foto));
+  if (foto.id === destaqueId) marcarDestaque(quadro, false);
+  if (foto.id === foraDaGrade) quadro.style.visibility = 'hidden';
+  if (foto.miniatura) {
+    baixarDoQuadro.set(quadro, { foto, baixar: baixarAtual });
+    observador.observe(quadro);
+  } else {
+    marcarSemMiniatura(quadro, foto);
+  }
+  return quadro;
+}
+
+function serveParaAFoto(quadro, foto) {
+  const antes = quadro && fotoDoQuadro.get(quadro);
+  return Boolean(antes) && antes.sha === foto.sha && antes.miniatura === foto.miniatura;
+}
+
+function atualizarQuadro(quadro, foto) {
+  const pedido = baixarDoQuadro.get(quadro);
+  if (pedido) pedido.foto = foto;
+  const favorita = ehFavoritaNaGrade(foto);
+  if (quadro.classList.contains('grade__quadro--favorita') !== favorita) {
+    marcarFavoritaNoQuadro(quadro, foto, favorita);
+    if (quadro.classList.contains('grade__quadro--vazio')) marcarSemMiniatura(quadro, foto);
+  }
+  const imagem = quadro.querySelector('.grade__imagem');
+  if (imagem) marcarGiro(imagem, giroDe(foto));
+}
+
+function desenharGrupo(grupo, { secoes = new Map(), quadros = new Map() } = {}) {
+  const selecao = selecaoNaGrade;
+  const secao = secoes.get(grupo.dia) ?? novaSecao(grupo);
+  const titulo = secao.querySelector('.dia__titulo');
+  const caixaDia = secao.querySelector('.dia__selecao input');
+  if (titulo.textContent !== tituloDoDia(grupo.dia)) {
+    titulo.textContent = tituloDoDia(grupo.dia);
+    caixaDia.setAttribute('aria-label', `Selecionar todas as fotos de ${titulo.textContent}`);
+  }
+  const doGrupo = grupo.fotos.map((foto) => {
+    let quadro = quadros.get(foto.id);
+    if (serveParaAFoto(quadro, foto)) atualizarQuadro(quadro, foto);
+    else quadro = novoQuadro(foto);
+    fotoDoQuadro.set(quadro, foto);
+    const selecionada = selecao.ids.has(foto.id);
+    quadro.classList.toggle('grade__quadro--selecionado', selecionada);
+    const botao = quadro.querySelector('.grade__botao');
+    if (selecao.ativa) botao.setAttribute('aria-pressed', String(selecionada));
+    else botao.removeAttribute('aria-pressed');
+    return quadro;
+  });
+  arrumarFilhos(secao.querySelector('.grade'), doGrupo);
+  const marcadas = grupo.fotos.filter((foto) => selecao.ids.has(foto.id)).length;
+  caixaDia.checked = marcadas === grupo.fotos.length;
+  caixaDia.indeterminate = marcadas > 0 && marcadas < grupo.fotos.length;
+  return secao;
+}
+
+function desenharSecoes(quantas, aproveitar) {
   const secoes = [];
   let nestaLeva = 0;
   while (gruposPorDesenhar.length > 0 && nestaLeva < quantas) {
     const grupo = gruposPorDesenhar.shift();
-    secoes.push(desenharGrupo(grupo));
+    secoes.push(desenharGrupo(grupo, aproveitar));
     nestaLeva += grupo.fotos.length;
   }
   desenhadas += nestaLeva;
-  $('grade').append(...secoes);
+  alcance = Math.max(alcance, desenhadas);
+  return secoes;
+}
+
+function redesenharGrade(grupos) {
+  const grade = $('grade');
+  const quadros = new Map([...grade.querySelectorAll('.grade__quadro')].map((quadro) => [quadro.dataset.id, quadro]));
+  const secoes = new Map([...grade.children].map((secao) => [secao.querySelector('.dia__cabeca')?.dataset.dia, secao]));
+  desenhadas = 0;
+  gruposPorDesenhar = [...grupos];
+  arrumarFilhos(grade, desenharSecoes(alcance, { secoes, quadros }));
+  for (const quadro of quadros.values()) {
+    if (quadro.isConnected) continue;
+    observador.unobserve(quadro);
+    const pedido = baixarDoQuadro.get(quadro);
+    if (pedido?.pedida && !pedido.carregada) pedido.baixar.cancelar?.(pedido.foto.miniatura);
+  }
+  quadrosComMiniatura = quadrosComMiniatura.filter((quadro) => quadro.isConnected);
+  vigiarFimDaGrade();
+  garantirParadaNaGrade();
+}
+
+function desenharLeva(quantas) {
+  $('grade').append(...desenharSecoes(quantas));
   vigiarFimDaGrade();
   garantirParadaNaGrade();
 }
@@ -616,21 +712,29 @@ function itemDaFaixa(foto) {
   botao.dataset.abrir = foto.id;
   botao.setAttribute('aria-label', `Abrir favorita, ${descricaoDaFoto(foto)}`);
   botao.append(el('span', 'favoritas__data', tituloDoDia(foto.dia)));
-  if (foto.miniatura && baixarAtual) {
-    item.classList.add('brilho');
-    baixarAtual(foto.miniatura).then(abrirImagem).then(
-      (imagem) => {
-        item.classList.remove('brilho');
-        imagem.className = 'grade__imagem--nova';
-        imagem.alt = '';
-        marcarGiro(imagem, giroDe(foto));
-        botao.prepend(imagem);
-      },
-      () => item.classList.remove('brilho'),
-    );
-  }
   item.append(botao);
+  fotoDoQuadro.set(item, foto);
+  if (foto.miniatura && baixarAtual) carregarItemDaFaixa(item);
   return item;
+}
+
+function carregarItemDaFaixa(item) {
+  const foto = fotoDoQuadro.get(item);
+  delete item.dataset.falhou;
+  item.classList.add('brilho');
+  baixarAtual.ateChegar(foto.miniatura).then(abrirImagem).then(
+    (imagem) => {
+      item.classList.remove('brilho');
+      imagem.className = 'grade__imagem--nova';
+      imagem.alt = '';
+      marcarGiro(imagem, giroDe(foto));
+      item.querySelector('button').prepend(imagem);
+    },
+    () => {
+      item.classList.remove('brilho');
+      item.dataset.falhou = '';
+    },
+  );
 }
 
 function corDaFavorita() {
@@ -748,7 +852,25 @@ export function limparPrincipal() {
   fimDaGrade = null;
   gruposPorDesenhar = [];
   quadrosComMiniatura = [];
+  desenhadas = 0;
+  alcance = PRIMEIRA_LEVA;
   $('grade').replaceChildren();
+}
+
+function mantendoOLugar(mudar) {
+  const naTela = [];
+  if (scrollY > 0 && !$('tela-principal').hidden) {
+    for (const quadro of $('grade').querySelectorAll('.grade__quadro')) {
+      const { top, bottom } = quadro.getBoundingClientRect();
+      if (bottom <= 0) continue;
+      if (top >= innerHeight) break;
+      naTela.push({ quadro, top });
+    }
+  }
+  mudar();
+  const ancora = naTela.find(({ quadro }) => quadro.isConnected);
+  const andou = ancora ? ancora.quadro.getBoundingClientRect().top - ancora.top : 0;
+  if (andou) scrollBy({ top: andou, behavior: 'instant' });
 }
 
 function posicoesVisiveis() {
@@ -801,7 +923,6 @@ export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { a
   ehFavoritaNaGrade = ehFavorita;
   encerrarVoo();
   const posicoes = posicoesVisiveis();
-  limparPrincipal();
   baixarAtual = baixar;
   fotosPorId = new Map(grupos.flatMap((grupo) => grupo.fotos).map((foto) => [foto.id, foto]));
   $('principal-vazia').hidden = total > 0;
@@ -811,7 +932,7 @@ export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { a
   $('uso-detalhe').textContent = total === 1 ? '1 foto' : `${total.toLocaleString('pt-BR')} fotos`;
   atualizarSelecao(selecao.ativa, selecao.ids, total);
 
-  observador = new IntersectionObserver(
+  observador ??= new IntersectionObserver(
     (entradas) => {
       for (const entrada of entradas) {
         const quadro = entrada.target;
@@ -826,10 +947,7 @@ export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { a
   );
 
   selecaoNaGrade = selecao;
-  const jaDesenhadas = desenhadas;
-  desenhadas = 0;
-  gruposPorDesenhar = [...grupos];
-  desenharLeva(Math.max(PRIMEIRA_LEVA, jaDesenhadas));
+  mantendoOLugar(() => redesenharGrade(grupos));
   deslizarDe(posicoes);
   if (total > 0) agendarTutorial();
 }
@@ -1200,7 +1318,7 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
     trocarAmbiente(null);
     return Promise.resolve(false);
   }
-  return baixarAtual(foto.miniatura).then(
+  return baixarAtual.ateChegar(foto.miniatura).then(
     async (url) => {
       if (noVisor !== foto.id) return false;
       previa.src = url;
@@ -1219,6 +1337,8 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   );
 }
 
+const ESPERA_DA_PREVIA = 250;
+
 export async function abrirVisor(foto, dados) {
   const visor = $('visor');
   if (!visor.open) {
@@ -1227,11 +1347,13 @@ export async function abrirVisor(foto, dados) {
     avisarTutorial('abrir');
   }
   const previaPronta = renderVisor(foto, dados);
-  const partes = [$('visor-foto'), $('visor-ambiente'), ...cromo()];
-  if (!podeAnimar() || !foto.miniatura || !quadroDoVisor(foto.id)) return;
+  const partes = [$('visor-foto'), $('visor-ambiente')];
+  if (!podeAnimar()) return;
+  for (const parte of cromo()) animar(parte, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease' });
+  if (!foto.miniatura || !quadroDoVisor(foto.id)) return;
 
   for (const parte of partes) parte.style.opacity = '0';
-  const pronta = await previaPronta;
+  const pronta = await Promise.race([previaPronta, new Promise((resolver) => setTimeout(resolver, ESPERA_DA_PREVIA, false))]);
   for (const parte of partes) parte.style.opacity = '';
   const quadro = quadroDoVisor(foto.id);
   if (!pronta || noVisor !== foto.id || !visor.open || !quadro) return;
@@ -1240,8 +1362,6 @@ export async function abrirVisor(foto, dados) {
   tirarDaGrade(foto.id);
   animar($('visor-foto'), [partida.quadro, partida.inteira], { duration: 380 });
   animar($('visor-ambiente'), [{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: 'ease' });
-
-  for (const parte of cromo()) animar(parte, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 140, easing: 'ease', fill: 'backwards' });
 }
 
 export async function tirarFotoDoVisor({ fechando: fechaDepois }) {
@@ -1904,6 +2024,7 @@ export function renderFila(itens, situacao) {
 
   const falhas = itens.filter((item) => item.estado === 'erro');
   $('fila').hidden = falhas.length === 0;
+  $('fila-tentar').hidden = falhas.length < 2;
   $('fila-resumo').textContent = falhas.length === 1 ? '1 foto não subiu' : `${falhas.length} fotos não subiram`;
   const linhas = falhas.map((item) => {
     const linha = el('li', 'fila__item');
@@ -2555,6 +2676,7 @@ export function ligarEventos(acoes) {
     if (botao) acoes.tentarDeNovo(Number(botao.dataset.n));
   });
   $('fila-limpar').addEventListener('click', acoes.limparFila);
+  $('fila-tentar').addEventListener('click', acoes.tentarTodas);
   $('atalho-ver').addEventListener('click', verPeloAtalho);
   $('atalho-fechar').addEventListener('click', fecharAtalho);
   ligarPuxar(acoes.atualizar, () => Boolean(lerToken()) && !acoes.estaEmSelecao() && !document.querySelector('.faixa--ajuste'));
