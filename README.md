@@ -56,7 +56,7 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 | Fotos sem data | `#sem-data` | Dar data a uma foto ou a um bloco | `src/app.js`, `src/ui.js` |
 | Pessoas | `#pessoas` | Analisar rostos, pausar e ver quem tem nome e quem falta | `src/tela-pessoas.js`, `src/analise-de-rostos.js` |
 | É a mesma pessoa? | `#pessoas/duvidas` | Responder por botão, gesto ou tecla, corrigir rostos e desfazer | `src/tela-pessoas.js`, `src/deslize-de-duvida.js` |
-| Página da pessoa | `#pessoas/<id>` | Dar nome, trocar rosto, juntar, separar, marcar como principal e escolher papel de parede | `src/tela-pessoas.js`, `src/papel-de-parede.js` |
+| Página da pessoa | `#pessoas/<id>` | Ver as fotos, da mais recente para a mais antiga. Dar nome, trocar rosto, juntar, separar, marcar como principal e escolher papel de parede | `src/tela-pessoas.js`, `src/papel-de-parede.js` |
 | Backup de uma pasta | `backup.html` | Enviar pasta, arquivos ou Fototeca, pausar, retomar e baixar relatório | `backup.html`, `src/backup-app.js` |
 | Baixar | `baixar.html#u=<link>` | Baixar uma foto por um link temporário, sem entrar no app | `baixar.html`, `src/baixar.js` |
 | Novidades | `novidades.html` | Ler o que mudou em cada versão | `src/novidades.js`, `src/novidades.dados.js` |

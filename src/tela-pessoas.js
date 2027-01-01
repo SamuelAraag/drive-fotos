@@ -849,7 +849,7 @@ function rostoNaPessoa(pessoa, rosto) {
   return item;
 }
 
-const rostosEmOrdem = (pessoa) => rostosDe(pessoa).sort((a, b) => (a.foto.id < b.foto.id ? -1 : a.foto.id > b.foto.id ? 1 : 0));
+const rostosEmOrdem = (pessoa) => rostosDe(pessoa).sort((a, b) => (a.foto.id < b.foto.id ? 1 : a.foto.id > b.foto.id ? -1 : 0));
 
 function desenharPessoa(pessoa) {
   const rostos = rostosEmOrdem(pessoa);
