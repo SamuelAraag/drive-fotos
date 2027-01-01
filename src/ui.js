@@ -208,6 +208,7 @@ function carregarQuadro(quadro) {
     (imagem) => {
       if (!quadro.isConnected) return;
       imagem.className = jaMostradas.has(foto.miniatura) ? 'grade__imagem' : 'grade__imagem grade__imagem--nova';
+      imagem.addEventListener('animationend', () => imagem.classList.remove('grade__imagem--nova'), { once: true });
       jaMostradas.add(foto.miniatura);
       imagem.alt = '';
       marcarGiro(imagem, giroDe(foto));
@@ -729,6 +730,7 @@ function carregarItemDaFaixa(item) {
     (imagem) => {
       item.classList.remove('brilho');
       imagem.className = 'grade__imagem--nova';
+      imagem.addEventListener('animationend', () => imagem.classList.remove('grade__imagem--nova'), { once: true });
       imagem.alt = '';
       marcarGiro(imagem, giroDe(foto));
       item.querySelector('button').prepend(imagem);
@@ -782,6 +784,7 @@ export async function renderFavoritas({ lista, filtro, entrando = [] }) {
   const secao = $('favoritas-destaque');
   if (!secao) return;
   const faixa = $('favoritas-faixa');
+  const telaJaAberta = !$('tela-principal').hidden;
   const visiveis = lista.slice(0, MAXIMO_NA_FAIXA);
   const novosIds = new Set(visiveis.map((foto) => foto.id));
   const saindo = [...faixa.querySelectorAll('[data-id]')].map((item) => item.dataset.id).filter((id) => !novosIds.has(id));
@@ -806,11 +809,18 @@ export async function renderFavoritas({ lista, filtro, entrando = [] }) {
 
   const antes = new Map([...faixa.querySelectorAll('[data-id]')].map((item) => [item.dataset.id, item]));
   const posicoes = new Map([...antes].map(([id, item]) => [id, item.getBoundingClientRect()]));
-  faixa.replaceChildren(...visiveis.map((foto) => antes.get(foto.id) ?? itemDaFaixa(foto)));
+  arrumarFilhos(faixa, visiveis.map((foto) => {
+    const item = antes.get(foto.id);
+    if (!serveParaAFoto(item, foto)) return itemDaFaixa(foto);
+    fotoDoQuadro.set(item, foto);
+    const imagem = item.querySelector('img');
+    if (imagem) marcarGiro(imagem, giroDe(foto));
+    return item;
+  }));
   for (const item of faixa.children) item.getAnimations().forEach((animacao) => animacao.cancel());
 
   if (!podeAnimar()) return;
-  if (estavaEscondida) animar(secao, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 360 });
+  if (estavaEscondida && telaJaAberta) animar(secao, [{ opacity: 0, transform: 'translateY(-8px)' }, { opacity: 1, transform: 'none' }], { duration: 360 });
   for (const item of faixa.querySelectorAll('[data-id]')) {
     const de = posicoes.get(item.dataset.id);
     if (!de) continue;
