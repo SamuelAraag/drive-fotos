@@ -1,5 +1,8 @@
 import * as acervo from './acervo-de-pessoas.js';
+import { aosPoucos } from './aos-poucos.js';
 import * as analise from './analise-de-rostos.js';
+import { arrumarFilhos } from './janela-da-grade.js';
+import * as rostinhos from './janela-de-rostinhos.js';
 import * as logica from './pessoas.js';
 import * as marcador from './marcar-rosto.js';
 import * as papel from './papel-de-parede.js';
@@ -9,6 +12,7 @@ import { giroDe, marcarGiro, porConferir } from './giros.js';
 import * as posicao from './posicao-das-fotos.js';
 import { marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
 import { entrarNoPar, esperarNoPar, ligarDeslize, sairDoPar, vestirPar } from './deslize-de-duvida.js';
+import { animarOQueAparece } from './volta-ao-inicio.js';
 
 const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
@@ -42,6 +46,7 @@ let conferidaEm = 0;
 const ESPERA_DO_ATUALIZANDO = 400;
 let desenhoAdiado = null;
 let perguntas = null;
+let vezDasDuvidas = 0;
 let falhasTentadas = 0;
 let perguntaAberta = null;
 let perguntaMantida = null;
@@ -69,7 +74,6 @@ const ROSTOS_NO_AVISO = 6;
 let avulsas = [];
 let fechandoAvulsas = false;
 const emLotes = new Map();
-const CICLO_DA_LUZ = 3600;
 let ultimaFase = 'parada';
 const enderecos = new Map();
 const MAIOR_ESPERA_DO_ROSTO = 4000;
@@ -149,7 +153,6 @@ async function trocarRosto(rosto) {
   for (const imagem of document.querySelectorAll(`[data-rosto="${rosto}"]`)) {
     if (!imagem.src) continue;
     imagem.src = endereco;
-    await imagem.decode().catch(() => {});
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   }
 }
@@ -188,7 +191,6 @@ async function carregarRosto(imagem) {
   marcarEspera(imagem);
   try {
     await mostrarQuandoAbrir(imagem, await enderecoDoRosto(rosto));
-    await imagem.decode().catch(() => {});
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   } catch (erro) {
     enderecos.delete(rosto);
@@ -222,32 +224,80 @@ function imagemDo(rosto, alt = '') {
 const fotoDaImagem = new WeakMap();
 const fotosMostradas = new Set();
 
-function enderecoDaFoto({ sha, miniatura }) {
-  if (miniatura) return deps.enderecoDaMiniatura(miniatura);
+const daLista = new WeakSet();
+const montadasNaLista = new Map();
+
+function enderecoDaFoto({ sha, miniatura }, baixar = deps.enderecoDaMiniatura) {
+  if (miniatura) return baixar(miniatura);
   const chave = `foto:${sha}`;
   if (!enderecos.has(chave)) enderecos.set(chave, deps.original({ sha }).then((arquivo) => URL.createObjectURL(arquivo)));
   return enderecos.get(chave);
 }
 
+function soltarEndereco({ sha, miniatura }) {
+  if (miniatura) {
+    deps.miniaturaDaLista.soltar(miniatura);
+    return;
+  }
+  const chave = `foto:${sha}`;
+  enderecos.get(chave)?.then(URL.revokeObjectURL, () => {});
+  enderecos.delete(chave);
+}
+
+function imagemNaLista(foto) {
+  montadasNaLista.set(foto.sha, (montadasNaLista.get(foto.sha) ?? 0) + 1);
+  return imagemDaFoto(foto, { solta: true });
+}
+
+function aproveitarNaLista(item, { rosto }) {
+  const imagem = item.querySelector('img');
+  marcarGiro(imagem, giroDe(rosto.foto));
+  return imagem.dataset.falhou === undefined;
+}
+
+function soltarDaLista(imagem) {
+  const foto = fotoDaImagem.get(imagem);
+  vigia.unobserve(imagem);
+  const outras = montadasNaLista.get(foto.sha) - 1;
+  if (outras > 0) {
+    montadasNaLista.set(foto.sha, outras);
+    return;
+  }
+  montadasNaLista.delete(foto.sha);
+  if (imagem.hasAttribute('src')) soltarEndereco(foto);
+  else if (foto.miniatura && imagem.dataset.chegando !== undefined) deps.miniaturaDaLista.cancelar(foto.miniatura);
+}
+
 async function carregarFoto(imagem) {
   const foto = fotoDaImagem.get(imagem);
+  const solta = daLista.has(imagem);
   marcarEspera(imagem);
   try {
-    await mostrarQuandoAbrir(imagem, await enderecoDaFoto(foto));
-    await imagem.decode().catch(() => {});
+    const endereco = await enderecoDaFoto(foto, solta ? deps.miniaturaDaLista : undefined);
+    if (solta && !montadasNaLista.has(foto.sha)) {
+      soltarEndereco(foto);
+      return;
+    }
+    await mostrarQuandoAbrir(imagem, endereco);
+    if (solta && !montadasNaLista.has(foto.sha)) {
+      soltarEndereco(foto);
+      return;
+    }
     if (fotosMostradas.has(foto.sha)) return;
     fotosMostradas.add(foto.sha);
     animar(imagem, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
   } catch (erro) {
     if (erro?.name !== 'AbortError') enderecos.delete(`foto:${foto.sha}`);
+    if (solta && !imagem.isConnected) return;
     naoCarregou(imagem, erro);
   }
 }
 
-export function imagemDaFoto(foto) {
+export function imagemDaFoto(foto, { solta = false } = {}) {
   const imagem = criar('img', 'miniatura');
   Object.assign(imagem, { alt: '', width: 192, height: 192 });
   fotoDaImagem.set(imagem, foto);
+  if (solta) daLista.add(imagem);
   marcarGiro(imagem, giroDe(foto));
   if (fotosMostradas.has(foto.sha)) carregarFoto(imagem);
   else vigia.observe(imagem);
@@ -298,7 +348,8 @@ function anosDe(rostos) {
 
 const resumoDe = (pessoa) => `${contar(fotosDe(pessoa), 'foto', 'fotos')}, ${anosDe(rostosDe(pessoa))}`;
 
-const dataDe = ({ dia }) => new Date(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8))).toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+const DIA_POR_EXTENSO = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
+const dataDe = ({ dia }) => DIA_POR_EXTENSO.format(new Date(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8))));
 
 async function mudar(mudancas, texto) {
   await acervo.mudar(...mudancas);
@@ -442,6 +493,31 @@ function cartao(pessoa) {
   return item;
 }
 
+const versoesDosCartoes = new WeakMap();
+
+const versaoDoCartao = (pessoa) => JSON.stringify([nomeDe(pessoa), resumoDe(pessoa), Boolean(pessoa.nome), Boolean(pessoa.principal), pessoa.capa?.rosto]);
+
+function rostoContinua(imagem) {
+  const { rosto, falhou } = imagem.dataset;
+  if (falhou !== undefined) return false;
+  if (!rosto || !imagem.hasAttribute('src')) return true;
+  return imagem.src === enderecos.get(rosto)?.endereco && !virou(rosto, rosto);
+}
+
+function desenharCartoes(id, pessoas) {
+  const antigos = new Map([...$(id).children].map((item) => [item.dataset.chave, item]));
+  const itens = pessoas.map((pessoa) => {
+    const antigo = antigos.get(pessoa.id);
+    const versao = versaoDoCartao(pessoa);
+    if (antigo && versoesDosCartoes.get(antigo) === versao && rostoContinua(antigo.querySelector('.miniatura'))) return antigo;
+    const novo = cartao(pessoa);
+    versoesDosCartoes.set(novo, versao);
+    return novo;
+  });
+  arrumarFilhos($(id), itens);
+  return itens;
+}
+
 function duvidasAbertas() {
   if (!perguntas) {
     perguntas = logica.perguntas(acervo.estado(), acervo.rostos());
@@ -452,6 +528,28 @@ function duvidasAbertas() {
   }
   return perguntas;
 }
+
+function mostrarBotaoDasDuvidas() {
+  const botao = $('pessoas-ver-duvidas');
+  const quantas = duvidasAbertas().length;
+  const chegou = botao.hidden && quantas > 0;
+  botao.hidden = quantas === 0;
+  botao.textContent = `Responder ${contar(quantas, 'dúvida', 'dúvidas')}`;
+  if (chegou) animar(botao, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease');
+}
+
+async function prepararDuvidas() {
+  const minha = ++vezDasDuvidas;
+  while (minha === vezDasDuvidas && carregada()) {
+    const [estado, rostos] = [acervo.estado(), acervo.rostos()];
+    const aindaVale = () => minha === vezDasDuvidas && carregada() && acervo.estado() === estado && acervo.rostos() === rostos;
+    if (!perguntas && !(await aosPoucos(logica.adiantarPerguntas(estado, rostos), aindaVale))) continue;
+    mostrarBotaoDasDuvidas();
+    return;
+  }
+}
+
+const adiantarDuvidas = () => prepararDuvidas().catch((erro) => console.error(erro));
 
 function botaoDeTirar(pessoa, rosto) {
   const botao = criar('button', 'duvida__tirar');
@@ -652,15 +750,14 @@ function vigiarFim(id) {
 function desenharLotes(id, lista) {
   const quantas = emLotes.get(id)?.quantas ?? PESSOAS_POR_VEZ;
   emLotes.set(id, { lista, quantas });
-  $(id).replaceChildren(...lista.slice(0, quantas).map(cartao));
+  desenharCartoes(id, lista.slice(0, quantas));
   vigiarFim(id);
 }
 
 function carregarMais(id) {
   const { lista, quantas } = emLotes.get(id);
-  const novos = lista.slice(quantas, quantas + PESSOAS_POR_VEZ).map(cartao);
   emLotes.set(id, { lista, quantas: quantas + PESSOAS_POR_VEZ });
-  $(id).append(...novos);
+  const novos = desenharCartoes(id, lista.slice(0, quantas + PESSOAS_POR_VEZ)).slice(quantas);
   for (const item of novos) animar(item, [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 240);
   vigiarFim(id);
 }
@@ -839,11 +936,11 @@ function desenharLista() {
   const semNome = pessoas(({ pessoa, quantas }) => !pessoa.nome && quantas > 1);
   avulsas = pessoas(({ pessoa, quantas }) => !pessoa.nome && quantas === 1);
   const naGrade = [...nomeadas, ...semNome];
-  const duvidas = carregada() ? duvidasAbertas().length : 0;
   desenharBusca();
   $('pessoas-quantas').textContent = naGrade.length > 0 ? naGrade.length.toLocaleString('pt-BR') : '';
-  $('pessoas-ver-duvidas').hidden = duvidas === 0;
-  $('pessoas-ver-duvidas').textContent = `Responder ${contar(duvidas, 'dúvida', 'dúvidas')}`;
+  if (!carregada()) $('pessoas-ver-duvidas').hidden = true;
+  else if (perguntas) mostrarBotaoDasDuvidas();
+  else adiantarDuvidas();
   $('pessoas-vazia').hidden = falhou ? false : !carregada() || lista.length > 0;
   $('pessoas-de-novo').hidden = !falhou;
   $('pessoas-vazia-titulo').textContent = falhou ? 'Não deu para abrir Pessoas' : acervo.temLeituras() ? 'Nenhum rosto encontrado até agora' : 'Nenhuma pessoa ainda';
@@ -853,8 +950,7 @@ function desenharLista() {
       ? 'Rostos muito pequenos ou de costas ficam de fora.'
       : 'As pessoas aparecem aqui depois da análise.';
   $('pessoas-grade').hidden = nomeadas.length === 0;
-  $('pessoas-grade').replaceChildren(...nomeadas.map(cartao));
-  $('pessoas-faltam').style.setProperty('--fase', `${-Math.round(performance.now() % CICLO_DA_LUZ)}ms`);
+  desenharCartoes('pessoas-grade', nomeadas);
   $('pessoas-faltam').hidden = semNome.length + avulsas.length === 0;
   $('pessoas-faltam-quantas').textContent = (semNome.length + avulsas.length).toLocaleString('pt-BR');
   $('pessoas-sem-nome').hidden = semNome.length === 0;
@@ -862,7 +958,7 @@ function desenharLista() {
   desenharAvulsas();
 }
 
-function rostoNaPessoa(pessoa, rosto) {
+function rostoNaPessoa({ rosto, capa }) {
   const item = criar('li');
   item.dataset.chave = rosto.id;
   item.dataset.foto = rosto.foto.id;
@@ -870,10 +966,15 @@ function rostoNaPessoa(pessoa, rosto) {
   botao.type = 'button';
   botao.dataset.abrir = rosto.foto.id;
   botao.setAttribute('aria-label', `Abrir foto de ${dataDe(rosto.foto)}`);
-  botao.append(imagemDaFoto(rosto.foto));
-  if (rosto.id === pessoa.capa?.rosto) botao.append(criar('span', 'rostinho__capa', 'Rosto'));
+  botao.append(imagemNaLista(rosto.foto));
+  if (capa) botao.append(criar('span', 'rostinho__capa', 'Rosto'));
   item.append(botao);
   return item;
+}
+
+function itemDaPessoa(pessoa, rosto) {
+  const capa = rosto.id === pessoa.capa?.rosto;
+  return { chave: rosto.id, foto: rosto.foto.id, versao: `${rosto.foto.id} ${rosto.foto.miniatura} ${capa}`, rosto, capa };
 }
 
 const rostosEmOrdem = (pessoa) => rostosDe(pessoa).sort((a, b) => (a.foto.id < b.foto.id ? 1 : a.foto.id > b.foto.id ? -1 : 0));
@@ -898,16 +999,12 @@ function desenharPessoa(pessoa) {
     if (!porAno.has(ano)) porAno.set(ano, []);
     porAno.get(ano).push(rosto);
   }
-  $('pessoa-anos').replaceChildren(
-    ...[...porAno].map(([ano, lista]) => {
-      const secao = criar('section');
+  rostinhos.mostrar(
+    [...porAno].map(([ano, lista]) => {
       const titulo = criar('h3', 'pessoa__ano', String(ano));
       const idade = ano - pessoa.nascimento;
       if (pessoa.nascimento && idade >= 0) titulo.append(criar('span', 'texto-suave', idade === 0 ? '(ano em que nasceu)' : `(${contar(idade, 'ano', 'anos')})`));
-      const grade = criar('ul', 'rostinhos');
-      grade.append(...lista.map((rosto) => rostoNaPessoa(pessoa, rosto)));
-      secao.append(titulo, grade);
-      return secao;
+      return { chave: `${pessoa.id} ${ano}`, titulo, itens: lista.map((rosto) => itemDaPessoa(pessoa, rosto)) };
     }),
   );
 }
@@ -1123,7 +1220,10 @@ export function desenhar() {
   if (parte === 'pessoas-lista') desenharLista();
   else if (!pessoa) desenharDuvida();
   for (const nome of PARTES) $(nome).hidden = nome !== parte;
-  if (pessoa) papel.desenhar(pessoa);
+  if (pessoa) {
+    papel.desenhar(pessoa);
+    rostinhos.ajustar();
+  } else rostinhos.limpar();
   if (mesmaParte) {
     deslizar(antes);
     return;
@@ -1133,7 +1233,7 @@ export function desenhar() {
   requestAnimationFrame(() => scrollTo(0, naLista ? rolagemDaLista : 0));
   (pessoa ? $('pessoa-nome') : naLista ? $('pessoas-titulo') : tituloDaDuvida()).focus({ preventScroll: true });
   if (document.documentElement.classList.contains('levando-rosto')) return;
-  animar($(parte), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], 200);
+  animarOQueAparece($(parte), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: CURVA });
 }
 
 export async function aprontar() {
@@ -1312,7 +1412,7 @@ async function comecarAnalise({ sozinha = false, daVez = null, proxima = proxima
       if (falhas) falhasTentadas = acervo.queFalharam().length;
       if (pronta) {
         await juntarNovos();
-        duvidasAbertas();
+        adiantarDuvidas();
       }
       desenharAnalise();
       subirAnalise();
@@ -2207,6 +2307,7 @@ function ligarTela() {
 
 export function ligar(dependencias) {
   deps = dependencias;
+  rostinhos.ligar({ casa: $('pessoa-anos'), criarItem: rostoNaPessoa, aoSoltar: (item) => soltarDaLista(item.querySelector('img')), aproveitar: aproveitarNaLista });
   acervo.ligar({ ...dependencias, aoTrocarRostos: esquecerRecortes });
   papel.ligar({ protegido, comTrava, animar, avisar, fecharRecado, abrirEscolha, nomeDe, rostosParaEscolher, enderecoDaMiniatura: deps.enderecoDaMiniatura, enderecoDoOriginal: deps.enderecoDoOriginal });
   ligarTela();
@@ -2225,7 +2326,7 @@ export async function receberRespostas(quantas) {
   if (!pronta) semBase = !temPessoas();
   pronta = true;
   perguntas = null;
-  if (carregada()) duvidasAbertas();
+  if (carregada() && !naLista()) adiantarDuvidas();
   if (naRota()) desenhar();
   avisar(quantas === 1 ? 'Resposta guardada.' : 'Respostas guardadas.');
 }
@@ -2265,7 +2366,8 @@ export async function sair() {
   respondidas = [];
   encerradas = false;
   rostosDoFim = '';
-  for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-anos', 'pessoa-capa', 'duvida-par', 'duvida-fim-rostos', 'corrigir-lista', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
+  for (const id of ['pessoas-grade', 'pessoas-sem-nome', 'pessoas-avulsas-grade', 'painel-pessoas-lista', 'visor-pessoas-lista', 'pessoa-capa', 'duvida-par', 'duvida-fim-rostos', 'corrigir-lista', 'escolha-lista', 'quem-lista']) $(id).replaceChildren();
+  rostinhos.limpar();
   for (const endereco of enderecos.values()) endereco.then(URL.revokeObjectURL, () => {});
   enderecos.clear();
   opcoes = semOpcoes();

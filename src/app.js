@@ -39,6 +39,7 @@ const apagando = new Set();
 let filaDeApagar = Promise.resolve();
 let remocoesQueFalharam = 0;
 const fotosSelecionadas = new Set();
+const PRAZO_PARA_SOLTAR = 1000;
 const miniaturas = new Map();
 const espera = [];
 let baixando = 0;
@@ -153,7 +154,7 @@ function soltarMiniatura(sha) {
   const promessa = miniaturas.get(sha);
   if (!promessa) return;
   miniaturas.delete(sha);
-  promessa.then(URL.revokeObjectURL, () => {});
+  promessa.then((endereco) => setTimeout(() => URL.revokeObjectURL(endereco), PRAZO_PARA_SOLTAR), () => {});
 }
 
 function baixarMiniaturaAteChegar(sha) {
@@ -1020,16 +1021,16 @@ async function abrirSemData() {
 }
 
 let rotaNaTela = null;
-let lugarNaLista = 0;
+let lugarNaLista = null;
 
 function guardarLugar() {
-  if (rotaNaTela === '' && location.hash === '' && ui.principalNaTela()) lugarNaLista = scrollY;
+  if (rotaNaTela === '' && location.hash === '' && ui.principalNaTela()) lugarNaLista = ui.lugarNaLista();
 }
 
 function voltarAoLugar() {
   const lugar = lugarNaLista;
   const rolar = () => {
-    if (rotaNaTela === '' && location.hash === '') scrollTo({ top: lugar, behavior: 'instant' });
+    if (rotaNaTela === '' && location.hash === '') ui.irAoLugar(lugar ?? { y: 0, id: null, noInicio: true });
   };
   rolar();
   faixaPronta.then(rolar).catch((erro) => console.error(erro));
@@ -1046,6 +1047,7 @@ function aplicarRota() {
   if (pessoas.naRota() && modoSelecao) limparSelecao();
   if (naTelaSemData()) abrirSemData();
   else render();
+  if (naTelaDeFavoritas() && mudouDeTela) ui.mostrarComecoDaLista();
   if (mudouDeTela && rotaNaTela === '') voltarAoLugar();
   if (!pessoas.naRota()) pessoas.desenhar();
 }
@@ -1378,7 +1380,7 @@ function sair() {
   semConexao = false;
   clearTimeout(tentarConexaoEm);
   rotaNaTela = null;
-  lugarNaLista = 0;
+  lugarNaLista = null;
   limparSelecao();
   fila = [];
   enviadasAgora = [];
@@ -1960,6 +1962,7 @@ pessoas.ligar({
   original: (item) => obterBlob(item.sha, { original: true }),
   enderecoDoOriginal: baixarOriginal,
   enderecoDaMiniatura: baixarMiniaturaAteChegar,
+  miniaturaDaLista: baixarMiniatura,
   tokenVenceu,
   temToken: () => Boolean(github.lerToken()),
   temPerguntas: convite.armar,

@@ -36,10 +36,18 @@ muda conforme o aparelho. Não medimos em Android.
    levou de 7 para 66 superfícies no motor do Safari do computador.
 3. Evitar `will-change`, `filter`, `backdrop-filter` e `transform` permanente em itens de
    lista.
-4. Lista longa nova passa por `registrarLista`. Assim a volta ao início encurta a página em
-   vez de percorrer tudo.
-5. Montar só o que está perto da tela não basta. Isso limita os elementos, mas a altura da
-   página continua a mesma.
+4. A página precisa ser curta. Montar só o que está perto da tela não basta, porque a altura
+   continua a mesma. No celular, a tela Fotos tem cerca de 600 fotos por vez, em dias inteiros
+   (`src/janela-da-grade.js`). Essa faixa anda quando a rolagem para. Para ir a uma foto fora
+   dela, trocar a faixa com `trazerDia` antes de rolar.
+5. Lista longa nova passa por `registrarLista`. A página de uma pessoa ainda tem a altura
+   inteira, então dois gestos ficam protegidos por ela:
+   * toque no topo: a página encurta e mostra logo o início;
+   * barra lateral: a página vira uma pista de 12 telas e, ao parar, a lista volta no ponto
+     escolhido.
+   Essa proteção reage ao gesto e pode chegar tarde. Na lista inteira de fotos, fechou 7 vezes
+   em 11. Ela não substitui a página curta.
+   Rolagem suave do próprio app até um item distante também percorre tudo. Nesse caso, saltar.
 6. Endereço criado com `URL.createObjectURL` precisa ser descartado quando a foto sai da tela,
    mesmo se ela ainda estava baixando.
 7. O Safari não informa à página quanta memória ela usa. Um limite precisa contar outra coisa,
@@ -51,7 +59,9 @@ Testar num iPhone de verdade, com a base cheia, e repetir pelo menos cinco vezes
 
 1. Ir até uma foto antiga e tocar no topo da tela.
 2. Rolar com o dedo e tocar no topo antes de a rolagem parar.
-3. Rolar rápido para cima e para baixo. A tela não pode pular sozinha para o início.
+3. Arrastar o botão do ano até o final, até o meio e de volta. Na página de uma pessoa, a barra
+   lateral.
+4. Rolar rápido para cima e para baixo. A tela não pode pular sozinha para o início.
 
 Passar no computador não prova que o problema acabou.
 
@@ -75,5 +85,7 @@ dados do aparelho: não publicar nem guardar no repositório.
 
 ## Estado
 
-A causa foi medida, mas a correção ainda depende do teste no iPhone. Ela está nas tarefas #85
-e #86.
+Na tela Fotos, a lista curta foi testada no iPhone com 8 toques no topo, sem queda e sem aviso
+de memória. Com a lista inteira, foram 2 quedas em 2 toques no mesmo dia. A barra de anos e a
+página de uma pessoa com muitas fotos ainda não tiveram a memória medida no iPhone. As tarefas
+são a #85 e a #86.

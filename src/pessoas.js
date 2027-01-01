@@ -76,6 +76,9 @@ function montarPerfil(rostos) {
       lidos ??= periodos(rostos);
       return lidos;
     },
+    prepararPeriodos() {
+      lidos ??= periodos(rostos);
+    },
   };
 }
 
@@ -254,27 +257,81 @@ export function incluirNovos(estado, porId, intocaveis = new Set()) {
   return achados.length > 0;
 }
 
+const semFracos = new WeakMap();
+const abrirVetores = (rostos) => rostos.every((rosto) => rosto.vetor !== undefined);
+
 function perfilDaPergunta(pessoa, porId) {
   const perfil = perfilDe(pessoa, porId);
   if (pessoa.nome || !perfil.rostos.some(rostoFraco)) return perfil;
-  return montarPerfil(perfil.rostos.filter((rosto) => !rostoFraco(rosto)));
+  if (!semFracos.has(perfil)) semFracos.set(perfil, montarPerfil(perfil.rostos.filter((rosto) => !rostoFraco(rosto))));
+  return semFracos.get(perfil);
 }
 
-export function perguntas(estado, porId) {
+const comparados = new WeakMap();
+let ultimosSemNome = new Set();
+let chegadas = { antes: null, agora: null, lista: [] };
+
+function ladosDaPergunta(estado, porId) {
   const itens = estado.pessoas.map((pessoa) => ({ pessoa, perfil: perfilDaPergunta(pessoa, porId) })).filter((item) => item.perfil.rostos.length > 0);
   const comNome = itens.filter(({ pessoa }) => pessoa.nome);
   const semNome = itens.filter(({ pessoa }) => !pessoa.nome);
+  const perfisSemNome = new Set(semNome.map(({ perfil }) => perfil));
+  const mesmos = perfisSemNome.size === ultimosSemNome.size && [...perfisSemNome].every((perfil) => ultimosSemNome.has(perfil));
+  if (!mesmos) ultimosSemNome = perfisSemNome;
+  return { comNome, semNome, perfisSemNome: ultimosSemNome };
+}
+
+function chegaramDepois(antes, agora) {
+  if (chegadas.antes !== antes || chegadas.agora !== agora) chegadas = { antes, agora, lista: [...agora].filter((perfil) => !antes.has(perfil)) };
+  return chegadas.lista;
+}
+
+function parecidosCom(perfil, perfisSemNome) {
+  const guardado = comparados.get(perfil);
+  if (guardado?.contra === perfisSemNome) return guardado.achados;
+  const achados = new Map(guardado ? [...guardado.achados].filter(([outro]) => perfisSemNome.has(outro)) : []);
+  for (const outro of guardado ? chegaramDepois(guardado.contra, perfisSemNome) : perfisSemNome) {
+    const { nota, separados } = comparar(perfil.periodos, outro.periodos);
+    if (nota >= (separados ? MINIMA_DA_DUVIDA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) achados.set(outro, { nota, separados });
+  }
+  comparados.set(perfil, { contra: perfisSemNome, achados });
+  return achados;
+}
+
+const ROSTOS_POR_PASSO = 100;
+
+export function* adiantarPerguntas(estado, porId) {
+  const { comNome, semNome, perfisSemNome } = ladosDaPergunta(estado, porId);
+  if (comNome.length === 0 || semNome.length === 0) return;
+  for (const { perfil } of [...comNome, ...semNome]) {
+    for (let i = 0; i < perfil.rostos.length; i += ROSTOS_POR_PASSO) {
+      abrirVetores(perfil.rostos.slice(i, i + ROSTOS_POR_PASSO));
+      yield;
+    }
+    perfil.prepararPeriodos();
+    yield;
+  }
+  for (const { perfil } of comNome) {
+    parecidosCom(perfil, perfisSemNome);
+    yield;
+  }
+}
+
+export function perguntas(estado, porId) {
+  const { comNome, semNome, perfisSemNome } = ladosDaPergunta(estado, porId);
+  const ordem = new Map(semNome.map((item, posicao) => [item.perfil, { item, posicao }]));
   const achadas = [];
   const semResposta = new Set(estado.sem_resposta ?? []);
-  const conferir = (a, b) => {
-    const { nota, separados } = comparar(a.perfil.periodos, b.perfil.periodos);
-    if (nota < (separados ? MINIMA_DA_DUVIDA_ENTRE_IDADES : MINIMA_DA_DUVIDA)) return;
+  const conferir = (a, b, { nota, separados }) => {
     if (a.pessoa.diferente_de.includes(b.pessoa.id) || b.pessoa.diferente_de.includes(a.pessoa.id)) return;
     if (semResposta.has(chaveDoPar(a.pessoa.id, b.pessoa.id))) return;
     if (mesmaFoto(a.perfil, b.perfil)) return;
     achadas.push({ a: a.pessoa.id, b: b.pessoa.id, nota, idades: separados });
   };
-  for (const a of comNome) for (const b of semNome) conferir(a, b);
+  for (const a of comNome) {
+    const parecidos = [...parecidosCom(a.perfil, perfisSemNome)].sort(([um], [outro]) => ordem.get(um).posicao - ordem.get(outro).posicao);
+    for (const [perfil, medida] of parecidos) conferir(a, ordem.get(perfil).item, medida);
+  }
   achadas.sort((x, y) => y.nota - x.nota);
   const quantas = new Map();
   return achadas.filter((pergunta) => {

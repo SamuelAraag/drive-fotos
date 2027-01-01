@@ -83,6 +83,8 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 A busca abre pelo botão Buscar, pela lupa no celular ou por Command+K (Ctrl+K no Windows). Ela leva às
 páginas do app, às pessoas com nome e às fotos pelo nome do arquivo.
 
+Para ir a outro ano, role a tela Fotos e arraste o botão do ano, na lateral direita.
+
 O menu Mais leva a Pessoas, Backup, Fotos sem data, Novidades, Atalhos de teclado e Sair.
 
 ### Janelas e folhas
@@ -183,6 +185,10 @@ src/giros.js     giro de cada foto, em giros.json
 src/posicao-das-fotos.js decide pelos rostos se uma foto está deitada
 src/imagem.js    abre a imagem antes de mostrar, com quadro tracejado se falhar
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
+src/janela-da-grade.js   monta só as fotos perto da tela e, no celular, encurta a página
+src/volta-ao-inicio.js   reconhece o toque no topo e leva ao início
+src/barra-de-anos.js     botão do ano, na lateral da tela Fotos
+src/viagem-no-tempo.js   desenho que aparece ao arrastar o botão do ano
 
 src/tela-pessoas.js            tela Pessoas
 src/roda-de-rostos.js          carregamento da tela Pessoas
@@ -201,6 +207,8 @@ src/lista-de-fotos.js          monta a lista de fotos a partir da árvore do rep
 src/vez-do-envio.js            faz a análise esperar o envio do Backup
 src/papel-de-parede.js         faixa do papel de parede na página da pessoa
 src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
+src/janela-de-rostinhos.js     monta só as fotos perto da tela na página da pessoa
+src/aos-poucos.js              divide contas longas para a tela não travar
 src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
 src/pessoas-arquivos.js        formato dos arquivos de pessoas
 src/rostos-guardados.js        rostos guardados no navegador
