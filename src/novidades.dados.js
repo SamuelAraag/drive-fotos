@@ -1,5 +1,17 @@
 export const NOVIDADES = [
   {
+    versao: '1.39.0',
+    quando: '2027-01-01T15:32',
+    titulo: 'Lista mais leve e busca mais rápida',
+    mudancas: [
+      'A tela Fotos monta só as fotos perto de onde você está. Abrir uma foto antiga não trava mais, e a rolagem ficou lisa mesmo com milhares de fotos.',
+      'Ao fechar uma foto que veio da busca, a lista para nela.',
+      'O botão Buscar se transforma no campo de busca, no centro da tela.',
+      'A busca abre sem travar e não mostra mais a quantidade de fotos nem a data nos resultados.',
+      'O Command+F ou Ctrl+F do navegador só encontra as datas perto da tela. Para procurar em todas as fotos, use o botão Buscar.',
+    ],
+  },
+  {
     versao: '1.38.0',
     quando: '2027-01-01T10:41',
     titulo: 'Busca por pessoas, fotos e páginas',

@@ -639,6 +639,7 @@ function soltarQuadros(quadros) {
 
 const janela = criarJanela({
   grade: $('grade'),
+  regua: document.querySelector('.cabeca-da-grade'),
   desenharGrupo,
   soltarQuadros,
   tituloDoDia,
@@ -649,13 +650,7 @@ const janela = criarJanela({
 function redesenharGrade(grupos) {
   const quadros = [...$('grade').querySelectorAll('.grade__quadro')];
   janela.redesenhar(grupos);
-  for (const quadro of quadros) {
-    if (quadro.isConnected) continue;
-    observador.unobserve(quadro);
-    const pedido = baixarDoQuadro.get(quadro);
-    if (pedido?.pedida && !pedido.carregada) pedido.baixar.cancelar?.(pedido.foto.miniatura);
-  }
-  quadrosComMiniatura = quadrosComMiniatura.filter((quadro) => quadro.isConnected);
+  soltarQuadros(quadros.filter((quadro) => !quadro.isConnected));
   garantirParadaNaGrade();
 }
 

@@ -46,6 +46,17 @@ As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
 4. Setas escolhem, Enter abre e Esc fecha. Ao fechar, o campo perde o foco.
 5. Os nomes das fotos vêm de `indices/`. A busca não lê os registros um a um.
 6. Em um aparelho sem pessoas guardadas, a busca lê o que já está no GitHub, como a tela Pessoas faz.
+7. No computador, a janela nasce do botão `buscar` e volta para ele ao fechar. A abertura leva 440 ms.
+8. Os resultados não mostram quantidade de fotos nem data.
+
+## Lista de fotos
+
+1. `src/janela-da-grade.js` divide os dias em blocos e monta só os que estão a até 1.500 px da tela. Os
+   outros viram espaço vazio com a altura calculada. Um bloco montado sai quando fica a mais de 3.000 px.
+2. A conta lê da tela a largura, os espaços, as colunas e o tamanho do título do dia. Ao mudar
+   o CSS de `dias`, `bloco`, `dia` ou `grade`, confira se as fotos continuam no mesmo lugar depois de rolar.
+3. O bloco com o foco do teclado não é desmontado.
+4. Ao mudar a lista, como na volta de Favoritas, no máximo cerca de 400 fotos já montadas são mantidas.
 
 ## Aviso
 

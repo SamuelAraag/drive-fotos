@@ -8,7 +8,6 @@ const PAGINAS_SUGERIDAS = 3;
 const PESSOAS_NA_LISTA = 6;
 const FOTOS_NA_LISTA = 5;
 const LETRAS_PARA_FOTO = 3;
-const EFEITO = Number(localStorage.getItem('drive-fotos.efeito-da-busca')) || 1;
 const larga = matchMedia('(min-width: 900px)');
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -294,23 +293,19 @@ function crescerDoBotao(dialogo) {
   const rastro = rastroDoBotao();
   const linha = dialogo.querySelector('.busca__linha');
   const conteudo = [...dialogo.querySelectorAll('.busca__titulo, .busca__item, .busca__resto')];
-  const emDuasPartes = EFEITO === 2;
-  const duration = emDuasPartes ? 620 : 440;
-  const soCampo = { ...final, height: `${linha.offsetHeight + 2}px` };
-  const quadros = emDuasPartes ? [{ ...inicio, easing: MACIA }, { ...soCampo, offset: 0.52, easing: MACIA }, final] : [inicio, final];
+  const duration = 440;
   $('buscar').dataset.viajando = '';
   dialogo.append(rastro);
-  const tempoDoCampo = emDuasPartes ? 320 : duration;
   animar(rastro, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease' }).then(() => rastro.remove());
   rastro.style.opacity = '0';
-  animar(linha, [{ transform: NO_BOTAO.linha }, { transform: 'none' }], { duration: tempoDoCampo });
-  animar(linha.querySelector('.icone'), [{ transform: NO_BOTAO.icone }, { transform: 'none' }], { duration: tempoDoCampo });
-  animar($('busca-campo'), [{ opacity: 0, transform: NO_BOTAO.campo }, { opacity: 1, transform: 'none' }], { duration: tempoDoCampo - 80, delay: 60 });
+  animar(linha, [{ transform: NO_BOTAO.linha }, { transform: 'none' }], { duration });
+  animar(linha.querySelector('.icone'), [{ transform: NO_BOTAO.icone }, { transform: 'none' }], { duration });
+  animar($('busca-campo'), [{ opacity: 0, transform: NO_BOTAO.campo }, { opacity: 1, transform: 'none' }], { duration: duration - 80, delay: 60 });
   conteudo.forEach((parte, posicao) => {
-    animar(parte, [{ opacity: 0, transform: `translateY(${emDuasPartes ? -8 : 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: (emDuasPartes ? 300 : 120) + posicao * 18 });
+    animar(parte, [{ opacity: 0, transform: 'translateY(10px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 120 + posicao * 18 });
   });
-  animar($('busca-pe'), [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: emDuasPartes ? 400 : 200, easing: 'ease' });
-  return animar(dialogo, quadros, { duration, easing: emDuasPartes ? 'linear' : MACIA });
+  animar($('busca-pe'), [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: 200, easing: 'ease' });
+  return animar(dialogo, [inicio, final], { duration });
 }
 
 async function voltarAoBotao(dialogo) {
