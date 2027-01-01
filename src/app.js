@@ -34,9 +34,9 @@ analise.carregar().catch((erro) => console.error(erro));
 
 let fotos = null;
 let modoSelecao = false;
-let apagandoSelecao = false;
 const apagando = new Set();
 let filaDeApagar = Promise.resolve();
+let remocoesQueFalharam = 0;
 const fotosSelecionadas = new Set();
 const miniaturas = new Map();
 const espera = [];
@@ -541,10 +541,8 @@ function apagarFoto() {
   const item = fotoAberta();
   if (!item) return;
   const posicao = listaDoVisor().findIndex((outra) => outra.id === item.id);
-  apagando.add(item.id);
-  fotos = fotos.filter((outra) => outra.id !== item.id);
+  esconderFotos([item]);
   ui.fecharApagar();
-  filaDeApagar = filaDeApagar.then(() => gravarRemocao(item)).catch((erro) => console.error(erro));
 
   const restantes = listaDoVisor();
   const vizinha = restantes[posicao] ?? restantes[posicao - 1];
@@ -561,29 +559,41 @@ function apagarFoto() {
   mostrarAberta();
 }
 
-async function gravarRemocao(item) {
-  const caminhos = foto.caminhos(item.id, item.ext);
-  const arquivos = [{ caminho: caminhos.blob, apagar: true }];
-  if (item.miniatura) arquivos.push({ caminho: caminhos.miniatura, apagar: true });
-  if (item.registro) arquivos.push({ caminho: caminhos.registro, apagar: true });
-  try {
-    const noIndice = indiceNoCommit({ saem: item.registro ? [caminhos.registro] : [] });
-    await github.gravar([...arquivos, ...noIndice.arquivos], `apagar: ${item.id}`);
-    noIndice.aplicar();
-  } catch (erro) {
-    apagando.delete(item.id);
-    devolverFoto(item);
-    if (tokenVenceu(erro)) return;
-    pessoas.avisar('Não deu para apagar a foto, e ela voltou para a lista. Tente de novo.', { desfazer: false });
-    return;
-  }
-  apagando.delete(item.id);
-  removerFotosDaLista([item]);
+function esconderFotos(itens) {
+  for (const item of itens) apagando.add(item.id);
+  fotos = fotos.filter((item) => !apagando.has(item.id));
+  filaDeApagar = filaDeApagar.then(() => gravarRemocao(itens)).catch((erro) => console.error(erro));
 }
 
-function devolverFoto(item) {
-  if (!fotos || fotos.some((outra) => outra.id === item.id)) return;
-  fotos = [...fotos, item].sort(porIdDecrescente);
+async function gravarRemocao(itens) {
+  const arquivos = itens.flatMap((item) => {
+    const caminhos = foto.caminhos(item.id, item.ext);
+    const lista = [{ caminho: caminhos.blob, apagar: true }];
+    if (item.miniatura) lista.push({ caminho: caminhos.miniatura, apagar: true });
+    if (item.registro) lista.push({ caminho: caminhos.registro, apagar: true });
+    return lista;
+  });
+  try {
+    const noIndice = indiceNoCommit({ saem: itens.filter((item) => item.registro).map(caminhoDoRegistro) });
+    await github.gravar([...arquivos, ...noIndice.arquivos], itens.length === 1 ? `apagar: ${itens[0].id}` : `apagar ${itens.length} fotos`);
+    noIndice.aplicar();
+  } catch (erro) {
+    remocoesQueFalharam++;
+    for (const item of itens) apagando.delete(item.id);
+    devolverFotos(itens);
+    if (tokenVenceu(erro)) return;
+    const aviso = itens.length === 1 ? 'Não deu para apagar a foto, e ela voltou para a lista.' : `Não deu para apagar as ${itens.length} fotos, e elas voltaram para a lista.`;
+    pessoas.avisar(`${aviso} Tente de novo.`, { desfazer: false });
+    return;
+  }
+  for (const item of itens) apagando.delete(item.id);
+  removerFotosDaLista(itens);
+}
+
+function devolverFotos(itens) {
+  if (!fotos) return;
+  const naLista = new Set(fotos.map((item) => item.id));
+  fotos = [...fotos, ...itens.filter((item) => !naLista.has(item.id))].sort(porIdDecrescente);
   render();
   const lista = listaDoVisor();
   const posicao = lista.findIndex((outra) => outra.id === aberta);
@@ -670,45 +680,16 @@ function pedirApagarSelecao() {
   ui.abrirApagarSelecao(fotosSelecionadas.size);
 }
 
-async function apagarSelecao() {
-  if (!modoSelecao || !fotos || apagandoSelecao) return;
+function apagarSelecao() {
+  if (!modoSelecao || !fotos) return;
   const removidas = fotos.filter((item) => fotosSelecionadas.has(item.id));
-  if (!removidas.length) {
-    ui.fecharApagarSelecao();
-    return;
-  }
-  const arquivos = removidas.flatMap((item) => {
-    const caminhos = foto.caminhos(item.id, item.ext);
-    const lista = [{ caminho: caminhos.blob, apagar: true }];
-    if (item.miniatura) lista.push({ caminho: caminhos.miniatura, apagar: true });
-    if (item.registro) lista.push({ caminho: caminhos.registro, apagar: true });
-    return lista;
-  });
-  ui.erroApagarSelecao(null);
-  apagandoSelecao = true;
-  ui.apagarSelecaoOcupada(true);
-  try {
-    await filaDeApagar;
-    const noIndice = indiceNoCommit({ saem: removidas.filter((item) => item.registro).map(caminhoDoRegistro) });
-    await github.gravar([...arquivos, ...noIndice.arquivos], `apagar ${removidas.length} fotos`);
-    noIndice.aplicar();
-  } catch (erro) {
-    apagandoSelecao = false;
-    ui.apagarSelecaoOcupada(false);
-    if (erro.tipo === 'token') {
-      ui.fecharApagarSelecao();
-      tokenVenceu(erro);
-      return;
-    }
-    ui.erroApagarSelecao(mensagemDe(erro, 'Não deu para apagar as fotos. Tente de novo.'));
-    return;
-  }
-  apagandoSelecao = false;
-  ui.apagarSelecaoOcupada(false);
   ui.fecharApagarSelecao();
+  if (!removidas.length) return;
+  const sairDaGrade = ui.prepararSaida(removidas.map((item) => item.id));
+  esconderFotos(removidas);
   limparSelecao();
-  if (!removerFotosDaLista(removidas)) return;
   render();
+  sairDaGrade();
   if (history.state?.selecaoFotos) history.back();
 }
 
@@ -1239,12 +1220,14 @@ async function entrar(token) {
 }
 
 async function guardarAntesDeSair() {
-  try {
-    return await pessoas.guardarTudo();
-  } catch (erro) {
+  const falhas = remocoesQueFalharam;
+  await filaDeApagar;
+  if (remocoesQueFalharam > falhas) return 'Não deu para apagar todas as fotos. As que faltaram voltaram para a lista. Confira a internet. Se sair agora, elas continuam guardadas.';
+  const guardou = await pessoas.guardarTudo().catch((erro) => {
     console.error(erro);
     return false;
-  }
+  });
+  return guardou ? null : 'Não deu para guardar suas últimas mudanças em Pessoas. Confira a internet. Se sair agora, você perde essas mudanças.';
 }
 
 function sair() {
@@ -1855,15 +1838,11 @@ convite.ligar({ podeMostrar: podeMostrarFolha, mostrar: mostrarFolha });
 convite.armar();
 
 window.addEventListener('beforeunload', (evento) => {
-  if (apagandoSelecao || apagando.size > 0 || fila.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado))) evento.preventDefault();
+  if (apagando.size > 0 || fila.some((item) => ['aguardando', 'enviando', 'gravando'].includes(item.estado))) evento.preventDefault();
 });
 
 window.addEventListener('popstate', () => {
   if (modoSelecao) {
-    if (apagandoSelecao) {
-      history.pushState({ selecaoFotos: true }, '');
-      return;
-    }
     limparSelecao();
     return;
   }

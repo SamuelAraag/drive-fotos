@@ -13,7 +13,6 @@ const FIM_PUXAR = 64;
 const TELAS_ATE_O_BOTAO_DE_INICIO = 2;
 const TELAS_COM_ROLAGEM_SUAVE = 5;
 let atualizacaoOcupada = false;
-let quantasApagarSelecao = 0;
 
 $('login-repo').textContent = REPO_DADOS;
 $('base-de-testes').hidden = !BASE_DE_TESTES;
@@ -774,6 +773,30 @@ function deslizarDe(posicoes) {
   }
 }
 
+export function prepararSaida(ids) {
+  if (!podeAnimar()) return () => {};
+  const saem = new Set(ids);
+  const copias = [];
+  for (const quadro of $('grade').querySelectorAll('[data-id]')) {
+    if (!saem.has(quadro.dataset.id)) continue;
+    const caixa = quadro.getBoundingClientRect();
+    if (caixa.bottom < 0 || caixa.top > innerHeight) continue;
+    const copia = quadro.cloneNode(true);
+    delete copia.dataset.id;
+    copia.inert = true;
+    copia.classList.add('grade__quadro--saindo');
+    Object.assign(copia.style, { left: `${caixa.left}px`, top: `${caixa.top}px`, width: `${caixa.width}px`, height: `${caixa.height}px` });
+    copias.push(copia);
+  }
+  return () => {
+    document.body.append(...copias);
+    for (const copia of copias) {
+      const saida = animar(copia, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 260, fill: 'forwards' });
+      saida.finished.catch(() => {}).then(() => copia.remove());
+    }
+  };
+}
+
 export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { ativa: false, ids: new Set() }, { ehFavorita = () => false } = {}) {
   ehFavoritaNaGrade = ehFavorita;
   encerrarVoo();
@@ -1473,9 +1496,6 @@ export function fecharApagar() {
 }
 
 export function abrirApagarSelecao(total) {
-  quantasApagarSelecao = total;
-  erroApagarSelecao(null);
-  apagarSelecaoOcupada(false);
   $('apagar-selecao-titulo').textContent = `Apagar ${total} ${total === 1 ? 'foto' : 'fotos'}?`;
   $('apagar-selecao-aviso').textContent = `Você selecionou ${total} ${total === 1 ? 'foto' : 'fotos'}.`;
   $('apagar-selecao-confirmar').textContent = `Apagar ${total} ${total === 1 ? 'foto' : 'fotos'}`;
@@ -1484,20 +1504,6 @@ export function abrirApagarSelecao(total) {
 
 export function fecharApagarSelecao() {
   if ($('apagar-selecao').open) $('apagar-selecao').close();
-}
-
-export function erroApagarSelecao(mensagem) {
-  $('apagar-selecao-erro').hidden = !mensagem;
-  $('apagar-selecao-erro').textContent = mensagem ?? '';
-  $('apagar-selecao-confirmar').textContent = mensagem ? 'Tentar de novo' : `Apagar ${quantasApagarSelecao} ${quantasApagarSelecao === 1 ? 'foto' : 'fotos'}`;
-}
-
-export function apagarSelecaoOcupada(ocupada) {
-  const confirmar = $('apagar-selecao-confirmar');
-  confirmar.disabled = ocupada;
-  $('apagar-selecao-cancelar').disabled = ocupada;
-  if (ocupada) confirmar.textContent = 'Apagando...';
-  else erroApagarSelecao($('apagar-selecao-erro').hidden ? null : $('apagar-selecao-erro').textContent);
 }
 
 export async function copiarTexto(promessa) {
@@ -2575,10 +2581,7 @@ export function ligarEventos(acoes) {
   });
   $('apagar-selecao-cancelar').addEventListener('click', fecharApagarSelecao);
   $('apagar-selecao').addEventListener('click', (evento) => {
-    if (evento.target === $('apagar-selecao') && !$('apagar-selecao-confirmar').disabled) fecharApagarSelecao();
-  });
-  $('apagar-selecao').addEventListener('cancel', (evento) => {
-    if ($('apagar-selecao-confirmar').disabled) evento.preventDefault();
+    if (evento.target === $('apagar-selecao')) fecharApagarSelecao();
   });
   document.addEventListener('keydown', (evento) => {
     if (evento.key === 'Escape' && !document.querySelector('dialog[open]')) acoes.sairDaSelecao();
@@ -2621,21 +2624,24 @@ export function ligarEventos(acoes) {
     evento.preventDefault();
     const botao = evento.submitter;
     botao.disabled = true;
+    botao.textContent = 'Terminando de guardar...';
     try {
-      const guardou = sairMesmoAssim || (await acoes.guardarAntesDeSair());
+      const problema = sairMesmoAssim ? null : await acoes.guardarAntesDeSair();
       if (!confirmarSair.open) return;
-      if (guardou) {
+      if (!problema) {
         confirmarSair.close('sair');
         acoes.sair();
         return;
       }
       sairMesmoAssim = true;
       $('confirmar-sair-guardado').hidden = true;
+      $('confirmar-sair-erro').textContent = problema;
       $('confirmar-sair-erro').hidden = false;
     } catch (erro) {
       console.error(erro);
     } finally {
       botao.disabled = false;
+      botao.textContent = 'Sair e apagar o token';
     }
   });
   $('erro-recarregar').addEventListener('click', acoes.recarregar);

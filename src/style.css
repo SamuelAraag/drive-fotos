@@ -1448,6 +1448,12 @@ body.modo-selecao .dia__selecao {
   }
 }
 
+.grade__quadro--saindo {
+  position: fixed;
+  z-index: 1;
+  pointer-events: none;
+}
+
 .grade__botao {
   position: relative;
   display: block;

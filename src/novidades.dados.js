@@ -5,7 +5,9 @@ export const NOVIDADES = [
     titulo: 'Apagar foto sem esperar',
     mudancas: [
       'Ao apagar uma foto aberta, ela sai da tela na hora e a próxima aparece.',
-      'O app termina de apagar enquanto você continua. Se não conseguir, a foto volta para a lista e um aviso aparece.',
+      'As fotos selecionadas também somem na hora, e a seleção termina.',
+      'O app termina de apagar enquanto você continua. Se não conseguir, as fotos voltam para a lista e um aviso aparece.',
+      'Ao sair, o app termina de apagar as fotos antes de esquecer o token.',
     ],
   },
   {
