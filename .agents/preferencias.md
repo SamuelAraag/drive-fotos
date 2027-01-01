@@ -22,3 +22,10 @@ Convenções do Drive Fotos. Valem para qualquer pessoa ou agente que mexa no c�
 ## Idioma
 
 * Nomes de funções, variáveis e arquivos em português do Brasil, como no resto do código.
+
+## Memória no celular
+
+* Página muito alta pode fechar sozinha no iPhone e em outros celulares, mesmo funcionando no
+  computador. Antes de criar ou mudar lista longa, animação, rolagem ou carregamento de fotos,
+  ler `docs/memoria-no-celular.md`.
+* Mudança desse tipo só está pronta depois de testada num celular de verdade.

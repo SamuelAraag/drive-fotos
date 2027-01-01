@@ -130,7 +130,8 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
    recebeu. A análise de rostos baixa os próprios arquivos em `src/trabalhador-de-rostos.js`.
 3. O que fica no aparelho está em `src/armazem.js` e, no caso dos rostos, em `src/rostos-guardados.js`.
 4. Cores, botões e movimento estão em `src/style.css`, com as regras em `docs/design-system/README.md`.
-5. `docs/planos/` guarda o histórico e as decisões. Confira no código antes de tratar um item como pendente.
+5. `docs/memoria-no-celular.md` explica por que uma lista longa pode fechar o app no celular e o que evitar.
+6. `docs/planos/` guarda o histórico e as decisões. Confira no código antes de tratar um item como pendente.
 
 ### Análise de rostos
 
