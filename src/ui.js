@@ -579,7 +579,10 @@ function novoQuadro(foto) {
   quadro.append(botao, favoritar);
   marcarFavoritaNoQuadro(quadro, foto, ehFavoritaNaGrade(foto));
   if (foto.id === destaqueId) marcarDestaque(quadro, false);
-  if (foto.id === foraDaGrade) quadro.style.visibility = 'hidden';
+  if (foto.id === foraDaGrade) {
+    quadro.style.visibility = 'hidden';
+    quadroEscondido = quadro;
+  }
   if (foto.miniatura) {
     baixarDoQuadro.set(quadro, { foto, baixar: baixarAtual });
     observador.observe(quadro);
@@ -993,6 +996,7 @@ let prontaNoVisor = null;
 let proporcaoNoVisor = null;
 let ficha = null;
 let foraDaGrade = null;
+let quadroEscondido = null;
 let camadaDoAmbiente = 0;
 let fechando = false;
 const analises = new Map();
@@ -1193,14 +1197,15 @@ const quadroDoVisor = (id) => {
 
 function tirarDaGrade(id) {
   devolverParaAGrade();
-  const quadro = quadroDoVisor(id);
-  if (quadro) quadro.style.visibility = 'hidden';
+  quadroEscondido = quadroDoVisor(id);
+  if (quadroEscondido) quadroEscondido.style.visibility = 'hidden';
   foraDaGrade = id;
 }
 
 function devolverParaAGrade() {
-  const quadro = foraDaGrade == null ? null : quadroDoVisor(foraDaGrade);
-  if (quadro) quadro.style.visibility = '';
+  const quadros = foraDaGrade == null ? [] : [quadroEscondido, quadroDe(foraDaGrade), quadroDoVisor(foraDaGrade)];
+  for (const quadro of quadros) if (quadro) quadro.style.visibility = '';
+  quadroEscondido = null;
   foraDaGrade = null;
 }
 
@@ -1971,9 +1976,52 @@ function resumoDaFila(itens, { enviando, pausadaAte }) {
 const TITULO_DA_ZONA = $('zona-titulo').textContent;
 const ehMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const DETALHE_DA_ZONA = temTeclado
-  ? `Clique para escolher, arraste ou cole com ${ehMac ? 'Cmd' : 'Ctrl'}+V`
+  ? 'Clique para escolher, arraste ou cole'
   : $('zona-detalhe').textContent;
 $('zona-detalhe').textContent = DETALHE_DA_ZONA;
+
+const ehWindows = /Win/.test(navigator.platform);
+const JANELA = 'M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z';
+const COMANDO = 'M15 6v12a3 3 0 1 0 3-3H6a3 3 0 1 0 3 3V6a3 3 0 1 0-3 3h12a3 3 0 1 0-3-3';
+
+function simboloDaTecla(desenho, { cheio = false } = {}) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', cheio ? 'tecla__simbolo tecla__simbolo--cheio' : 'tecla__simbolo');
+  svg.setAttribute('viewBox', '0 0 24 24');
+  const caminho = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  caminho.setAttribute('d', desenho);
+  svg.append(caminho);
+  return svg;
+}
+
+function mostrarTeclasDeColar(visiveis) {
+  const teclas = $('zona-teclas');
+  if (teclas.hidden === !visiveis) return;
+  teclas.hidden = !visiveis;
+  if (visiveis && podeAnimar()) animar(teclas, [{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
+}
+
+function ligarTeclasDeColar() {
+  if (!temTeclado) return;
+  const modificadora = $('zona-tecla-modificadora');
+  $('zona-teclas-nome').textContent = ehMac ? 'com Command V' : 'com Ctrl V';
+  if (ehMac) modificadora.append(simboloDaTecla(COMANDO));
+  else if (ehWindows) modificadora.append(simboloDaTecla(JANELA, { cheio: true }));
+  modificadora.append(el('span', null, ehMac ? 'command' : 'ctrl'));
+  $('zona').classList.add('zona--com-teclas');
+  mostrarTeclasDeColar(true);
+  const apertar = (evento) => {
+    const segurando = evento.type === 'keydown';
+    const comModificadora = ehMac ? evento.metaKey : evento.ctrlKey;
+    modificadora.classList.toggle('tecla--apertada', segurando && comModificadora);
+    $('zona-tecla-v').classList.toggle('tecla--apertada', segurando && comModificadora && evento.key.toLowerCase() === 'v');
+  };
+  addEventListener('keydown', apertar);
+  addEventListener('keyup', apertar);
+  addEventListener('blur', apertar);
+}
+
+ligarTeclasDeColar();
 
 let posicaoNaFila = '';
 
@@ -2014,6 +2062,7 @@ export function renderFila(itens, situacao) {
       : conferindo
         ? 'Vendo se alguma já está guardada...'
         : DETALHE_DA_ZONA;
+  if (temTeclado) mostrarTeclasDeColar(!ocupada && !gravando && !conferindo);
   $('zona-barra').hidden = !atual;
   if (atual) {
     $('zona-barra').setAttribute('aria-label', `Envio de ${atual.nome}`);

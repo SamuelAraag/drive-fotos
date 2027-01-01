@@ -364,8 +364,13 @@ function abrirFotoDoEndereco({ ultimaChance = false } = {}) {
   const retomando = abre && Boolean(history.state?.visor);
   if (!retomando) history.replaceState(null, '', enderecoDaFoto(null));
   if (!abre) return;
-  if (pessoas.naRota()) pessoas.abrir().then(() => abrirFoto(id, { retomando }));
-  else abrirFoto(id, { lista, retomando });
+  if (pessoas.naRota()) {
+    pessoas.abrir().then(() => {
+      const saiu = new URLSearchParams(location.search).get('foto') !== id || !history.state?.visor;
+      if (!pessoas.naRota() || (retomando && saiu)) return;
+      abrirFoto(id, { retomando });
+    }).catch((erro) => console.error(erro));
+  } else abrirFoto(id, { lista, retomando });
 }
 
 function abrirFoto(id, { lista = null, retomando = false } = {}) {
@@ -1118,8 +1123,9 @@ function renderFila() {
 }
 
 async function lerFotos() {
+  const saindo = new Set(apagando);
   arvoreLida = await github.lerArvore();
-  const lista = montarFotos(arvoreLida).filter((item) => !apagando.has(item.id));
+  const lista = montarFotos(arvoreLida).filter((item) => !saindo.has(item.id) && !apagando.has(item.id));
   lerFavoritas();
   lerGiros();
   conferidoEm = Date.now();
@@ -1146,6 +1152,18 @@ function conexaoCaiu() {
   tentarConexaoEm = setTimeout(retomarConexao, TENTAR_CONEXAO_DE_NOVO_MS);
 }
 
+function anotarFalhaDeLeitura(erro) {
+  if (erro.tipo === 'rede') {
+    conexaoCaiu();
+    return;
+  }
+  const estavaSemConexao = semConexao;
+  clearTimeout(tentarConexaoEm);
+  semConexao = false;
+  if (erro.tipo === 'token') ui.erroAoAtualizar(null);
+  else if (estavaSemConexao || erro.tipo === 'cortada') ui.erroAoAtualizar(mensagemDe(erro, 'Não deu para atualizar. Tente de novo em instantes.'));
+}
+
 function conexaoVoltou() {
   clearTimeout(tentarConexaoEm);
   if (semConexao) ui.erroAoAtualizar(null);
@@ -1158,7 +1176,7 @@ async function retomarConexao() {
   if (!semConexao || !github.lerToken()) return;
   try {
     if (!fotos) {
-      await carregar();
+      await carregar({ quieto: true });
       return;
     }
     conferidoEm = 0;
@@ -1174,8 +1192,11 @@ async function retomarConexao() {
 }
 
 let carregamento = null;
+let carregandoQuieto = false;
 
-function carregar() {
+function carregar({ quieto = false } = {}) {
+  carregandoQuieto = quieto;
+  if (carregamento && !quieto && !fotos) ui.mostrarTela('carregando');
   carregamento ??= carregarLista().finally(() => {
     carregamento = null;
   });
@@ -1188,7 +1209,7 @@ async function carregarLista() {
     fotos = guardadas;
     aplicarRota();
     abrirFotoDoEndereco();
-  } else {
+  } else if (!carregandoQuieto) {
     ui.mostrarTela('carregando');
   }
   try {
@@ -1206,7 +1227,8 @@ async function carregarLista() {
     else aplicarRota();
     abrirFotoDoEndereco({ ultimaChance: true });
   } catch (erro) {
-    if (erro.tipo === 'rede') conexaoCaiu();
+    if (!github.lerToken()) return;
+    anotarFalhaDeLeitura(erro);
     if (erro.tipo === 'token') {
       github.apagarToken();
       ui.abrirLogin(erro.message);
@@ -1214,10 +1236,10 @@ async function carregarLista() {
     }
 
     if (guardadas) {
-      if (erro.tipo === 'cortada') ui.erroAoAtualizar(erro.message);
       abrirFotoDoEndereco({ ultimaChance: true });
       return;
     }
+    if (carregandoQuieto && erro.tipo === 'rede') return;
     ui.renderErro(erro.message);
     ui.mostrarTela('erro');
     ui.focarTela('erro');
@@ -1257,13 +1279,12 @@ async function conferir() {
     await relerLista();
     conexaoVoltou();
   } catch (erro) {
-    if (erro.tipo === 'rede') conexaoCaiu();
+    if (!github.lerToken()) return;
+    anotarFalhaDeLeitura(erro);
     if (erro.tipo === 'token') {
       ui.fecharVisor();
       github.apagarToken();
       ui.abrirLogin(erro.message);
-    } else if (erro.tipo === 'cortada') {
-      ui.erroAoAtualizar(erro.message);
     }
   } finally {
     conferindo = false;
@@ -1284,17 +1305,23 @@ async function atualizarAgora() {
   ui.erroAoAtualizar(null);
   try {
     while (conferindo) await dormir(300);
-    for (let leitura = 0; leitura < LEITURAS_AO_ATUALIZAR; leitura++) {
+    let conferida = false;
+    for (let leitura = 0; leitura < LEITURAS_AO_ATUALIZAR && !conferida; leitura++) {
       const antes = fotos;
-      if ((await relerLista()) || fotos === antes) break;
+      conferida = (await relerLista()) || fotos === antes;
+      if (!fotos || !github.lerToken()) return;
     }
     conexaoVoltou();
+    if (!conferida) {
+      ui.erroAoAtualizar('A lista mudou enquanto o app lia. Tente de novo em instantes.');
+      return;
+    }
     const hora = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
     ui.mostrarSincronia(`Atualizado às ${hora}`);
   } catch (erro) {
-    if (tokenVenceu(erro)) return;
-    if (erro.tipo === 'rede') conexaoCaiu();
-    else ui.erroAoAtualizar(`Não deu para atualizar. ${mensagemDe(erro, 'Tente de novo em instantes.')}`);
+    if (!github.lerToken() || tokenVenceu(erro)) return;
+    anotarFalhaDeLeitura(erro);
+    if (erro.tipo !== 'rede') ui.erroAoAtualizar(`Não deu para atualizar. ${mensagemDe(erro, 'Tente de novo em instantes.')}`);
   } finally {
     atualizandoAgora = false;
     ui.atualizarOcupado(false);
@@ -1681,6 +1708,7 @@ function registrarLote(lote) {
 async function fecharLote(lote) {
   if (lote.length === 0) return true;
   renderFila();
+  await carregarIndice();
   const noIndice = indiceNoCommit({
     entram: lote.map((item) => [caminhoDoRegistro(item), indices.entradaDe(item.pronta.registro, item.pronta.nova.registro)]),
   });

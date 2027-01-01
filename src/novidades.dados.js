@@ -13,6 +13,7 @@ export const NOVIDADES = [
       'O botão Fechar aparece assim que a foto abre, mesmo com a imagem ainda baixando.',
       'O botão Atualizar funciona durante um envio.',
       'Se várias fotos não subirem, toque em Tentar todas para reenviar de uma vez.',
+      'No computador, a área de envio mostra o desenho das teclas de colar. Elas reagem quando você aperta.',
       'Recarregar a página com uma foto aberta não exige mais voltar duas vezes.',
     ],
   },
