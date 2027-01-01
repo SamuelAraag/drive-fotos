@@ -121,7 +121,7 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
 | `indices/<ano>.json` | Registros do ano reunidos, para abrir rápido | `src/indice.js` |
 | `favoritas.json` | Fotos favoritas | `src/app.js` |
 | `giros.json` | Quantos graus cada foto foi girada, à mão ou pelo app (`sozinha`). O arquivo original não muda | `src/giros.js` |
-| `pessoas/` | Pessoas, rostos, assinaturas, respostas, papéis de parede e fotos para reler | `src/pessoas-arquivos.js` |
+| `pessoas/` | Pessoas, rostos, assinaturas, respostas, respostas já aplicadas, papéis de parede e fotos para reler | `src/pessoas-arquivos.js` |
 
 ### Até onde olhar
 
@@ -155,6 +155,15 @@ A análise tem duas etapas, e essa divisão vem antes de qualquer recurso novo.
 7. Se o app fechar ou a rede cair, a análise retoma sozinha em Pessoas, na etapa e na foto em que parou.
    Se a pessoa pausar, ela só volta pelo botão "Continuar análise".
 8. A escolha do que vai para a segunda está em `motivoDaSegunda`, em `src/analise-de-rostos.js`.
+
+### Como uma resposta vale em todos os aparelhos
+
+1. Cada resposta de "É a mesma pessoa?" fica em `pessoas/respostas.json` e é aplicada uma vez só.
+2. As que já foram aplicadas ficam em `pessoas/respostas-aplicadas.json`, gravado junto com `pessoas/pessoas.json`.
+   Assim, um aparelho novo não junta de novo pessoas que foram separadas depois da resposta.
+3. Uma resposta que veio de outro aparelho só é aplicada depois de ler essa lista.
+4. Se a lista ainda não existe, o app a cria e conta como aplicadas todas as respostas do repositório, porque
+   `pessoas.json` já reflete essas respostas.
 
 ### O que o app ainda não faz
 
@@ -191,7 +200,7 @@ src/troca-de-duvida.js        efeito de juntar e trocar os rostos da pergunta
 src/deslize-de-duvida.js      responder às perguntas de rosto deslizando
 src/convite-de-pessoas.js      quando a folha aparece
 src/arquivo-do-repositorio.js  guarda pequenas escolhas em um arquivo do repositório de dados
-src/respostas.js               respostas, em pessoas/respostas.json
+src/respostas.js               respostas, em pessoas/respostas.json. As já aplicadas ficam em pessoas/respostas-aplicadas.json
 src/papeis-de-parede.js        papéis de parede, em pessoas/papeis-de-parede.json
 src/fotos-para-reler.js        fotos para a segunda análise e as que falharam, em pessoas/fotos-para-reler.json
 src/analise-do-backup.js       análise das fotos novas na página Backup

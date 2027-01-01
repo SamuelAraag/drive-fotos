@@ -2,6 +2,7 @@ import { sobreposicao, mesmoLugar, mesmoRosto } from './pessoas.js';
 
 export const PASTA = 'pessoas/';
 export const ARQUIVO_DAS_PESSOAS = `${PASTA}pessoas.json`;
+export const ARQUIVO_DAS_APLICADAS = `${PASTA}respostas-aplicadas.json`;
 export const ARQUIVO_DO_ANO = /^pessoas\/rostos\/(\d{4})\.json$/;
 export const ASSINATURAS_DO_ANO = /^pessoas\/assinaturas\/(\d{4})\.json$/;
 const ID_DO_ROSTO = /[0-9a-f]{12}-\d+/g;
@@ -111,6 +112,17 @@ export function montarLeituras({ leituras, fotos }) {
 }
 
 export const montarAnalise = (dados) => [...montarLeituras(dados), ...montarAssinaturas(dados)];
+
+export function montarAplicadas(aplicadas) {
+  const emOrdem = Object.entries(aplicadas).sort(([a], [b]) => (a < b ? -1 : 1));
+  return { caminho: ARQUIVO_DAS_APLICADAS, texto: emTexto({ versao: VERSAO, respostas: Object.fromEntries(emOrdem) }) };
+}
+
+export function juntarAplicadas(minhas, doRepositorio) {
+  const juntas = { ...minhas };
+  for (const [chave, em] of Object.entries(doRepositorio)) if (!(juntas[chave] >= em)) juntas[chave] = em;
+  return juntas;
+}
 
 export function montarArquivos({ leituras, estado, fotos }) {
   const pessoas = [...estado.pessoas].sort((a, b) => (a.id < b.id ? -1 : 1));
@@ -256,7 +268,7 @@ async function baixarAnos(anos, lerDados, nomeadas, aoAndar) {
   await Promise.all(Array.from({ length: ANOS_AO_MESMO_TEMPO }, baixar));
 }
 
-export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, assinaturasLidas, pessoasLidas, baixados = new Map(), aoAndar = () => {} }) {
+export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, assinaturasLidas, pessoasLidas, aplicadasLidas, baixados = new Map(), aoAndar = () => {} }) {
   const lerDados = (sha) => {
     if (!baixados.has(sha)) {
       const leitura = lerTexto(sha).then((texto) => JSON.parse(texto));
@@ -269,6 +281,8 @@ export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, ass
   const mudaram = (arquivoDasPessoas?.sha ?? null) !== pessoasLidas;
   const dadosDasPessoas = mudaram && arquivoDasPessoas ? await lerDados(arquivoDasPessoas.sha) : null;
   await baixarAnos(anosPorLer(arvore, { anosLidos, assinaturasLidas }), lerDados, dadosDasPessoas?.pessoas.filter(({ nome }) => nome).length ?? 0, aoAndar);
+  const marcaDasAplicadas = arvore.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_APLICADAS)?.sha ?? null;
+  const aplicadas = marcaDasAplicadas && marcaDasAplicadas !== aplicadasLidas ? ((await lerDados(marcaDasAplicadas)).respostas ?? {}) : null;
   const leituras = [];
   const novosIds = new Map();
   const anos = {};
@@ -290,5 +304,5 @@ export async function lerArquivos(arvore, lerTexto, { conhecidas, anosLidos, ass
   const porSha = new Map(leituras.map((leitura) => [leitura.sha, leitura]));
   const assinaturas = await lerAssinaturas(arvore, lerDados, { conhecidas, leituras: porSha, anosLidos, assinaturasLidas });
   const estado = dadosDasPessoas ? lerPessoas(dadosDasPessoas) : null;
-  return { leituras: [...porSha.values()], novosIds, anos, assinaturas, estado, pessoas: arquivoDasPessoas?.sha ?? null };
+  return { leituras: [...porSha.values()], novosIds, anos, assinaturas, estado, pessoas: arquivoDasPessoas?.sha ?? null, aplicadas, marcaDasAplicadas };
 }

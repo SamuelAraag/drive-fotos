@@ -1,4 +1,4 @@
-import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, arredondarMedidas, lerArquivos, mesmoNaFoto, montarAnalise, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds } from './pessoas-arquivos.js';
+import { ARQUIVO_DAS_APLICADAS, ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, arredondarMedidas, juntarAplicadas, lerArquivos, mesmoNaFoto, montarAnalise, montarAplicadas, montarArquivos, montarLeitura, passeDe, fotoDoRosto, textoParaVetor, trocarIds } from './pessoas-arquivos.js';
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import { giroDe } from './giros.js';
@@ -36,7 +36,7 @@ let aoTrocarRostos = () => {};
 let vez = 0;
 
 function registroVazio() {
-  return { estado: logica.estadoVazio(), pendentes: [], pessoasLidas: null, anosLidos: {}, assinaturasLidas: {}, sujo: false, respostasAplicadas: {} };
+  return { estado: logica.estadoVazio(), pendentes: [], pessoasLidas: null, anosLidos: {}, assinaturasLidas: {}, sujo: false, respostasAplicadas: {}, aplicadasLidas: null, aplicadasConferidas: false };
 }
 
 export function ligar(dependencias) {
@@ -240,13 +240,13 @@ export const subirAnalise = () =>
 
 async function puxar(arvore, minha = vez, aoAndar) {
   if (estaAtrasada(arvore)) return false;
-  const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, assinaturasLidas: registro.assinaturasLidas, pessoasLidas: registro.pessoasLidas, baixados, aoAndar });
+  const lido = await lerArquivos(arvore, deps.lerTexto, { conhecidas: leituras, anosLidos: registro.anosLidos, assinaturasLidas: registro.assinaturasLidas, pessoasLidas: registro.pessoasLidas, aplicadasLidas: registro.aplicadasLidas, baixados, aoAndar });
   if (minha !== vez) return false;
   baixados = new Map();
   if (lido.leituras.length > 0) {
     if (lido.novosIds.size > 0) {
       const trocados = [...lido.novosIds.keys(), ...lido.novosIds.values()];
-      registro = trocarIds(registro, lido.novosIds);
+      registro = { ...trocarIds(registro, lido.novosIds), respostasAplicadas: registro.respostasAplicadas };
       anteriores = [];
       await guardados.tirar(lido.leituras.map(({ sha }) => ({ sha, rostos: trocados.filter((id) => fotoDoRosto(id) === sha.slice(0, 12)).map((id) => ({ id })) })));
       aoTrocarRostos(trocados);
@@ -257,6 +257,11 @@ async function puxar(arvore, minha = vez, aoAndar) {
   }
   registro.anosLidos = lido.anos;
   registro.assinaturasLidas = lido.assinaturas.lidas;
+  if (lido.aplicadas) {
+    registro.respostasAplicadas = juntarAplicadas(registro.respostasAplicadas, lido.aplicadas);
+    registro.aplicadasLidas = lido.marcaDasAplicadas;
+    registro.aplicadasConferidas = true;
+  }
   if (lido.estado) {
     const marcados = registro.estado.marcados ?? {};
     for (const [id, marca] of Object.entries(lido.estado.marcados)) marca.vetor ??= marcados[id]?.vetor ?? null;
@@ -267,7 +272,10 @@ async function puxar(arvore, minha = vez, aoAndar) {
     for (const mudanca of registro.pendentes) aplicar(mudanca);
   }
   const assinouMarcados = assinarMarcados(lido.assinaturas.marcados);
-  if (!lido.estado && lido.leituras.length === 0 && !assinouMarcados) return false;
+  if (!lido.estado && lido.leituras.length === 0 && !assinouMarcados) {
+    if (lido.aplicadas) await guardar();
+    return false;
+  }
   juntarRostosNovos();
   await guardar();
   return true;
@@ -291,6 +299,7 @@ function tirarRelidasOrfas(arvore) {
 async function sincronizarAgora(aoAndar) {
   const minha = vez;
   const arvore = await deps.lerArvore();
+  const emDia = !estaAtrasada(arvore);
   const mudou = await puxar(arvore, minha, aoAndar);
   await respostas.puxar(arvore);
   const trocouPapel = await papeis.puxar(arvore).catch((erro) => {
@@ -304,7 +313,8 @@ async function sincronizarAgora(aoAndar) {
   if (minha !== vez) return false;
   const tirouPapel = tirarPapeisOrfaos(arvore);
   tirarRelidasOrfas(arvore);
-  const aplicadas = await aplicarRespostas();
+  if (emDia) await comecarAplicadas();
+  const aplicadas = await aplicarRespostas({ doRepositorio: emDia });
   if (await temAnaliseParaSubir(arvore)) {
     if (minha !== vez) return false;
     registro.sujo = true;
@@ -478,10 +488,20 @@ export async function responder(a, b, resposta, junto = []) {
   if (anteriores.length > 0) anteriores.at(-1).respostas = [chave];
 }
 
-export async function aplicarRespostas() {
+async function comecarAplicadas() {
+  if (registro.aplicadasConferidas) return;
+  const jaContam = [...respostas.todas()].filter(([chave]) => !respostas.temPendente(chave));
+  registro.respostasAplicadas = juntarAplicadas(registro.respostasAplicadas, Object.fromEntries(jaContam.map(([chave, { em }]) => [chave, em])));
+  registro.aplicadasConferidas = true;
+  if (jaContam.length > 0) registro.sujo = true;
+  await guardar();
+}
+
+export async function aplicarRespostas({ doRepositorio = false } = {}) {
   const novas = [];
   for (const [chave, { resposta, em }] of respostas.todas()) {
-    if (registro.respostasAplicadas[chave] === em || !TIPO_DA_RESPOSTA[resposta]) continue;
+    if (registro.respostasAplicadas[chave] >= em || !TIPO_DA_RESPOSTA[resposta]) continue;
+    if (!doRepositorio && !respostas.temPendente(chave)) continue;
     const [rostoA, rostoB] = chave.split(' ');
     const [a, b] = [donoDoRosto(rostoA), donoDoRosto(rostoB)];
     if (!a || !b) continue;
@@ -602,7 +622,9 @@ async function gravarAgora() {
   logica.tirarRostos(copia, (id) => !existem.has(fotoDoRosto(id)), porId);
   registro.sujo = false;
   const shas = new Map(arvore.map((arquivo) => [arquivo.caminho, arquivo.sha]));
-  const prontos = await Promise.all(montarArquivos({ leituras, estado: copia, fotos: doRepositorio }).map(async (arquivo) => ({ ...arquivo, sha: await shaDoGit(arquivo.texto) })));
+  const arquivos = montarArquivos({ leituras, estado: copia, fotos: doRepositorio });
+  if (registro.aplicadasConferidas) arquivos.push(montarAplicadas(registro.respostasAplicadas));
+  const prontos = await Promise.all(arquivos.map(async (arquivo) => ({ ...arquivo, sha: await shaDoGit(arquivo.texto) })));
   const atuais = new Set(prontos.map((arquivo) => arquivo.caminho));
   const mudaram = prontos.filter((arquivo) => shas.get(arquivo.caminho) !== arquivo.sha);
   const somem = [...shas.keys()].filter((caminho) => (ARQUIVO_DO_ANO.test(caminho) || ASSINATURAS_DO_ANO.test(caminho)) && !atuais.has(caminho));
@@ -618,6 +640,7 @@ async function gravarAgora() {
     const [, daAssinatura] = ASSINATURAS_DO_ANO.exec(caminho) ?? [];
     if (daLeitura) registro.anosLidos[daLeitura] = sha;
     if (daAssinatura) registro.assinaturasLidas[daAssinatura] = sha;
+    if (caminho === ARQUIVO_DAS_APLICADAS) registro.aplicadasLidas = sha;
   }
   registro.pessoasLidas = prontos.find((arquivo) => arquivo.caminho === ARQUIVO_DAS_PESSOAS).sha;
   registro.pendentes.splice(0, enviadas);
