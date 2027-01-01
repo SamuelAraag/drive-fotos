@@ -1,6 +1,7 @@
 import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
 import { abrirAjuda, agendarTutorial, avisarTutorial, ehMac, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
+import { arrumarFilhos, criarJanela } from './janela-da-grade.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
 import { giroDe, marcarGiro } from './giros.js';
 import { abrirImagem, marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
@@ -174,6 +175,9 @@ function dataDoDia(dia) {
   return new Date(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8)));
 }
 
+const DIA_DESTE_ANO = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' });
+const DIA_COM_ANO = new Intl.DateTimeFormat('pt-BR', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+
 function tituloDoDia(dia) {
   const data = dataDoDia(dia);
   const hoje = new Date();
@@ -182,9 +186,7 @@ function tituloDoDia(dia) {
   if (distancia === 0) return 'Hoje';
   if (distancia === 1) return 'Ontem';
 
-  const formato = { weekday: 'short', day: 'numeric', month: 'short' };
-  if (data.getFullYear() !== hoje.getFullYear()) formato.year = 'numeric';
-  const texto = data.toLocaleDateString('pt-BR', formato);
+  const texto = (data.getFullYear() === hoje.getFullYear() ? DIA_DESTE_ANO : DIA_COM_ANO).format(data);
   return texto.charAt(0).toUpperCase() + texto.slice(1);
 }
 
@@ -290,8 +292,8 @@ let baixarAtual = null;
 const quadroDe = (id) => {
   const seletor = `[data-id="${id}"]`;
   const quadro = $('grade').querySelector(seletor);
-  if (quadro || !fotosPorId.has(id) || gruposPorDesenhar.length === 0) return quadro;
-  desenharAte(id);
+  if (!fotosPorId.has(id)) return quadro;
+  janela.usarDia(fotosPorId.get(id).dia);
   return $('grade').querySelector(seletor);
 };
 const podeAnimar = () => !semMovimento.matches && !document.hidden;
@@ -445,6 +447,8 @@ async function rolarAte(id) {
     parado = topo === ultimo ? parado + 1 : 0;
     ultimo = topo;
   }
+  const quadro = quadroDe(id);
+  if (quadro && !estaNaTela(quadro)) quadro.scrollIntoView({ block: 'center', behavior: 'instant' });
 }
 
 function renderAtalho() {
@@ -535,24 +539,7 @@ function marcarFavoritaNoQuadro(quadro, foto, favorita) {
   quadro.querySelector('.grade__botao').setAttribute('aria-label', `${descricaoDaFoto(foto)}${favorita ? ', favorita' : ''}`);
 }
 
-const PRIMEIRA_LEVA = 150;
-const LEVA = 300;
-
-let gruposPorDesenhar = [];
-let desenhadas = 0;
-let alcance = PRIMEIRA_LEVA;
 let selecaoNaGrade = { ativa: false, ids: new Set() };
-let fimDaGrade = null;
-
-function arrumarFilhos(pai, filhos) {
-  const ficam = new Set(filhos);
-  for (const no of [...pai.children]) if (!ficam.has(no)) no.remove();
-  let atual = pai.firstElementChild;
-  for (const no of filhos) {
-    if (no === atual) atual = atual.nextElementSibling;
-    else pai.insertBefore(no, atual);
-  }
-}
 
 function novaSecao(grupo) {
   const secao = el('section', 'dia');
@@ -639,71 +626,37 @@ function desenharGrupo(grupo, { secoes = new Map(), quadros = new Map() } = {}) 
   return secao;
 }
 
-function desenharSecoes(quantas, aproveitar) {
-  const secoes = [];
-  let nestaLeva = 0;
-  while (gruposPorDesenhar.length > 0 && nestaLeva < quantas) {
-    const grupo = gruposPorDesenhar.shift();
-    secoes.push(desenharGrupo(grupo, aproveitar));
-    nestaLeva += grupo.fotos.length;
+function soltarQuadros(quadros) {
+  const saem = new Set(quadros);
+  for (const quadro of quadros) {
+    observador?.unobserve(quadro);
+    const pedido = baixarDoQuadro.get(quadro);
+    if (pedido?.carregada) pedido.baixar.soltar?.(pedido.foto.miniatura);
+    else if (pedido?.pedida) pedido.baixar.cancelar?.(pedido.foto.miniatura);
   }
-  desenhadas += nestaLeva;
-  alcance = Math.max(alcance, desenhadas);
-  return secoes;
+  quadrosComMiniatura = quadrosComMiniatura.filter((quadro) => !saem.has(quadro));
 }
 
+const janela = criarJanela({
+  grade: $('grade'),
+  desenharGrupo,
+  soltarQuadros,
+  tituloDoDia,
+  emUso: (no) => no.contains(document.activeElement) || (quadroEscondido !== null && no.contains(quadroEscondido)),
+  aoMudar: garantirParadaNaGrade,
+});
+
 function redesenharGrade(grupos) {
-  const grade = $('grade');
-  const quadros = new Map([...grade.querySelectorAll('.grade__quadro')].map((quadro) => [quadro.dataset.id, quadro]));
-  const secoes = new Map([...grade.children].map((secao) => [secao.querySelector('.dia__cabeca')?.dataset.dia, secao]));
-  desenhadas = 0;
-  gruposPorDesenhar = [...grupos];
-  arrumarFilhos(grade, desenharSecoes(alcance, { secoes, quadros }));
-  for (const quadro of quadros.values()) {
+  const quadros = [...$('grade').querySelectorAll('.grade__quadro')];
+  janela.redesenhar(grupos);
+  for (const quadro of quadros) {
     if (quadro.isConnected) continue;
     observador.unobserve(quadro);
     const pedido = baixarDoQuadro.get(quadro);
     if (pedido?.pedida && !pedido.carregada) pedido.baixar.cancelar?.(pedido.foto.miniatura);
   }
   quadrosComMiniatura = quadrosComMiniatura.filter((quadro) => quadro.isConnected);
-  vigiarFimDaGrade();
   garantirParadaNaGrade();
-}
-
-function desenharLeva(quantas) {
-  $('grade').append(...desenharSecoes(quantas));
-  vigiarFimDaGrade();
-  garantirParadaNaGrade();
-}
-
-function desenharMais() {
-  if (gruposPorDesenhar.length === 0) return false;
-  desenharLeva(LEVA);
-  return true;
-}
-
-function desenharTudo() {
-  if (gruposPorDesenhar.length > 0) desenharLeva(Infinity);
-}
-
-function desenharAte(id) {
-  const posicao = gruposPorDesenhar.findIndex((grupo) => grupo.fotos.some((foto) => foto.id === id));
-  if (posicao < 0) return;
-  desenharLeva(gruposPorDesenhar.slice(0, posicao + 1).reduce((soma, grupo) => soma + grupo.fotos.length, 0));
-}
-
-function vigiarFimDaGrade() {
-  fimDaGrade?.disconnect();
-  fimDaGrade = null;
-  const ultima = $('grade').lastElementChild;
-  if (gruposPorDesenhar.length === 0 || !ultima) return;
-  fimDaGrade = new IntersectionObserver(
-    (entradas) => {
-      if (entradas.some((entrada) => entrada.isIntersecting)) desenharLeva(LEVA);
-    },
-    { rootMargin: '0px 0px 1500px 0px' },
-  );
-  fimDaGrade.observe(ultima);
 }
 
 let entradasAdiadas = [];
@@ -862,13 +815,8 @@ export function marcarFavoritaNoVisor(favorita, { avisar = false } = {}) {
 export function limparPrincipal() {
   observador?.disconnect();
   observador = null;
-  fimDaGrade?.disconnect();
-  fimDaGrade = null;
-  gruposPorDesenhar = [];
   quadrosComMiniatura = [];
-  desenhadas = 0;
-  alcance = PRIMEIRA_LEVA;
-  $('grade').replaceChildren();
+  janela.limpar();
 }
 
 function mantendoOLugar(mudar) {
@@ -962,6 +910,7 @@ export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { a
 
   selecaoNaGrade = selecao;
   mantendoOLugar(() => redesenharGrade(grupos));
+  janela.ajustar();
   deslizarDe(posicoes);
   if (total > 0) agendarTutorial();
 }
@@ -973,8 +922,14 @@ export function atualizarSelecao(ativa, ids, total, todasFavoritas = false) {
     favoritar.disabled = ids.size === 0;
     $('favoritar-selecionadas-texto').textContent = todasFavoritas ? 'Tirar das favoritas' : 'Favoritar';
   }
-  document.body.classList.toggle('modo-selecao', ativa);
-  $('grade').classList.toggle('grade--selecao', ativa);
+  const mudouOModo = $('grade').classList.contains('grade--selecao') !== ativa;
+  const trocarModo = () => {
+    document.body.classList.toggle('modo-selecao', ativa);
+    $('grade').classList.toggle('grade--selecao', ativa);
+    if (mudouOModo) janela.remedir();
+  };
+  if (mudouOModo) mantendoOLugar(trocarModo);
+  else trocarModo();
   $('selecao-topo').hidden = total === 0 || ativa;
   $('barra-selecao').hidden = !ativa;
   $('zona').disabled = ativa;
@@ -2716,8 +2671,8 @@ function ligarIrAoInicio() {
 
 export function ligarEventos(acoes) {
   ligarAtalhos({
-    desenharMais,
-    desenharTudo,
+    usarEmVolta: janela.usarEmVolta,
+    usarPonta: janela.usarPonta,
     estaEmSelecao: acoes.estaEmSelecao,
     alternarFavorita: acoes.alternarFavorita,
     podeEnviar: acoes.podeEnviar,

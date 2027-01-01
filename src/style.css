@@ -1830,6 +1830,15 @@ body:has(#tela-carregando:not([hidden])) .rodape {
   gap: var(--e5) var(--e4);
 }
 
+.bloco {
+  display: flex;
+  flex: 0 0 100%;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: var(--e5) var(--e4);
+  min-width: 0;
+}
+
 .dia {
   display: flex;
   flex: 0 0 100%;
