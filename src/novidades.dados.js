@@ -5,6 +5,7 @@ export const NOVIDADES = [
     titulo: 'Fotos mais recentes primeiro em Pessoas',
     mudancas: [
       'Na página de uma pessoa, as fotos vão da mais recente para a mais antiga, como na tela Fotos. As setas da foto aberta seguem a mesma ordem.',
+      'O título de cada ano mostra a idade entre parênteses, como "2026 (31 anos)".',
       'Ao trocar o rosto e em Separar rostos, os mais recentes também vêm primeiro.',
     ],
   },
