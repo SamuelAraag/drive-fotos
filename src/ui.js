@@ -2026,15 +2026,6 @@ function ligarTeclasDeColar() {
   desenharModificadora(modificadora);
   $('zona').classList.add('zona--com-teclas');
   mostrarTeclasDeColar(true);
-  const apertar = (evento) => {
-    const segurando = evento.type === 'keydown';
-    const comModificadora = ehMac ? evento.metaKey : evento.ctrlKey;
-    modificadora.classList.toggle('tecla--apertada', segurando && comModificadora);
-    $('zona-tecla-v').classList.toggle('tecla--apertada', segurando && comModificadora && evento.key.toLowerCase() === 'v');
-  };
-  addEventListener('keydown', apertar);
-  addEventListener('keyup', apertar);
-  addEventListener('blur', apertar);
 }
 
 ligarTeclasDeColar();
