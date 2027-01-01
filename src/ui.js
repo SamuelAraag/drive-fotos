@@ -1414,6 +1414,11 @@ export function passouParaAFoto(id, { sentido = sentidoDaPassagem } = {}) {
   animar($('visor-foto'), [{ opacity: 0.3, transform: `translateX(${desloca}px)` }, { opacity: 1, transform: 'none' }], { duration: desloca ? 260 : 200, easing: desloca ? SUAVE : 'ease' });
 }
 
+function deixarNaTela(quadro) {
+  const { top, bottom } = quadro.getBoundingClientRect();
+  quadro.scrollIntoView({ block: bottom <= 0 || top >= innerHeight ? 'center' : 'nearest', behavior: 'instant' });
+}
+
 async function fecharComEfeito() {
   const visor = $('visor');
   if (!visor.open || fechando) return;
@@ -1431,7 +1436,7 @@ async function fecharComEfeito() {
   const opacidade = (no) => getComputedStyle(no).opacity;
   const ambienteEm = opacidade(ambiente);
   caixa.style.transform = '';
-  quadro.scrollIntoView({ block: 'nearest' });
+  deixarNaTela(quadro);
   tirarDaGrade(noVisor);
   const partida = medirPartida(quadro);
   const saida = [
@@ -1524,7 +1529,7 @@ export function voltarParaAFoto(id) {
   const botao = quadroDoVisor(id)?.querySelector('.grade__botao, button');
   if (!botao) return;
   botao.focus({ preventScroll: true });
-  botao.scrollIntoView({ block: 'nearest' });
+  deixarNaTela(botao);
 }
 
 export async function mostrarOriginal(foto, url) {

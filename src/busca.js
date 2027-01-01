@@ -8,6 +8,7 @@ const PAGINAS_SUGERIDAS = 3;
 const PESSOAS_NA_LISTA = 6;
 const FOTOS_NA_LISTA = 5;
 const LETRAS_PARA_FOTO = 3;
+const EFEITO = Number(localStorage.getItem('drive-fotos.efeito-da-busca')) || 1;
 const larga = matchMedia('(min-width: 900px)');
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -36,6 +37,7 @@ let nomes = [];
 let situacaoDosNomes = 'lendo';
 let situacaoDasPessoas = 'lendo';
 let abertura = 0;
+let entrada = Promise.resolve();
 
 const aberta = () => $('busca').open && !fechando;
 
@@ -56,22 +58,14 @@ function criar(tag, classe, texto) {
   return elemento;
 }
 
-function animar(elemento, quadros, { duration = 260, easing = MACIA, delay = 0 } = {}) {
+function animar(elemento, quadros, { duration = 260, easing = MACIA, delay = 0, fill = 'backwards' } = {}) {
   if (semMovimento.matches) return Promise.resolve();
-  const animacao = elemento.animate(quadros, { duration, easing, delay, fill: 'backwards' });
+  const animacao = elemento.animate(quadros, { duration, easing, delay, fill });
   return Promise.race([animacao.finished.catch(() => {}), new Promise((pronto) => setTimeout(pronto, duration + delay + 40))]);
 }
 
 const limpar = (texto) => texto.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 const termoAtual = () => limpar($('busca-campo').value.trim().replace(/\s+/g, ' '));
-const contarFotos = (n) => `${n.toLocaleString('pt-BR')} ${n === 1 ? 'foto' : 'fotos'}`;
-
-function diaPorExtenso(dia) {
-  if (!dia) return '';
-  const data = new Date(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8)));
-  const mes = data.toLocaleDateString('pt-BR', { month: 'short' }).replace('.', '');
-  return `${data.getDate()} ${mes} ${data.getFullYear()}`;
-}
 
 function notaDoNome(item, termo) {
   item.limpo ??= limpar(item.nome);
@@ -103,7 +97,7 @@ function grupo(titulo, achadas, limite) {
 }
 
 function procurar(termo) {
-  const pessoas = deps.pessoas().map((pessoa) => ({ ...pessoa, tipo: 'pessoa', chave: `pessoa ${pessoa.id}`, detalhe: contarFotos(pessoa.quantas) }));
+  const pessoas = deps.pessoas().map((pessoa) => ({ ...pessoa, tipo: 'pessoa', chave: `pessoa ${pessoa.id}` }));
   if (!termo) {
     const semNota = (lista) => lista.map((item) => ({ item, nota: 0 }));
     return [
@@ -152,7 +146,8 @@ function opcaoDe(item, posicao, termo) {
   opcao.dataset.posicao = posicao;
   opcao.setAttribute('role', 'option');
   const textos = criar('span', 'busca__texto');
-  textos.append(nomeComDestaque(item.nome, termo), criar('span', 'busca__detalhe', item.detalhe));
+  textos.append(nomeComDestaque(item.nome, termo));
+  if (item.detalhe) textos.append(criar('span', 'busca__detalhe', item.detalhe));
   opcao.append(figuraDa(item), textos);
   return opcao;
 }
@@ -215,7 +210,10 @@ function preencher() {
 }
 
 function desenhar({ manter = false } = {}) {
+  const dialogo = $('busca');
   const lista = $('busca-lista');
+  const crescendo = larga.matches && dialogo.getAnimations().find((animacao) => !(animacao instanceof CSSTransition));
+  const noMeio = crescendo ? medidas(dialogo) : null;
   const antes = larga.matches ? lista.offsetHeight : 0;
   const rolagem = lista.scrollTop;
   const escolhida = manter ? achados[marcada]?.chave : null;
@@ -224,6 +222,11 @@ function desenhar({ manter = false } = {}) {
   marcar(mesma >= 0 ? mesma : termo && achados.length > 0 ? 0 : -1, { rolar: false });
   lista.scrollTop = manter ? rolagem : 0;
   for (const animacao of lista.getAnimations()) animacao.cancel();
+  if (crescendo) {
+    crescendo.cancel();
+    entrada = animar(dialogo, [noMeio, medidas(dialogo)], { duration: 300 });
+    return;
+  }
   const depois = lista.offsetHeight;
   if (antes > 0 && antes !== depois) {
     animar(lista, [{ height: `${antes}px`, overflow: 'hidden' }, { height: `${depois}px`, overflow: 'hidden' }], { duration: 240 });
@@ -238,6 +241,8 @@ async function prepararPessoas(minha) {
     return false;
   });
   if (minha !== abertura) return;
+  await entrada;
+  if (minha !== abertura) return;
   situacaoDasPessoas = conseguiu ? 'pronta' : 'falhou';
   if (aberta()) desenhar({ manter: true });
 }
@@ -251,21 +256,101 @@ async function prepararNomes(minha) {
   });
   if (minha !== abertura) return;
   situacaoDosNomes = lidos ? 'pronta' : 'falhou';
-  nomes = (lidos ?? []).map(({ foto, nome }) => ({ tipo: 'foto', chave: `foto ${foto.id}`, nome, foto, detalhe: diaPorExtenso(foto.dia) }));
+  nomes = (lidos ?? []).map(({ foto, nome }) => ({ tipo: 'foto', chave: `foto ${foto.id}`, nome, foto }));
   if (aberta() && termoAtual().length >= LETRAS_PARA_FOTO) desenhar({ manter: true });
+}
+
+function botaoNaTela() {
+  const quadro = $('buscar').getBoundingClientRect();
+  return quadro.width > 0 && quadro.bottom > 0 ? quadro : null;
+}
+
+function medidas(dialogo) {
+  const { top, width, height, borderRadius, transform } = getComputedStyle(dialogo);
+  return { top, width, height, borderRadius, transform: transform === 'none' ? 'translateX(0px)' : transform };
+}
+
+function medidasDoBotao(dialogo, botao) {
+  const meio = (dialogo.parentElement.clientWidth || innerWidth) / 2;
+  const largura = botao?.width ?? 166;
+  const desvio = botao ? botao.left + botao.width / 2 - meio : 0;
+  return { top: `${botao?.top ?? -44}px`, width: `${largura}px`, height: `${botao?.height ?? 36}px`, borderRadius: getComputedStyle($('buscar')).borderRadius, transform: `translateX(${desvio}px)` };
+}
+
+function rastroDoBotao() {
+  const rastro = criar('span', 'busca__rastro', 'Buscar');
+  rastro.setAttribute('aria-hidden', 'true');
+  const teclas = $('buscar-teclas').cloneNode(true);
+  for (const comId of [teclas, ...teclas.querySelectorAll('[id]')]) comId.removeAttribute('id');
+  rastro.append(teclas);
+  return rastro;
+}
+
+const NO_BOTAO = { linha: 'translate(0, -13px)', icone: 'translateX(-10px) scale(0.67)', campo: 'translateX(-20px)' };
+
+function crescerDoBotao(dialogo) {
+  const final = medidas(dialogo);
+  const inicio = medidasDoBotao(dialogo, botaoNaTela());
+  const rastro = rastroDoBotao();
+  const linha = dialogo.querySelector('.busca__linha');
+  const conteudo = [...dialogo.querySelectorAll('.busca__titulo, .busca__item, .busca__resto')];
+  const emDuasPartes = EFEITO === 2;
+  const duration = emDuasPartes ? 620 : 440;
+  const soCampo = { ...final, height: `${linha.offsetHeight + 2}px` };
+  const quadros = emDuasPartes ? [{ ...inicio, easing: MACIA }, { ...soCampo, offset: 0.52, easing: MACIA }, final] : [inicio, final];
+  $('buscar').dataset.viajando = '';
+  dialogo.append(rastro);
+  const tempoDoCampo = emDuasPartes ? 320 : duration;
+  animar(rastro, [{ opacity: 1 }, { opacity: 0 }], { duration: 130, easing: 'ease' }).then(() => rastro.remove());
+  rastro.style.opacity = '0';
+  animar(linha, [{ transform: NO_BOTAO.linha }, { transform: 'none' }], { duration: tempoDoCampo });
+  animar(linha.querySelector('.icone'), [{ transform: NO_BOTAO.icone }, { transform: 'none' }], { duration: tempoDoCampo });
+  animar($('busca-campo'), [{ opacity: 0, transform: NO_BOTAO.campo }, { opacity: 1, transform: 'none' }], { duration: tempoDoCampo - 80, delay: 60 });
+  conteudo.forEach((parte, posicao) => {
+    animar(parte, [{ opacity: 0, transform: `translateY(${emDuasPartes ? -8 : 10}px)` }, { opacity: 1, transform: 'none' }], { duration: 260, delay: (emDuasPartes ? 300 : 120) + posicao * 18 });
+  });
+  animar($('busca-pe'), [{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: emDuasPartes ? 400 : 200, easing: 'ease' });
+  return animar(dialogo, quadros, { duration, easing: emDuasPartes ? 'linear' : MACIA });
+}
+
+async function voltarAoBotao(dialogo) {
+  const agora = medidas(dialogo);
+  const linha = dialogo.querySelector('.busca__linha');
+  const partes = [linha, linha.querySelector('.icone'), $('busca-campo')];
+  const estados = partes.map((parte) => {
+    const { opacity, transform } = getComputedStyle(parte);
+    return { opacity, transform };
+  });
+  for (const animacao of dialogo.getAnimations({ subtree: true })) if (!(animacao instanceof CSSTransition)) animacao.cancel();
+  dialogo.querySelector('.busca__rastro')?.remove();
+  const rastro = rastroDoBotao();
+  dialogo.append(rastro);
+  const opcoes = { duration: 300, fill: 'both' };
+  const saida = [
+    [dialogo, [agora, medidasDoBotao(dialogo, botaoNaTela())], opcoes],
+    [partes[0], [estados[0], { opacity: 1, transform: NO_BOTAO.linha }], opcoes],
+    [partes[1], [estados[1], { opacity: 1, transform: NO_BOTAO.icone }], opcoes],
+    [partes[2], [estados[2], { opacity: 0, transform: NO_BOTAO.campo }], { ...opcoes, duration: 120 }],
+    [$('busca-lista'), [{ opacity: 1 }, { opacity: 0 }], { ...opcoes, duration: 110 }],
+    [$('busca-pe'), [{ opacity: 1 }, { opacity: 0 }], { ...opcoes, duration: 80 }],
+    [rastro, [{ opacity: 0 }, { opacity: 1 }], { ...opcoes, duration: 160, delay: 120 }],
+  ].map(([parte, quadros, como]) => animar(parte, quadros, como));
+  await Promise.all(saida);
+  return () => {
+    for (const animacao of dialogo.getAnimations({ subtree: true })) animacao.cancel();
+    rastro.remove();
+  };
 }
 
 function entrar() {
   const dialogo = $('busca');
-  if (larga.matches) {
-    animar(dialogo, [{ opacity: 0, transform: 'translateY(-12px) scale(0.98)' }, { opacity: 1, transform: 'none' }], { duration: 300 });
-    return;
-  }
-  animar(dialogo, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease-out' });
+  if (larga.matches) return semMovimento.matches ? Promise.resolve() : crescerDoBotao(dialogo);
+  const entrou = animar(dialogo, [{ opacity: 0 }, { opacity: 1 }], { easing: 'ease-out' });
   animar(dialogo.querySelector('.busca__linha'), [{ opacity: 0, transform: 'translateY(20px)' }, { opacity: 1, transform: 'none' }], { duration: 480 });
   dialogo.querySelectorAll('.busca__titulo, .busca__item').forEach((linha, posicao) => {
     animar(linha, [{ opacity: 0, transform: 'translateY(28px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 50 + posicao * 22 });
   });
+  return entrou;
 }
 
 function abrir() {
@@ -281,10 +366,10 @@ function abrir() {
   $('busca-lista').scrollTop = 0;
   $('busca-campo').focus();
   $('buscar').setAttribute('aria-expanded', 'true');
-  entrar();
+  entrada = entrar();
 }
 
-export function fechar() {
+export function fechar({ escolheu = false } = {}) {
   const dialogo = $('busca');
   if (!dialogo.open) return Promise.resolve();
   fechando ??= (async () => {
@@ -292,12 +377,17 @@ export function fechar() {
     dialogo.dataset.fechando = '';
     $('buscar').setAttribute('aria-expanded', 'false');
     $('busca-campo').blur();
+    let arrumar = null;
     try {
-      if (larga.matches) await animar(dialogo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 160 });
+      if (larga.matches && !escolheu && !semMovimento.matches) arrumar = await voltarAoBotao(dialogo);
+      else if (larga.matches) await animar(dialogo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-8px)' }], { duration: 160 });
       else await animar(dialogo, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(16px)' }], { duration: 240, easing: 'ease-in-out' });
     } finally {
       dialogo.close();
+      arrumar?.();
+      dialogo.querySelector('.busca__rastro')?.remove();
       delete dialogo.dataset.fechando;
+      delete $('buscar').dataset.viajando;
       fechando = null;
     }
     if (document.activeElement?.matches('#buscar, #buscar-celular')) document.activeElement.blur();
@@ -311,7 +401,7 @@ export function fechar() {
 
 async function escolher(item) {
   if (!item || fechando) return;
-  await fechar();
+  await fechar({ escolheu: true });
   if (item.tipo === 'pessoa') deps.irPara(`#pessoas/${item.id}`);
   else if (item.tipo === 'foto') deps.abrirFoto(item.foto.id);
   else if (item.aoEscolher) item.aoEscolher();
@@ -381,7 +471,7 @@ export function ligar(dependencias) {
     campo.focus();
     desenhar();
   }));
-  $('busca-cancelar').addEventListener('click', protegido(fechar));
+  $('busca-cancelar').addEventListener('click', protegido(() => fechar()));
   dialogo.addEventListener('cancel', protegido((evento) => {
     evento.preventDefault();
     return fechar();
@@ -398,7 +488,7 @@ export function ligar(dependencias) {
     const opcao = evento.pointerType === 'mouse' && evento.target.closest('.busca__item');
     if (opcao && Number(opcao.dataset.posicao) !== marcada) marcar(Number(opcao.dataset.posicao), { rolar: false });
   }));
-  larga.addEventListener('change', protegido(fechar));
+  larga.addEventListener('change', protegido(() => fechar()));
   ligarTeclado();
   acompanharTeclado();
 }

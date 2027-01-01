@@ -453,6 +453,32 @@ body.modo-selecao .inicio {
   opacity: 0;
 }
 
+.buscar[data-viajando] {
+  visibility: hidden;
+}
+
+.busca__rastro {
+  display: flex;
+  position: absolute;
+  top: 0;
+  right: 6px;
+  left: 36px;
+  align-items: center;
+  height: 34px;
+  color: var(--texto-suave);
+  font-size: var(--fonte-pequena);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.busca__rastro .tecla__simbolo {
+  position: static;
+}
+
+.busca__rastro .buscar__teclas {
+  margin-left: auto;
+}
+
 .busca__linha {
   display: flex;
   align-items: center;
@@ -665,6 +691,12 @@ body.modo-selecao .inicio {
     border: 1px solid var(--trilho);
     border-radius: var(--raio);
     box-shadow: var(--sombra-do-pe);
+  }
+
+  .busca__linha,
+  .busca__lista,
+  .busca__pe {
+    width: 598px;
   }
 
   .campo.busca__campo,
