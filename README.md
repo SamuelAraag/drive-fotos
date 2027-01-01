@@ -1,7 +1,6 @@
 # Drive Fotos
 
-App simples para guardar fotos, no mesmo molde do `beba-agua`: sem servidor, sem
-build e sem dependências.
+App simples para guardar fotos, sem servidor, sem build e sem dependências.
 
 ![Tela Fotos do Drive Fotos, com a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
 
