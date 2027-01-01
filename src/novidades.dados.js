@@ -1,5 +1,18 @@
 export const NOVIDADES = [
   {
+    versao: '1.38.0',
+    quando: '2027-01-01T10:41',
+    titulo: 'Busca por pessoas, fotos e páginas',
+    mudancas: [
+      'O botão Buscar fica no centro do topo. Command+K no Mac ou Ctrl+K no Windows também abre a busca.',
+      'No celular, a busca abre pela lupa no canto de baixo, à direita. Ela substitui o botão de voltar ao início.',
+      'Você encontra pessoas pelo nome, fotos pelo nome do arquivo e as páginas do app. Não precisa digitar os acentos.',
+      'A busca por nome de arquivo começa com 3 letras e mostra até 5 fotos.',
+      'Use as setas para escolher, Enter para abrir e Esc para fechar.',
+      'O desenho das teclas de colar, na área de envio, não se mexe mais quando você aperta Command ou Ctrl.',
+    ],
+  },
+  {
     versao: '1.37.0',
     quando: '2026-12-31T23:22',
     titulo: 'Lista que não pula e downloads que não travam',

@@ -8,6 +8,7 @@ import * as indices from './indice.js';
 import * as leitor from './leitor-de-rostos.js';
 import * as analise from './analise-de-rostos.js';
 import * as pessoas from './tela-pessoas.js';
+import * as busca from './busca.js';
 import * as convite from './convite-de-pessoas.js';
 import * as ui from './ui.js';
 
@@ -1504,6 +1505,22 @@ function nomesGuardados() {
   return porNome;
 }
 
+async function nomesDasFotos() {
+  await carregarIndice();
+  if (!indicePronto) return null;
+  const lidos = [];
+  for (const item of fotos ?? []) {
+    const dados = dadosDe(item);
+    if (!item.registro || dados !== undefined) lidos.push({ foto: item, nome: nomeDaFoto(item, dados) });
+  }
+  return lidos;
+}
+
+function irPara(rota) {
+  if (location.hash !== rota) location.hash = rota;
+  else scrollTo({ top: 0, behavior: 'instant' });
+}
+
 async function separarRepetidas(arquivos) {
   await carregarIndice();
   await lerNomes();
@@ -1946,6 +1963,18 @@ pessoas.ligar({
   visorAberto: ui.visorAberto,
   aoGirarSozinha: ui.marcarGiroNasListas,
   salvarGiros: giros.salvarAgora,
+  abrirFoto,
+});
+
+busca.ligar({
+  podeBuscar: () => Boolean(fotos && github.lerToken()) && !modoSelecao,
+  pessoas: pessoas.pessoasComNome,
+  pessoasProntas: pessoas.prontaParaBuscar,
+  prepararPessoas: pessoas.prepararBusca,
+  rostoDe: pessoas.rostoDaPessoa,
+  imagemDaFoto: pessoas.imagemDaFoto,
+  nomesDasFotos,
+  irPara,
   abrirFoto,
 });
 

@@ -4,7 +4,7 @@ const CHAVE_TUTORIAL = 'drive-fotos.tutorial-atalhos';
 const SUAVE = 'cubic-bezier(0.16, 1, 0.3, 1)';
 const semMovimento = matchMedia('(prefers-reduced-motion: reduce)');
 export const temTeclado = matchMedia('(hover: hover) and (pointer: fine)').matches;
-const ehMac = /Mac|iPhone|iPad/.test(navigator.platform);
+export const ehMac = /Mac|iPhone|iPad/.test(navigator.platform);
 
 const GRUPOS = [
   [
@@ -36,6 +36,7 @@ const GRUPOS = [
   [
     'Em qualquer tela',
     [
+      [[ehMac ? 'Cmd' : 'Ctrl', 'K'], 'Buscar'],
       [['U'], 'Enviar fotos'],
       [[ehMac ? 'Cmd' : 'Ctrl', 'V'], 'Colar uma imagem para enviar'],
       [['?'], 'Abrir esta lista'],

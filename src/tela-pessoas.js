@@ -244,7 +244,7 @@ async function carregarFoto(imagem) {
   }
 }
 
-function imagemDaFoto(foto) {
+export function imagemDaFoto(foto) {
   const imagem = criar('img', 'miniatura');
   Object.assign(imagem, { alt: '', width: 192, height: 192 });
   fotoDaImagem.set(imagem, foto);
@@ -255,6 +255,33 @@ function imagemDaFoto(foto) {
 }
 
 const imagemDa = (pessoa, alt) => imagemDo(pessoa.capa?.rosto, alt);
+
+let preparandoBusca = null;
+
+export const prontaParaBuscar = () => carregada();
+
+export function prepararBusca() {
+  preparandoBusca ??= (async () => {
+    await aprontar();
+    if (pronta && semBase) await conferirRepositorio();
+    return carregada();
+  })().finally(() => {
+    preparandoBusca = null;
+  });
+  return preparandoBusca;
+}
+
+export function pessoasComNome() {
+  if (!carregada()) return [];
+  return acervo
+    .estado()
+    .pessoas.filter((pessoa) => pessoa.nome)
+    .map((pessoa) => ({ id: pessoa.id, nome: pessoa.nome, quantas: fotosDe(pessoa) }))
+    .filter(({ quantas }) => quantas > 0)
+    .sort((a, b) => b.quantas - a.quantas || a.nome.localeCompare(b.nome, 'pt-BR'));
+}
+
+export const rostoDaPessoa = (id) => imagemDa(acervo.acharPessoa(id));
 
 function anosDe(rostos) {
   let inicio = Infinity;

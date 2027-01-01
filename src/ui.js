@@ -1,5 +1,5 @@
 import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
-import { abrirAjuda, agendarTutorial, avisarTutorial, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
+import { abrirAjuda, agendarTutorial, avisarTutorial, ehMac, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
 import { giroDe, marcarGiro } from './giros.js';
@@ -36,6 +36,7 @@ export function mostrarTela(nome) {
   $('atualizar').hidden = !lerToken();
   if ($('mais-abrir')) $('mais-abrir').hidden = !lerToken();
   else $('sair').hidden = !lerToken();
+  for (const id of ['buscar', 'buscar-celular']) $(id).hidden = !lerToken() || !nome || nome === 'carregando' || nome === 'erro';
 
   entrarNaTela(nome);
   if (nome !== 'principal') $('uso').hidden = true;
@@ -979,6 +980,7 @@ export function atualizarSelecao(ativa, ids, total, todasFavoritas = false) {
   $('zona').disabled = ativa;
   $('zona-entrada').disabled = ativa;
   $('atualizar').disabled = atualizacaoOcupada || ativa;
+  $('buscar').disabled = ativa;
   $('selecao-contagem').textContent = `${ids.size} ${ids.size === 1 ? 'foto selecionada' : 'fotos selecionadas'}`;
   $('apagar-selecionadas').disabled = ids.size === 0;
 
@@ -1984,7 +1986,6 @@ function resumoDaFila(itens, { enviando, pausadaAte }) {
 }
 
 const TITULO_DA_ZONA = $('zona-titulo').textContent;
-const ehMac = /Mac|iPhone|iPad/.test(navigator.platform);
 const DETALHE_DA_ZONA = temTeclado
   ? 'Clique para escolher, arraste ou cole'
   : $('zona-detalhe').textContent;
@@ -2004,6 +2005,13 @@ function simboloDaTecla(desenho, { cheio = false } = {}) {
   return svg;
 }
 
+export function desenharModificadora(tecla, { comNome = true } = {}) {
+  if (ehMac) tecla.append(simboloDaTecla(COMANDO));
+  else if (ehWindows && comNome) tecla.append(simboloDaTecla(JANELA, { cheio: true }));
+  if (comNome) tecla.append(el('span', null, ehMac ? 'command' : 'ctrl'));
+  else if (!ehMac) tecla.append('Ctrl');
+}
+
 function mostrarTeclasDeColar(visiveis) {
   const teclas = $('zona-teclas');
   if (teclas.hidden === !visiveis) return;
@@ -2015,20 +2023,9 @@ function ligarTeclasDeColar() {
   if (!temTeclado) return;
   const modificadora = $('zona-tecla-modificadora');
   $('zona-teclas-nome').textContent = ehMac ? 'com Command V' : 'com Ctrl V';
-  if (ehMac) modificadora.append(simboloDaTecla(COMANDO));
-  else if (ehWindows) modificadora.append(simboloDaTecla(JANELA, { cheio: true }));
-  modificadora.append(el('span', null, ehMac ? 'command' : 'ctrl'));
+  desenharModificadora(modificadora);
   $('zona').classList.add('zona--com-teclas');
   mostrarTeclasDeColar(true);
-  const apertar = (evento) => {
-    const segurando = evento.type === 'keydown';
-    const comModificadora = ehMac ? evento.metaKey : evento.ctrlKey;
-    modificadora.classList.toggle('tecla--apertada', segurando && comModificadora);
-    $('zona-tecla-v').classList.toggle('tecla--apertada', segurando && comModificadora && evento.key.toLowerCase() === 'v');
-  };
-  addEventListener('keydown', apertar);
-  addEventListener('keyup', apertar);
-  addEventListener('blur', apertar);
 }
 
 ligarTeclasDeColar();

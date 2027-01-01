@@ -25,6 +25,7 @@
 
   <header class="topo">
     <h1 class="topo__titulo"><a class="topo__inicio" href="#" title="Ir para as fotos"><img class="logo" id="logo-topo" src="src/logo.svg" alt="" width="24" height="24">Drive Fotos</a><span class="etiqueta" id="base-de-testes" hidden><span class="etiqueta__resto">base de </span>testes</span></h1>
+    <button type="button" class="buscar" id="buscar" aria-haspopup="dialog" aria-expanded="false" aria-keyshortcuts="Meta+K Control+K" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg>Buscar<span class="buscar__teclas" id="buscar-teclas" aria-hidden="true"><kbd class="tecla tecla--pequena" id="buscar-modificadora"></kbd><kbd class="tecla tecla--pequena">K</kbd></span></button>
     <div class="topo__acoes">
       <span class="texto-suave texto-pequeno topo__sincronia" id="sincronia" role="status"></span>
       <button type="button" class="botao botao--fantasma botao--encolhe" id="atualizar" aria-label="Atualizar" title="Atualizar" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg><span class="botao__texto" id="atualizar-texto">Atualizar</span></button>
@@ -480,6 +481,8 @@
     <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></svg>
   </button>
 
+  <button type="button" class="botao botao--secundario botao--so-icone inicio lupa" id="buscar-celular" aria-label="Buscar" title="Buscar" aria-haspopup="dialog" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg></button>
+
   <aside class="uso" id="uso" aria-label="Armazenamento" hidden>
     <svg class="uso__icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.35 10.04A7.49 7.49 0 0 0 12 4a7.5 7.5 0 0 0-6.65 4.04A6 6 0 0 0 6 20h13a5 5 0 0 0 .35-9.96Z"/></svg>
     <span class="uso__valor" id="uso-valor"></span>
@@ -637,6 +640,24 @@
         <button type="submit" class="botao botao--secundario" value="nao-enviar" formnovalidate>Não enviar</button>
       </div>
     </form>
+  </dialog>
+
+  <dialog class="busca" id="busca" aria-label="Buscar">
+    <div class="busca__linha">
+      <div class="busca__caixa">
+        <svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 21-4.34-4.34" /> <circle cx="11" cy="11" r="8" /></svg>
+        <input class="campo busca__campo" id="busca-campo" type="search" role="combobox" aria-label="Buscar pessoas, fotos e páginas" aria-expanded="true" aria-controls="busca-lista" aria-autocomplete="list" placeholder="Buscar pessoas e fotos" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" maxlength="120">
+        <button type="button" class="botao botao--fantasma busca__limpar" id="busca-limpar" aria-label="Limpar" title="Limpar" hidden><svg class="icone" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18" /> <path d="m6 6 12 12" /></svg></button>
+      </div>
+      <button type="button" class="botao botao--fantasma busca__cancelar" id="busca-cancelar">Cancelar</button>
+    </div>
+    <div class="busca__lista" id="busca-lista" role="listbox" aria-label="Resultados"></div>
+    <div class="busca__pe" id="busca-pe" aria-hidden="true">
+      <span><kbd class="tecla tecla--pequena">↑</kbd><kbd class="tecla tecla--pequena">↓</kbd>escolher</span>
+      <span><kbd class="tecla tecla--pequena">Enter</kbd>abrir</span>
+      <span class="busca__sair"><kbd class="tecla tecla--pequena">Esc</kbd>fechar</span>
+    </div>
+    <p class="so-leitor" id="busca-anuncio" role="status"></p>
   </dialog>
 
   <dialog class="dialogo ajuda" id="ajuda" aria-labelledby="ajuda-titulo">

@@ -2,7 +2,25 @@
 
 App simples para guardar fotos, sem servidor, sem build e sem dependências.
 
-![Tela Fotos do Drive Fotos, com a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
+![Tela Fotos do Drive Fotos, com o botão Buscar, a área de envio, as favoritas e a grade por dia](docs/tela-fotos.jpg)
+
+## Telas
+
+| Buscar | Favoritas |
+| --- | --- |
+| ![Busca aberta com o resultado de uma pessoa](docs/tela-busca.jpg) | ![Tela Favoritas com três fotos](docs/tela-favoritas.jpg) |
+
+| Foto aberta | Página da pessoa |
+| --- | --- |
+| ![Foto aberta com o painel de informações](docs/tela-foto-aberta.jpg) | ![Página de uma pessoa com papel de parede e fotos](docs/tela-pessoa.jpg) |
+
+| Fotos sem data | Backup |
+| --- | --- |
+| ![Fotos sem data, com um campo de data em cada uma](docs/tela-sem-data.jpg) | ![Tela de backup com a escolha de pasta ou arquivos](docs/tela-backup.jpg) |
+
+| Novidades |
+| --- |
+| ![Lista de versões do app](docs/tela-novidades.jpg) |
 
 ## Armazenamento
 
@@ -62,6 +80,9 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 | Baixar | `baixar.html#u=<link>` | Baixar uma foto por um link temporário, sem entrar no app | `baixar.html`, `src/baixar.js` |
 | Novidades | `novidades.html` | Ler o que mudou em cada versão | `src/novidades.js`, `src/novidades.dados.js` |
 
+A busca abre pelo botão Buscar, pela lupa no celular ou por Command+K (Ctrl+K no Windows). Ela leva às
+páginas do app, às pessoas com nome e às fotos pelo nome do arquivo.
+
 O menu Mais leva a Pessoas, Backup, Fotos sem data, Novidades, Atalhos de teclado e Sair.
 
 ### Janelas e folhas
@@ -77,6 +98,7 @@ O HTML de todas fica em `index.html`.
 | Apagar várias | `apagar-selecao` | Toca em Apagar com fotos selecionadas. Elas saem na hora, como ao apagar uma | `src/app.js`, `src/ui.js` |
 | Fotos repetidas | `repetidas` | Uma foto do envio já está guardada | `src/ui.js` |
 | Envio sem data | `sem-data` | Uma foto do envio não traz data | `src/ui.js` |
+| Buscar | `busca` | Toca em Buscar ou na lupa, ou usa Command+K | `src/busca.js` |
 | Atalhos | `ajuda` | Tecla ? ou menu Mais | `src/atalhos.js` |
 | Tutorial | `tutorial` | Primeira vez no computador, ou pela lista de atalhos | `src/atalhos.js` |
 | Quem é? | `quem` | Dá nome a uma pessoa ou a um rosto marcado | `src/tela-pessoas.js` |
