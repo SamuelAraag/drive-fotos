@@ -1,5 +1,15 @@
 export const NOVIDADES = [
   {
+    versao: '1.36.1',
+    quando: '2026-12-31T23:05',
+    titulo: 'Fotos mais recentes primeiro em Pessoas',
+    mudancas: [
+      'Na página de uma pessoa, as fotos vão da mais recente para a mais antiga, como na tela Fotos. As setas da foto aberta seguem a mesma ordem.',
+      'O título de cada ano mostra a idade entre parênteses, como "2026 (31 anos)".',
+      'Ao trocar o rosto e em Separar rostos, os mais recentes também vêm primeiro.',
+    ],
+  },
+  {
     versao: '1.36.0',
     quando: '2026-12-31T22:45',
     titulo: 'Apagar foto sem esperar',

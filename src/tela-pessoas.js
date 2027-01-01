@@ -849,7 +849,7 @@ function rostoNaPessoa(pessoa, rosto) {
   return item;
 }
 
-const rostosEmOrdem = (pessoa) => rostosDe(pessoa).sort((a, b) => (a.foto.id < b.foto.id ? -1 : a.foto.id > b.foto.id ? 1 : 0));
+const rostosEmOrdem = (pessoa) => rostosDe(pessoa).sort((a, b) => (a.foto.id < b.foto.id ? 1 : a.foto.id > b.foto.id ? -1 : 0));
 
 function desenharPessoa(pessoa) {
   const rostos = rostosEmOrdem(pessoa);
@@ -876,7 +876,7 @@ function desenharPessoa(pessoa) {
       const secao = criar('section');
       const titulo = criar('h3', 'pessoa__ano', String(ano));
       const idade = ano - pessoa.nascimento;
-      if (pessoa.nascimento && idade >= 0) titulo.append(criar('span', 'texto-suave', idade === 0 ? 'ano em que nasceu' : `por volta de ${contar(idade, 'ano', 'anos')}`));
+      if (pessoa.nascimento && idade >= 0) titulo.append(criar('span', 'texto-suave', idade === 0 ? '(ano em que nasceu)' : `(${contar(idade, 'ano', 'anos')})`));
       const grade = criar('ul', 'rostinhos');
       grade.append(...lista.map((rosto) => rostoNaPessoa(pessoa, rosto)));
       secao.append(titulo, grade);
