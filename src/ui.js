@@ -13,7 +13,6 @@ const FIM_PUXAR = 64;
 const TELAS_ATE_O_BOTAO_DE_INICIO = 2;
 const TELAS_COM_ROLAGEM_SUAVE = 5;
 let atualizacaoOcupada = false;
-let quantasApagarSelecao = 0;
 
 $('login-repo').textContent = REPO_DADOS;
 $('base-de-testes').hidden = !BASE_DE_TESTES;
@@ -774,6 +773,30 @@ function deslizarDe(posicoes) {
   }
 }
 
+export function prepararSaida(ids) {
+  if (!podeAnimar()) return () => {};
+  const saem = new Set(ids);
+  const copias = [];
+  for (const quadro of $('grade').querySelectorAll('[data-id]')) {
+    if (!saem.has(quadro.dataset.id)) continue;
+    const caixa = quadro.getBoundingClientRect();
+    if (caixa.bottom < 0 || caixa.top > innerHeight) continue;
+    const copia = quadro.cloneNode(true);
+    delete copia.dataset.id;
+    copia.inert = true;
+    copia.classList.add('grade__quadro--saindo');
+    Object.assign(copia.style, { left: `${caixa.left}px`, top: `${caixa.top}px`, width: `${caixa.width}px`, height: `${caixa.height}px` });
+    copias.push(copia);
+  }
+  return () => {
+    document.body.append(...copias);
+    for (const copia of copias) {
+      const saida = animar(copia, [{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(0.6)' }], { duration: 260, fill: 'forwards' });
+      saida.finished.catch(() => {}).then(() => copia.remove());
+    }
+  };
+}
+
 export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { ativa: false, ids: new Set() }, { ehFavorita = () => false } = {}) {
   ehFavoritaNaGrade = ehFavorita;
   encerrarVoo();
@@ -1138,6 +1161,14 @@ async function mostrarAnalise(foto, url) {
   $('painel-analise').hidden = false;
 }
 
+export function situarNoVisor({ posicao, total, temAnterior, temProxima }) {
+  $('visor-posicao').textContent = `${posicao} de ${total}`;
+  $('visor-anterior').disabled = !temAnterior;
+  $('visor-proxima').disabled = !temProxima;
+  Object.assign(ficha, { posicao, total });
+  renderFicha();
+}
+
 export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   noVisor = foto.id;
   prontaNoVisor = null;
@@ -1154,9 +1185,6 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   }
   original.alt = descricaoDaFoto(foto);
   $('visor-legenda').textContent = descricaoDaFoto(foto).replace('Foto de ', '');
-  $('visor-posicao').textContent = `${posicao} de ${total}`;
-  $('visor-anterior').disabled = !temAnterior;
-  $('visor-proxima').disabled = !temProxima;
   $('visor-erro').hidden = true;
   $('visor-carregando').hidden = false;
   $('painel-analise').hidden = true;
@@ -1165,7 +1193,7 @@ export function renderVisor(foto, { posicao, total, temAnterior, temProxima }) {
   estadoDoLink(null);
   confirmarNoVisor(null);
   ficha = { foto, posicao, total, nome: null, temNome: false, largura: null, altura: null, origem: null, enviadaEm: null };
-  renderFicha();
+  situarNoVisor({ posicao, total, temAnterior, temProxima });
   ajustarFoto();
 
   if (!foto.miniatura) {
@@ -1216,10 +1244,34 @@ export async function abrirVisor(foto, dados) {
   for (const parte of cromo()) animar(parte, [{ opacity: 0 }, { opacity: 1 }], { duration: 200, delay: 140, easing: 'ease', fill: 'backwards' });
 }
 
-export function passouParaAFoto(id) {
+export async function tirarFotoDoVisor({ fechando: fechaDepois }) {
+  const caixa = $('visor-foto');
+  if (!podeAnimar() || !proporcaoNoVisor) return;
+  const saindo = caixa.cloneNode(true);
+  for (const no of [saindo, ...saindo.querySelectorAll('[id]')]) no.removeAttribute('id');
+  saindo.classList.add('visor__foto--saindo');
+  saindo.setAttribute('aria-hidden', 'true');
+  saindo.style.left = `${caixa.offsetLeft}px`;
+  saindo.style.top = `${caixa.offsetTop}px`;
+  caixa.after(saindo);
+  const de = caixa.style.transform || 'none';
+  const para = `${caixa.style.transform} scale(0.7)`.trim();
+  const saida = animar(saindo, [{ opacity: 1, transform: de }, { opacity: 0, transform: para }], { duration: 260, fill: 'forwards' });
+  const visor = fechaDepois ? animar($('visor'), [{ opacity: 1 }, { opacity: 0 }], { duration: 260, easing: 'ease-in', fill: 'forwards' }) : null;
+  if (fechaDepois) caixa.style.visibility = 'hidden';
+  await saida.finished.catch(() => {});
+  saindo.remove();
+  if (!visor) return;
+  if ($('visor').open) $('visor').close();
+  limparGestos();
+  caixa.style.visibility = '';
+  visor.cancel();
+}
+
+export function passouParaAFoto(id, { sentido = sentidoDaPassagem } = {}) {
   avisarTutorial('passar');
   if (foraDaGrade != null) tirarDaGrade(id);
-  const desloca = sentidoDaPassagem * 32;
+  const desloca = sentido * 32;
   sentidoDaPassagem = 0;
   if (!podeAnimar()) return;
   animar($('visor-foto'), [{ opacity: 0.3, transform: `translateX(${desloca}px)` }, { opacity: 1, transform: 'none' }], { duration: desloca ? 260 : 200, easing: desloca ? SUAVE : 'ease' });
@@ -1419,8 +1471,6 @@ export function renomearOcupado(ocupado) {
 }
 
 export function abrirApagar(foto, nome) {
-  erroNoApagar(null);
-  apagarOcupado(false);
   $('apagar-nome').textContent = nome;
   $('apagar-data').textContent = descricaoDaFoto(foto).replace('Foto de ', '');
   const miniatura = $('apagar-miniatura');
@@ -1445,20 +1495,7 @@ export function fecharApagar() {
   if ($('apagar').open) $('apagar').close();
 }
 
-export function erroNoApagar(mensagem) {
-  $('apagar-erro').hidden = !mensagem;
-  $('apagar-erro').textContent = mensagem ?? '';
-}
-
-export function apagarOcupado(ocupado) {
-  $('apagar-confirmar').disabled = ocupado;
-  $('apagar-confirmar').textContent = ocupado ? 'Apagando...' : 'Apagar foto';
-}
-
 export function abrirApagarSelecao(total) {
-  quantasApagarSelecao = total;
-  erroApagarSelecao(null);
-  apagarSelecaoOcupada(false);
   $('apagar-selecao-titulo').textContent = `Apagar ${total} ${total === 1 ? 'foto' : 'fotos'}?`;
   $('apagar-selecao-aviso').textContent = `Você selecionou ${total} ${total === 1 ? 'foto' : 'fotos'}.`;
   $('apagar-selecao-confirmar').textContent = `Apagar ${total} ${total === 1 ? 'foto' : 'fotos'}`;
@@ -1467,20 +1504,6 @@ export function abrirApagarSelecao(total) {
 
 export function fecharApagarSelecao() {
   if ($('apagar-selecao').open) $('apagar-selecao').close();
-}
-
-export function erroApagarSelecao(mensagem) {
-  $('apagar-selecao-erro').hidden = !mensagem;
-  $('apagar-selecao-erro').textContent = mensagem ?? '';
-  $('apagar-selecao-confirmar').textContent = mensagem ? 'Tentar de novo' : `Apagar ${quantasApagarSelecao} ${quantasApagarSelecao === 1 ? 'foto' : 'fotos'}`;
-}
-
-export function apagarSelecaoOcupada(ocupada) {
-  const confirmar = $('apagar-selecao-confirmar');
-  confirmar.disabled = ocupada;
-  $('apagar-selecao-cancelar').disabled = ocupada;
-  if (ocupada) confirmar.textContent = 'Apagando...';
-  else erroApagarSelecao($('apagar-selecao-erro').hidden ? null : $('apagar-selecao-erro').textContent);
 }
 
 export async function copiarTexto(promessa) {
@@ -2558,10 +2581,7 @@ export function ligarEventos(acoes) {
   });
   $('apagar-selecao-cancelar').addEventListener('click', fecharApagarSelecao);
   $('apagar-selecao').addEventListener('click', (evento) => {
-    if (evento.target === $('apagar-selecao') && !$('apagar-selecao-confirmar').disabled) fecharApagarSelecao();
-  });
-  $('apagar-selecao').addEventListener('cancel', (evento) => {
-    if ($('apagar-selecao-confirmar').disabled) evento.preventDefault();
+    if (evento.target === $('apagar-selecao')) fecharApagarSelecao();
   });
   document.addEventListener('keydown', (evento) => {
     if (evento.key === 'Escape' && !document.querySelector('dialog[open]')) acoes.sairDaSelecao();
@@ -2604,21 +2624,24 @@ export function ligarEventos(acoes) {
     evento.preventDefault();
     const botao = evento.submitter;
     botao.disabled = true;
+    botao.textContent = 'Terminando de guardar...';
     try {
-      const guardou = sairMesmoAssim || (await acoes.guardarAntesDeSair());
+      const problema = sairMesmoAssim ? null : await acoes.guardarAntesDeSair();
       if (!confirmarSair.open) return;
-      if (guardou) {
+      if (!problema) {
         confirmarSair.close('sair');
         acoes.sair();
         return;
       }
       sairMesmoAssim = true;
       $('confirmar-sair-guardado').hidden = true;
+      $('confirmar-sair-erro').textContent = problema;
       $('confirmar-sair-erro').hidden = false;
     } catch (erro) {
       console.error(erro);
     } finally {
       botao.disabled = false;
+      botao.textContent = 'Sair e apagar o token';
     }
   });
   $('erro-recarregar').addEventListener('click', acoes.recarregar);

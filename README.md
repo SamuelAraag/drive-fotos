@@ -72,8 +72,8 @@ O HTML de todas fica em `index.html`.
 | Entrar | `login` | Não há token ou ele venceu | `src/ui.js` |
 | Sair | `confirmar-sair` | Toca em Sair | `src/ui.js` |
 | Renomear | `renomear` | Toca em Renomear na foto aberta | `src/ui.js` |
-| Apagar uma | `apagar` | Toca em Apagar na foto aberta | `src/ui.js` |
-| Apagar várias | `apagar-selecao` | Toca em Apagar com fotos selecionadas | `src/ui.js` |
+| Apagar uma | `apagar` | Toca em Apagar na foto aberta. A foto sai na hora, o GitHub grava depois e, se falhar, ela volta | `src/app.js`, `src/ui.js` |
+| Apagar várias | `apagar-selecao` | Toca em Apagar com fotos selecionadas. Elas saem na hora, como ao apagar uma | `src/app.js`, `src/ui.js` |
 | Fotos repetidas | `repetidas` | Uma foto do envio já está guardada | `src/ui.js` |
 | Envio sem data | `sem-data` | Uma foto do envio não traz data | `src/ui.js` |
 | Atalhos | `ajuda` | Tecla ? ou menu Mais | `src/atalhos.js` |

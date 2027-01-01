@@ -1,5 +1,16 @@
 export const NOVIDADES = [
   {
+    versao: '1.36.0',
+    quando: '2026-12-31T22:45',
+    titulo: 'Apagar foto sem esperar',
+    mudancas: [
+      'Ao apagar uma foto aberta, ela sai da tela na hora e a próxima aparece.',
+      'As fotos selecionadas também somem na hora, e a seleção termina.',
+      'O app termina de apagar enquanto você continua. Se não conseguir, as fotos voltam para a lista e um aviso aparece.',
+      'Ao sair, o app termina de apagar as fotos antes de esquecer o token.',
+    ],
+  },
+  {
     versao: '1.35.0',
     quando: '2026-12-30T14:00',
     titulo: 'Rostos do Backup e fotos de cabeça para baixo',
