@@ -1,5 +1,14 @@
 export const NOVIDADES = [
   {
+    versao: '1.39.1',
+    quando: '2027-01-01T17:30',
+    titulo: 'Pessoas certas em aparelho novo',
+    mudancas: [
+      'Abrir Pessoas em um aparelho novo não junta mais pessoas que você já tinha separado.',
+      'O app guarda no repositório quais respostas de "É a mesma pessoa?" já foram aplicadas. Todos os aparelhos usam a mesma lista.',
+    ],
+  },
+  {
     versao: '1.39.0',
     quando: '2027-01-01T15:32',
     titulo: 'Lista mais leve e busca mais rápida',

@@ -9,7 +9,7 @@ const arquivo = criarArquivo({
   vale: ({ resposta }) => Boolean(resposta),
 });
 
-export const { ligar, puxar, retomar, limpar } = arquivo;
+export const { ligar, puxar, retomar, limpar, temPendente } = arquivo;
 export const todas = arquivo.todos;
 
 export const chaveDosRostos = (a, b) => [a, b].sort().join(' ');
