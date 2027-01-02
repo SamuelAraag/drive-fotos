@@ -37,7 +37,32 @@ async function transacao(gavetas, modo, tarefa) {
   });
 }
 
-export const lerLeituras = () => transacao(['leituras'], 'readonly', (gaveta) => gaveta.getAll());
+const LEITURAS_POR_VEZ = 400;
+
+export async function lerLeituras(aoLer) {
+  const aberto = await abrir();
+  return new Promise((resolver, rejeitar) => {
+    const passo = aberto.transaction(['leituras'], 'readonly');
+    const gaveta = passo.objectStore('leituras');
+    const lerDepoisDe = (ultima) => {
+      const pedido = gaveta.getAll(ultima === null ? null : IDBKeyRange.lowerBound(ultima, true), LEITURAS_POR_VEZ);
+      pedido.onsuccess = () => {
+        try {
+          const parte = pedido.result;
+          aoLer(parte);
+          if (parte.length === LEITURAS_POR_VEZ) lerDepoisDe(parte.at(-1).sha);
+        } catch (erro) {
+          rejeitar(erro);
+          passo.abort();
+        }
+      };
+    };
+    lerDepoisDe(null);
+    passo.oncomplete = () => resolver();
+    passo.onerror = () => rejeitar(passo.error);
+    passo.onabort = () => rejeitar(passo.error);
+  });
+}
 
 export const lerEstado = (chave) => transacao(['estado'], 'readonly', (gaveta) => gaveta.get(chave));
 

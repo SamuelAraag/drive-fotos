@@ -59,7 +59,7 @@ export function montarLeitura(sha, { largura, altura, rostos }, jaTem = 0) {
   };
 }
 
-export function montarAssinaturas({ leituras, estado, fotos }) {
+export function* montarAssinaturas({ leituras, estado, fotos }) {
   const anos = new Map();
   const doAno = (dia) => {
     const ano = dia.slice(0, 4);
@@ -75,10 +75,12 @@ export function montarAssinaturas({ leituras, estado, fotos }) {
   }
   for (const [id, { foto, vetor }] of Object.entries(estado.marcados ?? {})) if (vetor && diaDa.has(foto)) doAno(diaDa.get(foto)).marcados.push([id, vetor]);
   const emOrdem = (pares) => Object.fromEntries(pares.sort(([a], [b]) => (a < b ? -1 : 1)));
-  return [...anos].sort().map(([ano, doArquivo]) => ({
-    caminho: `${PASTA}assinaturas/${ano}.json`,
-    texto: emTexto({ versao: VERSAO, modelo: MODELO, fotos: emOrdem(doArquivo.fotos), marcados: emOrdem(doArquivo.marcados) }),
-  }));
+  for (const [ano, doArquivo] of [...anos].sort()) {
+    yield {
+      caminho: `${PASTA}assinaturas/${ano}.json`,
+      texto: emTexto({ versao: VERSAO, modelo: MODELO, fotos: emOrdem(doArquivo.fotos), marcados: emOrdem(doArquivo.marcados) }),
+    };
+  }
 }
 
 function numerosDo({ caixa, certeza, forca, graus }) {
@@ -86,7 +88,7 @@ function numerosDo({ caixa, certeza, forca, graus }) {
   return graus ? [...caixa, certeza, forca, graus] : [...caixa, certeza, forca];
 }
 
-export function montarLeituras({ leituras, fotos }) {
+export function* montarLeituras({ leituras, fotos }) {
   const anos = new Map();
   for (const { sha, dia } of fotos) {
     const leitura = leituras.get(sha);
@@ -95,22 +97,23 @@ export function montarLeituras({ leituras, fotos }) {
     if (!anos.has(ano)) anos.set(ano, []);
     anos.get(ano).push(leitura);
   }
-  const arquivos = [];
   for (const [ano, lista] of [...anos].sort()) {
     lista.sort((a, b) => (a.sha < b.sha ? -1 : 1));
-    arquivos.push({
+    yield {
       caminho: `${PASTA}rostos/${ano}.json`,
       texto: emTexto({
         versao: VERSAO,
         modelo: MODELO,
         fotos: Object.fromEntries(lista.map(({ sha, passe, tamanho, rostos }) => [sha, { passe, tamanho, rostos: rostos.map(numerosDo) }])),
       }),
-    });
+    };
   }
-  return arquivos;
 }
 
-export const montarAnalise = (dados) => [...montarLeituras(dados), ...montarAssinaturas(dados)];
+export function* montarAnalise(dados) {
+  yield* montarLeituras(dados);
+  yield* montarAssinaturas(dados);
+}
 
 export function montarArquivos({ leituras, estado, fotos }) {
   const pessoas = [...estado.pessoas].sort((a, b) => (a.id < b.id ? -1 : 1));

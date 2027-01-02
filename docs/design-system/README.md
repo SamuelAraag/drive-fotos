@@ -57,6 +57,29 @@ As outras telas ainda usam o diálogo comum. A troca nelas vem depois.
    o CSS de `dias`, `bloco`, `dia` ou `grade`, confira se as fotos continuam no mesmo lugar depois de rolar.
 3. O bloco com o foco do teclado não é desmontado.
 4. Ao mudar a lista, como na volta de Favoritas, no máximo cerca de 400 fotos já montadas são mantidas.
+5. Com toque, a página tem cerca de 600 fotos por vez. Um dia grande é dividido em partes, e a faixa pode
+   começar no meio dele, com o título repetido no começo. Essa faixa anda quando a rolagem para. O motivo está em `docs/memoria-no-celular.md`. Com mouse, a lista fica inteira.
+6. Fora do começo da lista, a tela recebe a classe `longe-do-inicio`, que esconde o envio e as Favoritas.
+   Na página da pessoa, a classe esconde o papel de parede e o cabeçalho.
+7. Ao abrir uma foto fora da faixa, a lista troca de faixa por trás dela. Ao fechar, a foto está na tela.
+8. Tocar no topo da tela ou no nome do app leva às fotos mais recentes. A página vai direto, e só o que
+   aparece na tela entra com animação.
+9. A página de uma pessoa usa a mesma lista, dividida por ano, com `src/janela-de-rostinhos.js`.
+
+## Barra de anos
+
+1. A classe `barra-de-anos` fica na lateral direita da tela Fotos e da página de uma pessoa. Ela aparece ao rolar e some depois de
+   2 segundos. Listas com menos de 12 telas não têm a barra.
+2. `src/percurso.js` é o único lugar que calcula o ano e o mês de cada ponto. O botão, o desenho e o
+   teclado só mostram o que ele responde. O ponto de leitura começa no alto da tela e desce até a base
+   conforme a lista avança, para o último ano sempre poder ser escolhido. Arrastar percorre a lista inteira, mesmo com a faixa de
+   600 fotos. Ao soltar, a lista abre no ponto escolhido.
+3. Durante o arraste, `src/viagem-no-tempo.js` desenha uma estrada com o ano mais recente no horizonte. A
+   cor vai de azul, nas fotos recentes, a âmbar, nas antigas. O desenho é um `canvas` do tamanho da tela.
+   O ano escolhido fica em branco, e o último para no centro.
+4. No teclado, as setas trocam de ano, Home vai ao começo e End ao fim.
+5. Com movimento reduzido, os anos trocam sem deslizar.
+6. A barra do navegador continua visível. No celular, ela percorre só as fotos da faixa.
 
 ## Aviso
 

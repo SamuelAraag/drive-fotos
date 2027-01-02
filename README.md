@@ -83,6 +83,8 @@ olhar. Mudou uma tela, atualize o mapa no mesmo PR.
 A busca abre pelo botão Buscar, pela lupa no celular ou por Command+K (Ctrl+K no Windows). Ela leva às
 páginas do app, às pessoas com nome e às fotos pelo nome do arquivo.
 
+Para ir a outro ano, role a tela Fotos ou a página de uma pessoa e arraste o botão do ano, na lateral direita.
+
 O menu Mais leva a Pessoas, Backup, Fotos sem data, Novidades, Atalhos de teclado e Sair.
 
 ### Janelas e folhas
@@ -130,7 +132,8 @@ Tudo isto fica no repositório de dados, na branch da base em uso.
    recebeu. A análise de rostos baixa os próprios arquivos em `src/trabalhador-de-rostos.js`.
 3. O que fica no aparelho está em `src/armazem.js` e, no caso dos rostos, em `src/rostos-guardados.js`.
 4. Cores, botões e movimento estão em `src/style.css`, com as regras em `docs/design-system/README.md`.
-5. `docs/planos/` guarda o histórico e as decisões. Confira no código antes de tratar um item como pendente.
+5. `docs/memoria-no-celular.md` explica por que uma lista longa pode fechar o app no celular e o que evitar.
+6. `docs/planos/` guarda o histórico e as decisões. Confira no código antes de tratar um item como pendente.
 
 ### Análise de rostos
 
@@ -182,6 +185,11 @@ src/giros.js     giro de cada foto, em giros.json
 src/posicao-das-fotos.js decide pelos rostos se uma foto está deitada
 src/imagem.js    abre a imagem antes de mostrar, com quadro tracejado se falhar
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
+src/janela-da-grade.js   monta só as fotos perto da tela e, no celular, encurta a página
+src/volta-ao-inicio.js   reconhece o toque no topo e leva ao início
+src/percurso.js          diz o ano e o mês de cada ponto da lista, para o botão, o desenho e o teclado
+src/barra-de-anos.js     botão do ano, na lateral de Fotos e da página da pessoa
+src/viagem-no-tempo.js   desenho que aparece ao arrastar o botão do ano
 
 src/tela-pessoas.js            tela Pessoas
 src/roda-de-rostos.js          carregamento da tela Pessoas
@@ -200,6 +208,8 @@ src/lista-de-fotos.js          monta a lista de fotos a partir da árvore do rep
 src/vez-do-envio.js            faz a análise esperar o envio do Backup
 src/papel-de-parede.js         faixa do papel de parede na página da pessoa
 src/pessoas.js                 regras para agrupar, juntar, separar e perguntar
+src/janela-de-rostinhos.js     lista de fotos da página da pessoa, dividida por ano
+src/aos-poucos.js              divide contas longas para a tela não travar
 src/acervo-de-pessoas.js       dados de pessoas em memória, no navegador e no repositório
 src/pessoas-arquivos.js        formato dos arquivos de pessoas
 src/rostos-guardados.js        rostos guardados no navegador

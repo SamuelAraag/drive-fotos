@@ -1,5 +1,18 @@
 export const NOVIDADES = [
   {
+    versao: '1.40.0',
+    quando: '2027-01-01T19:36',
+    titulo: 'Barra de anos e lista que não fecha no celular',
+    mudancas: [
+      'Role a tela Fotos e arraste o botão do ano, na lateral direita, para ir a qualquer época. Uma estrada mostra os anos no caminho.',
+      'No iPhone, tocar no topo da tela podia fechar o app. Agora a lista mostra cerca de 600 fotos por vez no celular e busca as próximas quando você para de rolar.',
+      'Tocar no topo ou no nome do app leva às fotos mais recentes.',
+      'No meio da lista, o envio e as Favoritas ficam escondidos no celular. Eles voltam nas fotos mais recentes.',
+      'A página de uma pessoa também mostra cerca de 600 fotos por vez no celular e tem o botão do ano.',
+      'O botão de dúvidas aparece depois que a lista de Pessoas já está na tela.',
+    ],
+  },
+  {
     versao: '1.39.0',
     quando: '2027-01-01T15:32',
     titulo: 'Lista mais leve e busca mais rápida',

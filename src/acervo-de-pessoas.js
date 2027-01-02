@@ -2,6 +2,7 @@ import { ARQUIVO_DAS_PESSOAS, ARQUIVO_DO_ANO, ASSINATURAS_DO_ANO, PASSE, arredon
 import { MENOR_ROSTO } from './rosto.js';
 import { shaDoGit } from './foto.js';
 import { giroDe } from './giros.js';
+import { criarFolego } from './aos-poucos.js';
 import * as guardados from './rostos-guardados.js';
 import * as logica from './pessoas.js';
 import * as papeis from './papeis-de-parede.js';
@@ -127,14 +128,23 @@ function mapaDas(lista) {
   return mapa;
 }
 
+function mudouFotoComRosto(antes) {
+  const mudou = (sha) => {
+    const [velha, nova] = [antes.get(sha), fotoDe.get(sha)];
+    return velha !== nova && !(velha && nova && velha.id === nova.id && velha.dia === nova.dia && velha.miniatura === nova.miniatura);
+  };
+  return [...leituras.keys()].some(mudou) || Object.values(registro.estado.marcados ?? {}).some(({ foto }) => mudou(foto));
+}
+
 export function atualizarFotos(lista) {
   if (lista === fotos) return false;
   fotos = lista;
   respostas.retomar();
   papeis.retomar();
   reler.retomar();
+  const antes = fotoDe;
   fotoDe = mapaDas(lista ?? []);
-  refazerRostos();
+  if (mudouFotoComRosto(antes)) refazerRostos();
   if (lista) retomar().catch((erro) => console.error(erro));
   return true;
 }
@@ -185,10 +195,17 @@ export async function pessoasDaFoto(sha) {
 export function preparar() {
   preparo ??= (async () => {
     const minha = vez;
-    const [lidas] = await Promise.all([guardados.lerLeituras(), lerRegistro()]);
+    await lerRegistro();
+    await guardados.lerLeituras((parte) => {
+      if (minha !== vez) return;
+      for (const leitura of parte) {
+        if (leituras.has(leitura.sha)) continue;
+        leituras.set(leitura.sha, leitura);
+        incluirRostos(leitura);
+      }
+    });
     if (minha !== vez) return;
-    for (const leitura of lidas) if (!leituras.has(leitura.sha)) leituras.set(leitura.sha, leitura);
-    refazerRostos();
+    acertarMarcados();
     logica.numerar(registro.estado);
   })().catch((erro) => {
     preparo = null;
@@ -223,8 +240,14 @@ function assinarMarcados(assinaturas) {
 async function temAnaliseParaSubir(arvore) {
   if (!deps.temToken() || registro.sujo || estaAtrasada(arvore)) return false;
   const noRepositorio = new Map(arvore.map(({ caminho, sha }) => [caminho, sha]));
-  const prontas = montarAnalise({ leituras, estado: registro.estado, fotos: [...mapaDas(deps.fotosDa(arvore)).values()] });
-  for (const { caminho, texto } of prontas) if (noRepositorio.get(caminho) !== (await shaDoGit(texto))) return true;
+  const folego = criarFolego();
+  const doRepositorio = [...mapaDas(deps.fotosDa(arvore)).values()];
+  await folego();
+  const prontas = montarAnalise({ leituras, estado: registro.estado, fotos: doRepositorio });
+  for (const { caminho, texto } of prontas) {
+    if (noRepositorio.get(caminho) !== (await shaDoGit(texto))) return true;
+    await folego();
+  }
   return false;
 }
 
@@ -291,7 +314,9 @@ function tirarRelidasOrfas(arvore) {
 async function sincronizarAgora(aoAndar) {
   const minha = vez;
   const arvore = await deps.lerArvore();
+  const folego = criarFolego();
   const mudou = await puxar(arvore, minha, aoAndar);
+  await folego();
   await respostas.puxar(arvore);
   const trocouPapel = await papeis.puxar(arvore).catch((erro) => {
     console.error(erro);
@@ -305,6 +330,8 @@ async function sincronizarAgora(aoAndar) {
   const tirouPapel = tirarPapeisOrfaos(arvore);
   tirarRelidasOrfas(arvore);
   const aplicadas = await aplicarRespostas();
+  await folego();
+  if (minha !== vez) return false;
   if (await temAnaliseParaSubir(arvore)) {
     if (minha !== vez) return false;
     registro.sujo = true;
@@ -478,12 +505,20 @@ export async function responder(a, b, resposta, junto = []) {
   if (anteriores.length > 0) anteriores.at(-1).respostas = [chave];
 }
 
+function donosDosRostos() {
+  const donos = new Map();
+  for (const pessoa of registro.estado.pessoas) for (const id of Object.keys(pessoa.rostos)) if (!donos.has(id)) donos.set(id, pessoa);
+  return donos;
+}
+
 export async function aplicarRespostas() {
   const novas = [];
+  let donos = null;
   for (const [chave, { resposta, em }] of respostas.todas()) {
     if (registro.respostasAplicadas[chave] === em || !TIPO_DA_RESPOSTA[resposta]) continue;
     const [rostoA, rostoB] = chave.split(' ');
-    const [a, b] = [donoDoRosto(rostoA), donoDoRosto(rostoB)];
+    donos ??= donosDosRostos();
+    const [a, b] = [donos.get(rostoA), donos.get(rostoB)];
     if (!a || !b) continue;
     const [fica, sai] = (b.nome && !a.nome) || (Boolean(a.nome) === Boolean(b.nome) && Object.keys(b.rostos).length > Object.keys(a.rostos).length) ? [b, a] : [a, b];
     registro.respostasAplicadas[chave] = em;
