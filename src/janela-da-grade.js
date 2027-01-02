@@ -184,7 +184,7 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
     const antes = ancora?.getBoundingClientRect().top;
     trocarFaixa(de, ate);
     const andou = ancora?.isConnected ? ancora.getBoundingClientRect().top - antes : 0;
-    rolarSemContar(andou, rolagem);
+    rolarSemContar(andou, rolagem, { trocou: true });
   }
 
   function recentrar() {

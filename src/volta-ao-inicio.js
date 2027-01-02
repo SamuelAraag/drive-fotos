@@ -1,5 +1,4 @@
 const TELAS_NA_VOLTA = 2;
-const PAUSA_ENTRE_ROLAGENS = 600;
 const TEMPO_NO_TOPO = 350;
 const MAIOR_ESPERA = 2500;
 const CHEGADA = [{ opacity: 0, transform: 'translateY(-24px)' }, { opacity: 1, transform: 'none' }];
@@ -64,10 +63,15 @@ export const estaTocando = () => tocando;
 export const estaVoltando = () => voltando;
 const ritmo = (de, ate) => (de.y - ate.y) / Math.max(ate.em - de.em, 1);
 
-const SEM_IMPULSO_DEPOIS_DE = 400;
-const INTERVALOS_DO_IMPULSO = 3;
-const RETOMADA = 2;
-const ARRANQUE = 1;
+const EMBALO_PARADO = 250;
+const TRECHO_DO_EMBALO = 100;
+const TRECHO_DA_DISPARADA = 200;
+const VEZES_MAIS_RAPIDO = 3;
+const MENOR_DISPARADA = 12;
+const ESPERA_DA_TROCA = 200;
+const MEMORIA_DO_EMBALO = 1500;
+let embalo = false;
+let fimDoEmbalo = null;
 let pontos = [];
 let subiuDe = null;
 let yAnterior = 0;
@@ -80,24 +84,43 @@ export function avisarSalto(espera = 0) {
   ignorarAte = Math.max(ignorarAte, performance.now() + espera);
 }
 
-export function rolarSemContar(quanto, antes) {
+export function rolarSemContar(quanto, antes, { trocou = false } = {}) {
   if (Math.abs(quanto) > 0.5) scrollBy({ top: quanto, behavior: 'instant' });
   const andou = scrollY - antes;
   yAnterior += andou;
   if (subiuDe !== null) subiuDe += andou;
   pontos = pontos.map(({ em, y }) => ({ em, y: y + andou }));
+  if (trocou) ignorarAte = Math.max(ignorarAte, performance.now() + ESPERA_DA_TROCA);
 }
 
-function comecouSemDedo(agora) {
-  const antes = pontos.at(-1);
-  if (!antes) return agora.em - tocouEm > SEM_IMPULSO_DEPOIS_DE;
-  if (agora.em - antes.em > PAUSA_ENTRE_ROLAGENS) return true;
-  const ultimos = pontos.slice(-INTERVALOS_DO_IMPULSO - 1);
-  const ritmos = ultimos.slice(1).map((ponto, qual) => ritmo(ultimos[qual], ponto));
-  if (ritmos.length < 2) return agora.em - Math.max(antes.em, tocouEm) > SEM_IMPULSO_DEPOIS_DE;
-  const subida = ritmo(antes, agora);
-  const maior = Math.max(...ritmos.map(Math.abs));
-  return subida > ARRANQUE && (ritmos.at(-1) < 0 || subida > maior * RETOMADA + ARRANQUE);
+function esperarFimDoEmbalo() {
+  clearTimeout(fimDoEmbalo);
+  const minha = setTimeout(async () => {
+    await quadro();
+    await quadro();
+    if (fimDoEmbalo === minha) embalo = false;
+  }, EMBALO_PARADO);
+  fimDoEmbalo = minha;
+}
+
+function ritmoAte(qual, trecho) {
+  const antes = pontos.slice(0, qual).findLast(({ em }) => pontos[qual].em - em >= trecho);
+  return antes ? ritmo(antes, pontos[qual]) : null;
+}
+
+function disparou() {
+  const ultimo = pontos.length - 1;
+  const atual = ritmoAte(ultimo, TRECHO_DA_DISPARADA);
+  if (atual === null || atual < MENOR_DISPARADA) return false;
+  const limite = pontos[ultimo].em - TRECHO_DA_DISPARADA;
+  const anteriores = pontos.flatMap(({ em }, qual) => (em <= limite ? [ritmoAte(qual, TRECHO_DO_EMBALO)] : [])).filter((cada) => cada !== null);
+  return anteriores.length > 0 && atual > Math.max(...anteriores.map(Math.abs)) * VEZES_MAIS_RAPIDO;
+}
+
+function virouParaCima() {
+  const antes = pontos.slice(0, -1);
+  const fundo = antes.at(-1);
+  return antes.length > 2 && antes.every(({ y }, qual) => qual === 0 || y > antes[qual - 1].y) && document.documentElement.scrollHeight - innerHeight - fundo.y > innerHeight;
 }
 
 function vigiarToqueNoTopo() {
@@ -118,9 +141,10 @@ function vigiarToqueNoTopo() {
         subiuDe = null;
         return;
       }
+      if (embalo) esperarFimDoEmbalo();
+      pontos = [...pontos.filter(({ em }) => agora.em - em < MEMORIA_DO_EMBALO), agora];
       if (agora.y > de) subiuDe = null;
-      else if (subiuDe === null && agora.y < de && comecouSemDedo(agora)) subiuDe = de;
-      pontos = [...pontos.slice(-6), agora];
+      else if (subiuDe === null && agora.y < de && (!embalo || virouParaCima() || disparou())) subiuDe = de;
       if (subiuDe === null) return;
       const andou = subiuDe - agora.y;
       if (andou < innerHeight && !(agora.y <= 1 && !lista.noInicio())) return;
@@ -138,6 +162,9 @@ function vigiarDedo() {
     tocouEm = performance.now();
     pontos = [];
     subiuDe = null;
+    embalo = true;
+    if (tocando) clearTimeout(fimDoEmbalo);
+    else esperarFimDoEmbalo();
   };
   addEventListener('touchstart', aoTocar, { passive: true });
 }

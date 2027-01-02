@@ -51,6 +51,9 @@ muda conforme o aparelho. Não medimos em Android.
    mesmo se ela ainda estava baixando.
 9. O Safari não informa à página quanta memória ela usa. Um limite precisa contar outra coisa,
    como a distância percorrida.
+10. O toque no topo não gera evento de toque na página. `src/volta-ao-inicio.js` só o reconhece com a
+   lista parada ou quando a rolagem muda de sentido ou dispara. Uma pausa entre eventos pode ser a
+   tela ocupada montando fotos, e não conta como lista parada.
 
 ## Como testar
 
