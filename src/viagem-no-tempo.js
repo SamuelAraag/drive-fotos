@@ -11,7 +11,7 @@ function lerCores() {
 const cor = ([r, g, b], opacidade = 1) => `rgb(${r} ${g} ${b} / ${opacidade})`;
 const misturar = (a, b, quanto) => a.map((canal, qual) => Math.round(canal + (b[qual] - canal) * quanto));
 
-function desenharEstrada({ tela, largura, altura, ritmo, tom, cores, anos, ano }) {
+function desenharEstrada({ tela, largura, altura, ritmo, tom, cores, anos, ano, destaques }) {
   const x = largura / 2;
   const sumico = altura * 0.24;
   const chao = altura * 1.02;
@@ -40,43 +40,27 @@ function desenharEstrada({ tela, largura, altura, ritmo, tom, cores, anos, ano }
   }
   tela.textAlign = 'center';
   tela.textBaseline = 'middle';
-  const onde = Math.max(0.5, ano);
+  const onde = entre(ano, 0.5, anos.length - 0.5);
   const maisPerto = Math.min(anos.length - 1, Math.floor(onde + 1));
   const maisLonge = Math.max(0, maisPerto - ANOS_NA_ESTRADA);
   if (maisLonge > 0) {
     tela.font = '700 15px system-ui, sans-serif';
     tela.fillStyle = cor(cores.texto, 0.75);
-    tela.fillText(anos[0].texto, x, sumico - 16);
+    tela.fillText(anos[0], x, sumico - 16);
   }
   for (let qual = maisLonge; qual <= maisPerto; qual++) {
     const distancia = onde - qual - 0.5;
     if (distancia < -0.85) continue;
+    const destaque = destaques[qual];
     const escala = 1 / (1 + distancia * 0.95);
     const visivel = distancia < -0.3 ? entre((distancia + 0.85) / 0.55, 0, 1) ** 2 : entre(1.1 - distancia * 0.2, 0, 1) * (distancia > 0.5 ? 0.55 : 1);
     tela.font = `800 ${Math.round(Math.min(entre(largura * 0.27, 80, 170) * escala ** 1.35, largura * 0.36))}px system-ui, sans-serif`;
-    tela.fillStyle = cor(Math.abs(distancia) <= 0.5 ? cores.texto : tom, visivel);
-    tela.fillText(anos[qual].texto, x, Math.min(sumico + altura * 0.3 * escala - altura * 0.05, altura * 0.56));
+    tela.fillStyle = cor(misturar(tom, cores.texto, destaque), visivel + (1 - visivel) * destaque);
+    tela.fillText(anos[qual], x, Math.min(sumico + altura * 0.3 * escala - altura * 0.05, altura * 0.56));
   }
 }
 
-function anosDosMarcos(marcos, total) {
-  const anos = [];
-  for (const { y, texto } of marcos) {
-    const ano = texto.split(' ').at(-1);
-    if (anos.at(-1)?.texto !== ano) anos.push({ texto: ano, em: anos.length === 0 ? 0 : y / total });
-  }
-  return anos;
-}
-
-function anoCorrido(anos, fracao) {
-  const qual = Math.max(0, anos.findLastIndex(({ em }) => em <= fracao));
-  const de = anos[qual]?.em ?? 0;
-  const ate = anos[qual + 1]?.em ?? 1;
-  return qual + entre((fracao - de) / Math.max(ate - de, 1e-6), 0, 1);
-}
-
-export function comecarViagem(marcos, total, fracaoInicial) {
-  const anos = anosDosMarcos(marcos, total);
+export function comecarViagem({ anos, lugarEm }, fracaoInicial) {
   const cores = lerCores();
   const casa = Object.assign(document.createElement('div'), { className: 'viagem' });
   casa.setAttribute('aria-hidden', 'true');
@@ -93,12 +77,11 @@ export function comecarViagem(marcos, total, fracaoInicial) {
   let ritmo = 0;
   let ultimo = performance.now();
   let pedido = 0;
+  const destaques = anos.map((_, qual) => Number(qual === lugarEm(fracaoInicial).qual));
 
-  const escrever = () => {
-    const marco = marcos.findLast(({ y }) => y <= atual * total + innerHeight / 2) ?? marcos[0];
-    const [mes, , ano] = (marco?.texto ?? '').split(' ');
-    const textoDoMes = ano ? mes : '';
-    if (rotuloDoMes.textContent !== textoDoMes) rotuloDoMes.textContent = textoDoMes;
+  const destacar = (escolhido, passou) => {
+    const quanto = semMovimento.matches ? 1 : 1 - Math.exp(-passou * 14);
+    for (const qual of destaques.keys()) destaques[qual] += (Number(qual === escolhido) - destaques[qual]) * quanto;
   };
 
   const pintar = (agora) => {
@@ -111,8 +94,10 @@ export function comecarViagem(marcos, total, fracaoInicial) {
     tela.fillStyle = cor(cores.fundo);
     tela.fillRect(0, 0, largura, altura);
     const tom = atual < 0.5 ? misturar(cores.azul, cores.rosa, atual * 2) : misturar(cores.rosa, cores.ambar, atual * 2 - 1);
-    desenharEstrada({ tela, largura, altura, ritmo: semMovimento.matches ? 0 : ritmo, tom, cores, anos, ano: anoCorrido(anos, atual) });
-    escrever();
+    const { qual, andado, mes } = lugarEm(atual);
+    destacar(qual, passou);
+    desenharEstrada({ tela, largura, altura, ritmo: semMovimento.matches ? 0 : ritmo, tom, cores, anos, ano: qual + andado, destaques });
+    if (rotuloDoMes.textContent !== mes) rotuloDoMes.textContent = mes;
   };
 
   const girar = (agora) => {

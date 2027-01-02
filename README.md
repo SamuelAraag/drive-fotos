@@ -187,6 +187,7 @@ src/imagem.js    abre a imagem antes de mostrar, com quadro tracejado se falhar
 src/atalhos.js   atalhos de teclado, lista de atalhos e tutorial
 src/janela-da-grade.js   monta só as fotos perto da tela e, no celular, encurta a página
 src/volta-ao-inicio.js   reconhece o toque no topo e leva ao início
+src/percurso.js          diz o ano e o mês de cada ponto da lista, para o botão, o desenho e o teclado
 src/barra-de-anos.js     botão do ano, na lateral de Fotos e da página da pessoa
 src/viagem-no-tempo.js   desenho que aparece ao arrastar o botão do ano
 

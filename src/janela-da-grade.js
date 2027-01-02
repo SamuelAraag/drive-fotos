@@ -1,4 +1,5 @@
 import { avisarSalto, rolarSemContar, estaVoltando, registrarLista } from './volta-ao-inicio.js';
+import { criarPercurso } from './percurso.js';
 
 const ALVO = 60;
 const PRIMEIRAS = 150;
@@ -48,7 +49,7 @@ export function separarEmBlocos(grupos, { largura, colunas, vao, vaoDoDia, largu
     const certa = x === 0 || cheia || sobra < -FOLGA;
     const jaCortava = cortes.has(grupo.chave);
     if (!bloco || grupo.parte > 0 || (certa && novaLinha && (jaCortava || bloco.fotos >= limite))) {
-      bloco = { grupos: [], linhas: [], fotos: 0, continua: grupo.parte > 0 };
+      bloco = { grupos: [], linhas: [], linhaDoGrupo: [], fotos: 0, continua: grupo.parte > 0 };
       blocos.push(bloco);
       x = 0;
     }
@@ -61,6 +62,7 @@ export function separarEmBlocos(grupos, { largura, colunas, vao, vaoDoDia, largu
       x += vaoDoDia + ocupa;
     }
     bloco.grupos.push(grupo);
+    bloco.linhaDoGrupo.push(bloco.linhas.length - 1);
     bloco.fotos += grupo.fotos.length;
   }
   return blocos;
@@ -84,6 +86,7 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
   let ancora = null;
   let larguraVista = 0;
   let visivel = false;
+  let percursoFeito = null;
 
   const presentes = () => blocos.slice(inicio, fim);
   const somar = (lista) => lista.reduce((soma, { fotos }) => soma + fotos, 0);
@@ -108,7 +111,9 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
   }
 
   function soltar(bloco) {
+    const alturaDeAntes = bloco.altura;
     bloco.altura = bloco.no.getBoundingClientRect().height || bloco.altura;
+    if (bloco.altura !== alturaDeAntes) percursoFeito = null;
     soltarQuadros(quadrosEm(bloco.no));
     bloco.montado = false;
     bloco.no.replaceChildren();
@@ -211,26 +216,33 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
     return { comecos, total: Math.max(1, y - vao - innerHeight) };
   }
 
-  function percurso() {
-    const { comecos, total } = medirPercurso();
-    const marcos = blocos.flatMap(({ altura: alto, grupos: dias }, bloco) => dias.flatMap((grupo, qual) => marcosDo(grupo).map(({ parte, texto }) => ({ y: comecos[bloco] + (alto * (qual + parte)) / dias.length, texto }))));
-    return { marcos, total };
+  function marcosDoBloco(bloco, comeco) {
+    const { vaoDaLinha = 0 } = medidas ?? {};
+    const alturas = bloco.linhas.map((fileiras, linha) => (medidas ? altura({ linhas: [fileiras], continua: bloco.continua && linha === 0 }) : fileiras) + vaoDaLinha);
+    const escala = (bloco.altura + vaoDaLinha) / alturas.reduce((soma, alto) => soma + alto, 0);
+    const comecos = [0];
+    for (const alto of alturas) comecos.push(comecos.at(-1) + alto * escala);
+    return bloco.grupos.flatMap((grupo, qual) => {
+      const linha = bloco.linhaDoGrupo[qual];
+      return marcosDo(grupo).map(({ parte, texto }) => ({ y: comeco + comecos[linha] + (comecos[linha + 1] - comecos[linha]) * parte, texto }));
+    });
   }
 
-  function ondeEsta() {
+  function percurso() {
+    if (percursoFeito?.tela === innerHeight) return percursoFeito.percurso;
+    const { comecos, total } = medirPercurso();
+    const marcos = blocos.flatMap((bloco, qual) => marcosDoBloco(bloco, comecos[qual]));
+    percursoFeito = { tela: innerHeight, percurso: criarPercurso({ marcos, total, tela: innerHeight }) };
+    return percursoFeito.percurso;
+  }
+
+  function fracaoAtual() {
     if (blocos.length === 0 || grade.getClientRects().length === 0) return null;
     const { comecos, total } = medirPercurso();
     const qual = Math.max(inicio, blocos.findIndex(({ no }, posicao) => posicao >= inicio && posicao < fim && no.getBoundingClientRect().bottom > 0));
     const { top, height } = blocos[qual].no.getBoundingClientRect();
     const dentro = Math.min(1, Math.max(0, -top / Math.max(1, height)));
-    const { grupos: dias, altura: alto } = blocos[qual];
-    const daVez = Math.min(dias.length - 1, Math.floor(dentro * dias.length));
-    const marcos = marcosDo(dias[daVez]);
-    return {
-      total,
-      fracao: Math.min(1, (comecos[qual] + dentro * alto) / total),
-      texto: (marcos.findLast(({ parte }) => parte <= dentro * dias.length - daVez) ?? marcos[0]).texto,
-    };
+    return Math.min(1, (comecos[qual] + dentro * blocos[qual].altura) / total);
   }
 
   function irParaFracao(fracao) {
@@ -254,19 +266,6 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
     ajustar();
     avisarSalto();
     aoMudar();
-  }
-
-  function anoVizinho(passo) {
-    const { comecos, total } = medirPercurso();
-    const anos = [];
-    blocos.forEach(({ altura: alto, grupos: dias }, bloco) => dias.forEach(({ dia }, qual) => {
-      if (anos.at(-1)?.ano !== dia.slice(0, 4)) anos.push({ ano: dia.slice(0, 4), fracao: Math.min(1, (comecos[bloco] + (alto * qual) / dias.length + 1) / total) });
-    }));
-    const { fracao } = ondeEsta();
-    if (passo > 0) return (anos.find((cada) => cada.fracao > fracao + 0.0005) ?? anos.at(-1)).fracao;
-    const atual = anos.findLast((cada) => cada.fracao <= fracao + 0.0005) ?? anos[0];
-    const anterior = anos.findLastIndex((cada) => cada.fracao < atual.fracao - 0.0005);
-    return anterior <= 0 ? 0 : anos[anterior].fracao;
   }
 
   function trazerFoto(foto) {
@@ -303,6 +302,7 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
 
   function redesenhar(novos, aproveitar = {}, { recortar = false } = {}) {
     grupos = novos;
+    percursoFeito = null;
     medidas = medir() ?? medidas;
     const quadrosDeAntes = quadrosEm(grade);
     const montados = gruposPorPerto();
@@ -360,8 +360,10 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
   function remedir() {
     medidas = medir() ?? medidas;
     if (!medidas) return;
+    percursoFeito = null;
     for (const bloco of blocos) {
-      bloco.linhas = separarEmBlocos(bloco.grupos, medidas, { limite: Infinity })[0].linhas;
+      const { linhas, linhaDoGrupo } = separarEmBlocos(bloco.grupos, medidas, { limite: Infinity })[0];
+      Object.assign(bloco, { linhas, linhaDoGrupo });
       bloco.altura = altura(bloco);
       reservar(bloco);
     }
@@ -450,9 +452,8 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
     irAoInicio,
     trazerFoto,
     percurso,
-    ondeEsta,
+    fracaoAtual,
     irParaFracao,
-    anoVizinho,
     usarFoto(foto) {
       const bloco = blocoDaFoto(foto);
       if (bloco?.no.isConnected) usar(bloco);
@@ -469,6 +470,7 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
       inicio = 0;
       fim = 0;
       ancora = null;
+      percursoFeito = null;
       blocos = [];
       grupos = [];
       porChave = new Map();

@@ -24,10 +24,10 @@ export function ligarBarraDeAnos({ telas, lista }) {
 
   const curso = () => Math.max(1, barra.clientHeight - alca.offsetHeight);
 
-  function situar(fracao, texto) {
+  function situar(percurso, fracao) {
+    const { texto, ano: daVez } = percurso.lugarEm(fracao);
     alca.style.transform = `translateY(${Math.round(fracao * curso())}px)`;
-    const soAno = texto.split(' ').at(-1);
-    if (ano.textContent !== soAno) ano.textContent = soAno;
+    if (ano.textContent !== daVez) ano.textContent = daVez;
     alca.setAttribute('aria-valuenow', String(Math.round(fracao * 100)));
     alca.setAttribute('aria-valuetext', texto);
   }
@@ -43,10 +43,11 @@ export function ligarBarraDeAnos({ telas, lista }) {
   function atualizar({ mostrar = false } = {}) {
     marcado = false;
     if (arraste) return;
-    const onde = telas.some(({ hidden }) => hidden) ? null : lista.ondeEsta();
-    barra.hidden = !onde || onde.total < innerHeight * TELAS_PARA_TER_BARRA;
+    const fracao = telas.some(({ hidden }) => hidden) ? null : lista.fracaoAtual();
+    const percurso = fracao === null ? null : lista.percurso();
+    barra.hidden = !percurso || percurso.total < innerHeight * TELAS_PARA_TER_BARRA;
     if (barra.hidden) return;
-    situar(onde.fracao, onde.texto);
+    situar(percurso, fracao);
     if (mostrar) aparecer();
   }
 
@@ -67,13 +68,12 @@ export function ligarBarraDeAnos({ telas, lista }) {
     arraste.fracao = Math.min(1, Math.max(0, (y - arraste.pegou - top) / curso()));
     if (!arraste.viagem) {
       if (Math.abs(y - arraste.y) < COMECA_COM) return;
-      const { marcos, total } = lista.percurso();
-      Object.assign(arraste, { marcos, total, viagem: comecarViagem(marcos, total, arraste.inicial) });
+      const percurso = lista.percurso();
+      Object.assign(arraste, { percurso, viagem: comecarViagem(percurso, arraste.inicial) });
       barra.classList.add('barra-de-anos--viajando');
     }
     arraste.viagem.irPara(arraste.fracao);
-    const onde = arraste.fracao * arraste.total + innerHeight / 2;
-    situar(arraste.fracao, (arraste.marcos.findLast((marco) => marco.y <= onde) ?? arraste.marcos[0]).texto);
+    situar(arraste.percurso, arraste.fracao);
   }
 
   function largar({ desistiu = false } = {}) {
@@ -99,10 +99,10 @@ export function ligarBarraDeAnos({ telas, lista }) {
 
   alca.addEventListener('pointerdown', comCuidado((evento) => {
     if (arraste || evento.button > 0) return;
-    const onde = lista.ondeEsta();
-    if (!onde) return;
+    const fracao = lista.fracaoAtual();
+    if (fracao === null) return;
     alca.setPointerCapture(evento.pointerId);
-    arraste = { id: evento.pointerId, y: evento.clientY, pegou: evento.clientY - alca.getBoundingClientRect().top, inicial: onde.fracao, fracao: onde.fracao, viagem: null };
+    arraste = { id: evento.pointerId, y: evento.clientY, pegou: evento.clientY - alca.getBoundingClientRect().top, inicial: fracao, fracao, viagem: null };
     aparecer();
   }));
   alca.addEventListener('pointermove', comCuidado((evento) => arraste?.id === evento.pointerId && mover(evento.clientY)));
@@ -119,7 +119,7 @@ export function ligarBarraDeAnos({ telas, lista }) {
     if (passo === undefined && ponta === undefined) return;
     evento.preventDefault();
     evento.stopPropagation();
-    lista.irParaFracao(ponta ?? lista.anoVizinho(passo));
+    lista.irParaFracao(ponta ?? lista.percurso().anoVizinho(lista.fracaoAtual(), passo));
     atualizar({ mostrar: true });
   }));
   addEventListener('scroll', pedir, { passive: true });
