@@ -61,26 +61,29 @@ export async function voltarAoInicio({ chegou = false } = {}) {
 
 export const estaTocando = () => tocando;
 export const estaVoltando = () => voltando;
-const ritmo = (de, ate) => (de.y - ate.y) / Math.max(ate.em - de.em, 1);
 
-const EMBALO_PARADO = 250;
-const TRECHO_DO_EMBALO = 100;
-const TRECHO_DA_DISPARADA = 200;
-const VEZES_MAIS_RAPIDO = 3;
-const MENOR_DISPARADA = 12;
+const ALCANCE_DO_EMBALO = 1500;
+const MENOR_VELOCIDADE = 4;
+const TRECHO_DO_DEDO = 50;
+const DEDOS_SEGUIDOS = 1000;
+const EMBALO_FRACO = 1000;
+const PAUSA_DA_LISTA = 400;
+const TELAS_SEM_DEDO = 3;
 const ESPERA_DA_TROCA = 200;
-const MEMORIA_DO_EMBALO = 1500;
-let embalo = false;
-let fimDoEmbalo = null;
-let pontos = [];
-let subiuDe = null;
 let yAnterior = 0;
+let ultimoEm = -Infinity;
 let ignorarAte = 0;
+let velocidade = 0;
+let passosDoDedo = [];
+let partidas = { solto: 0, fraco: null, parado: null, virou: null };
+
+function recomecar(y) {
+  partidas = { solto: y, fraco: null, parado: null, virou: null };
+}
 
 export function avisarSalto(espera = 0) {
   yAnterior = scrollY;
-  subiuDe = null;
-  pontos = [{ em: performance.now(), y: scrollY }];
+  recomecar(scrollY);
   ignorarAte = Math.max(ignorarAte, performance.now() + espera);
 }
 
@@ -88,39 +91,35 @@ export function rolarSemContar(quanto, antes, { trocou = false } = {}) {
   if (Math.abs(quanto) > 0.5) scrollBy({ top: quanto, behavior: 'instant' });
   const andou = scrollY - antes;
   yAnterior += andou;
-  if (subiuDe !== null) subiuDe += andou;
-  pontos = pontos.map(({ em, y }) => ({ em, y: y + andou }));
+  partidas = Object.fromEntries(Object.entries(partidas).map(([nome, y]) => [nome, y === null ? null : y + andou]));
+  passosDoDedo = passosDoDedo.map(({ em, y }) => ({ em, y: y + andou }));
   if (trocou) ignorarAte = Math.max(ignorarAte, performance.now() + ESPERA_DA_TROCA);
 }
 
-function esperarFimDoEmbalo() {
-  clearTimeout(fimDoEmbalo);
-  const minha = setTimeout(async () => {
-    await quadro();
-    await quadro();
-    if (fimDoEmbalo === minha) embalo = false;
-  }, EMBALO_PARADO);
-  fimDoEmbalo = minha;
+function medirDedo(agora) {
+  const antes = passosDoDedo.findLast(({ em }) => agora.em - em >= TRECHO_DO_DEDO);
+  if (antes) velocidade = Math.max(velocidade, Math.abs(antes.y - agora.y) / (agora.em - antes.em));
+  passosDoDedo = [...passosDoDedo.slice(-20), agora];
 }
 
-function ritmoAte(qual, trecho) {
-  const antes = pontos.slice(0, qual).findLast(({ em }) => pontos[qual].em - em >= trecho);
-  return antes ? ritmo(antes, pontos[qual]) : null;
+function anotarPartidas(agora, de, pausa) {
+  const embaloFraco = agora.em - tocouEm >= EMBALO_FRACO;
+  if (agora.y > de) {
+    const longeDoFim = document.documentElement.scrollHeight - innerHeight - agora.y > innerHeight;
+    recomecar(agora.y);
+    partidas.virou = longeDoFim ? agora.y : null;
+    return;
+  }
+  if (embaloFraco) partidas.fraco ??= de;
+  if (embaloFraco && pausa >= PAUSA_DA_LISTA) partidas.parado = de;
 }
 
-function disparou() {
-  const ultimo = pontos.length - 1;
-  const atual = ritmoAte(ultimo, TRECHO_DA_DISPARADA);
-  if (atual === null || atual < MENOR_DISPARADA) return false;
-  const limite = pontos[ultimo].em - TRECHO_DA_DISPARADA;
-  const anteriores = pontos.flatMap(({ em }, qual) => (em <= limite ? [ritmoAte(qual, TRECHO_DO_EMBALO)] : [])).filter((cada) => cada !== null);
-  return anteriores.length > 0 && atual > Math.max(...anteriores.map(Math.abs)) * VEZES_MAIS_RAPIDO;
-}
-
-function virouParaCima() {
-  const antes = pontos.slice(0, -1);
-  const fundo = antes.at(-1);
-  return antes.length > 2 && antes.every(({ y }, qual) => qual === 0 || y > antes[qual - 1].y) && document.documentElement.scrollHeight - innerHeight - fundo.y > innerHeight;
+function subiuSemDedo({ y }, lista) {
+  const { solto, fraco, parado, virou } = partidas;
+  if (solto - y > Math.max(MENOR_VELOCIDADE, velocidade) * ALCANCE_DO_EMBALO) return true;
+  if (fraco !== null && fraco - y > innerHeight * TELAS_SEM_DEDO) return true;
+  if (virou !== null && virou - y > innerHeight * TELAS_SEM_DEDO) return true;
+  return parado !== null && (parado - y >= innerHeight || (y <= 1 && parado > y && !lista.noInicio()));
 }
 
 function vigiarToqueNoTopo() {
@@ -129,26 +128,22 @@ function vigiarToqueNoTopo() {
     () => {
       const agora = { em: performance.now(), y: scrollY };
       const de = yAnterior;
+      const pausa = agora.em - ultimoEm;
       yAnterior = agora.y;
+      ultimoEm = agora.em;
       const lista = listaNaTela();
       if (!lista || voltando || !soToque.matches || agora.em < ignorarAte || document.querySelector('dialog[open]')) {
-        pontos = [agora];
-        subiuDe = null;
+        recomecar(agora.y);
         return;
       }
       if (tocando) {
-        pontos = [];
-        subiuDe = null;
+        medirDedo(agora);
+        recomecar(agora.y);
         return;
       }
-      if (embalo) esperarFimDoEmbalo();
-      pontos = [...pontos.filter(({ em }) => agora.em - em < MEMORIA_DO_EMBALO), agora];
-      if (agora.y > de) subiuDe = null;
-      else if (subiuDe === null && agora.y < de && (!embalo || virouParaCima() || disparou())) subiuDe = de;
-      if (subiuDe === null) return;
-      const andou = subiuDe - agora.y;
-      if (andou < innerHeight && !(agora.y <= 1 && !lista.noInicio())) return;
-      subiuDe = null;
+      anotarPartidas(agora, de, pausa);
+      if (!subiuSemDedo(agora, lista)) return;
+      recomecar(agora.y);
       voltarAoInicio({ chegou: true }).catch((erro) => console.error(erro));
     },
     { passive: true },
@@ -157,14 +152,16 @@ function vigiarToqueNoTopo() {
 
 function vigiarDedo() {
   const aoTocar = ({ type, target, touches }) => {
-    if (type === 'touchstart') for (const evento of ['touchend', 'touchcancel']) target.addEventListener(evento, aoTocar, { once: true, passive: true });
+    const agora = performance.now();
+    if (type === 'touchstart') {
+      for (const evento of ['touchend', 'touchcancel']) target.addEventListener(evento, aoTocar, { once: true, passive: true });
+      if (agora - tocouEm > DEDOS_SEGUIDOS) velocidade = 0;
+      passosDoDedo = [{ em: agora, y: scrollY }];
+    }
     tocando = touches.length > 0;
-    tocouEm = performance.now();
-    pontos = [];
-    subiuDe = null;
-    embalo = true;
-    if (tocando) clearTimeout(fimDoEmbalo);
-    else esperarFimDoEmbalo();
+    tocouEm = agora;
+    yAnterior = scrollY;
+    recomecar(scrollY);
   };
   addEventListener('touchstart', aoTocar, { passive: true });
 }

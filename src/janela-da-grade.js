@@ -11,7 +11,9 @@ const soToque = matchMedia('(pointer: coarse)');
 const fotosNaFaixa = () => (soToque.matches ? 600 : Infinity);
 const maiorFaixa = () => (soToque.matches ? 900 : Infinity);
 const FOTOS_DE_SOBRA = 150;
-const ROLAGEM_PARADA = 250;
+const CONFERE_A_CADA = 60;
+const CONFERENCIAS_PARADA = 4;
+const MAIOR_ATRASO = 120;
 
 export function arrumarFilhos(pai, filhos) {
   const ficam = new Set(filhos);
@@ -189,10 +191,6 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
 
   function recentrar() {
     if (blocos.length === 0 || estaVoltando() || grade.getClientRects().length === 0 || document.querySelector('dialog[open]')) return;
-    if (estaTocando()) {
-      esperarParada();
-      return;
-    }
     const meio = blocos.findIndex(({ no }, qual) => qual >= inicio && qual < fim && no.getBoundingClientRect().bottom > innerHeight / 2);
     if (meio < 0) return;
     const falta = (inicio > 0 && somar(blocos.slice(inicio, meio)) < FOTOS_DE_SOBRA) || (fim < blocos.length && somar(blocos.slice(meio, fim)) < FOTOS_DE_SOBRA);
@@ -203,13 +201,23 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
 
   function esperarParada() {
     clearTimeout(parada);
-    parada = setTimeout(() => {
+    let y = scrollY;
+    let em = performance.now();
+    let paradas = 0;
+    const conferir = () => {
       try {
-        recentrar();
+        const agora = performance.now();
+        const quieta = scrollY === y && agora - em < MAIOR_ATRASO && !estaTocando();
+        paradas = quieta ? paradas + 1 : 0;
+        y = scrollY;
+        em = agora;
+        if (paradas < CONFERENCIAS_PARADA) parada = setTimeout(conferir, CONFERE_A_CADA);
+        else recentrar();
       } catch (erro) {
         console.error(erro);
       }
-    }, ROLAGEM_PARADA);
+    };
+    parada = setTimeout(conferir, CONFERE_A_CADA);
   }
 
   function irAoInicio() {
