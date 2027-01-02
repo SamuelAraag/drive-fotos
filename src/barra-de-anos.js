@@ -4,7 +4,7 @@ const TELAS_PARA_TER_BARRA = 12;
 const SOME_DEPOIS_DE = 2000;
 const COMECA_COM = 5;
 
-export function ligarBarraDeAnos({ tela, lista }) {
+export function ligarBarraDeAnos({ telas, lista }) {
   const barra = Object.assign(document.createElement('div'), { className: 'barra-de-anos', hidden: true });
   const alca = Object.assign(document.createElement('div'), { className: 'barra-de-anos__alca', tabIndex: 0 });
   alca.setAttribute('role', 'slider');
@@ -43,7 +43,7 @@ export function ligarBarraDeAnos({ tela, lista }) {
   function atualizar({ mostrar = false } = {}) {
     marcado = false;
     if (arraste) return;
-    const onde = tela.hidden ? null : lista.ondeEsta();
+    const onde = telas.some(({ hidden }) => hidden) ? null : lista.ondeEsta();
     barra.hidden = !onde || onde.total < innerHeight * TELAS_PARA_TER_BARRA;
     if (barra.hidden) return;
     situar(onde.fracao, onde.texto);
@@ -124,5 +124,7 @@ export function ligarBarraDeAnos({ tela, lista }) {
   }));
   addEventListener('scroll', pedir, { passive: true });
   addEventListener('resize', pedir, { passive: true });
+  const vigia = new MutationObserver(comCuidado(() => atualizar()));
+  for (const tela of telas) vigia.observe(tela, { attributes: true, attributeFilter: ['hidden'] });
   return { atualizar };
 }

@@ -1,4 +1,4 @@
-import { avisarSalto, rolarSemContar, estaNaPista, estaTocando, estaVoltando, registrarLista } from './volta-ao-inicio.js';
+import { avisarSalto, rolarSemContar, estaTocando, estaVoltando, registrarLista } from './volta-ao-inicio.js';
 
 const ALVO = 60;
 const PRIMEIRAS = 150;
@@ -23,20 +23,33 @@ export function arrumarFilhos(pai, filhos) {
   }
 }
 
+export function partirGrupos(grupos, colunas) {
+  const porParte = Math.ceil(ALVO / colunas) * colunas;
+  return grupos.flatMap((grupo) => {
+    const partes = Math.max(1, Math.round(grupo.fotos.length / porParte));
+    return Array.from({ length: partes }, (_, parte) => ({
+      ...grupo,
+      parte,
+      chave: parte === 0 ? grupo.dia : `${grupo.dia} ${parte}`,
+      fotos: partes === 1 ? grupo.fotos : grupo.fotos.slice(parte * porParte, parte === partes - 1 ? undefined : (parte + 1) * porParte),
+    }));
+  });
+}
+
 export function separarEmBlocos(grupos, { largura, colunas, vao, vaoDoDia, larguraDoTitulo, umPorLinha }, { cortes = new Set(), limite = ALVO } = {}) {
   const lado = (largura - (colunas - 1) * vao) / colunas;
   const blocos = [];
   let bloco = null;
   let x = 0;
   for (const grupo of grupos) {
-    const cheia = umPorLinha || grupo.fotos.length >= colunas;
+    const cheia = umPorLinha || grupo.parte > 0 || grupo.fotos.length >= colunas;
     const ocupa = cheia ? largura : Math.min(largura, Math.max(grupo.fotos.length * (lado + vao) - vao, larguraDoTitulo(grupo.dia)));
     const sobra = largura - (x + vaoDoDia + ocupa);
     const novaLinha = x === 0 || sobra < 0;
     const certa = x === 0 || cheia || sobra < -FOLGA;
-    const jaCortava = cortes.has(grupo.dia);
-    if (!bloco || (certa && novaLinha && (jaCortava || bloco.fotos >= limite))) {
-      bloco = { grupos: [], linhas: [], fotos: 0 };
+    const jaCortava = cortes.has(grupo.chave);
+    if (!bloco || grupo.parte > 0 || (certa && novaLinha && (jaCortava || bloco.fotos >= limite))) {
+      bloco = { grupos: [], linhas: [], fotos: 0, continua: grupo.parte > 0 };
       blocos.push(bloco);
       x = 0;
     }
@@ -54,14 +67,14 @@ export function separarEmBlocos(grupos, { largura, colunas, vao, vaoDoDia, largu
   return blocos;
 }
 
-export function alturaDoBloco(linhas, { largura, colunas, vao, vaoDaLinha, alturaDoTitulo }) {
-  const lado = Math.floor(((largura - (colunas - 1) * vao) / colunas - 0.1) * 64) / 64;
+export function alturaDoBloco(linhas, { largura, colunas, vao, vaoDaLinha, alturaDoTitulo, ajuste = 0.1 }) {
+  const lado = Math.floor(((largura - (colunas - 1) * vao) / colunas - ajuste) * 64) / 64;
   return linhas.reduce((soma, fileiras) => soma + alturaDoTitulo + vao + fileiras * (lado + vao) - vao, (linhas.length - 1) * vaoDaLinha);
 }
 
-export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, tituloDoDia, mesDoDia, emUso, aoMudar, aoTrocarDeFaixa }) {
-  const pincel = document.createElement('canvas').getContext('2d');
+export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desenharGrupo, soltarQuadros, marcosDo, emUso, aoMudar, aoTrocarDeFaixa }) {
   let blocos = [];
+  let porChave = new Map();
   let porDia = new Map();
   let grupos = [];
   let medidas = null;
@@ -70,55 +83,35 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
   let inicio = 0;
   let fim = 0;
   let parada = null;
+  let ancora = null;
+  let larguraVista = 0;
+  let visivel = false;
 
   const presentes = () => blocos.slice(inicio, fim);
   const somar = (lista) => lista.reduce((soma, { fotos }) => soma + fotos, 0);
 
-  function amostraDeDia() {
-    const amostra = document.createElement('div');
-    amostra.className = 'dia';
-    amostra.innerHTML = '<div class="dia__cabeca"><h3 class="dia__titulo">Hoje</h3><label class="dia__selecao"><input type="checkbox"></label></div><ul class="grade"></ul>';
-    return amostra;
-  }
-
-  function medir() {
-    const largura = grade.getBoundingClientRect().width;
-    if (largura === 0) return null;
-    const montado = grade.querySelector('.dia');
-    const dia = montado ?? amostraDeDia();
-    if (!montado) grade.append(dia);
-    const estilo = getComputedStyle(grade);
-    const cabeca = dia.querySelector('.dia__cabeca');
-    const letra = getComputedStyle(dia.querySelector('.dia__titulo'));
-    const selecionando = grade.classList.contains('grade--selecao');
-    const extra = selecionando ? dia.querySelector('.dia__selecao').getBoundingClientRect().width + parseFloat(getComputedStyle(cabeca).columnGap) : 0;
-    pincel.font = `${letra.fontWeight} ${letra.fontSize} ${letra.fontFamily}`;
-    const medida = {
-      largura,
-      colunas: Number(estilo.getPropertyValue('--colunas')),
-      vao: parseFloat(getComputedStyle(dia.querySelector('.grade')).columnGap),
-      vaoDaLinha: parseFloat(estilo.rowGap),
-      vaoDoDia: parseFloat(estilo.columnGap),
-      umPorLinha: !matchMedia('(min-width: 900px)').matches,
-      alturaDoTitulo: cabeca.getBoundingClientRect().height,
-      larguraDoTitulo: (qual) => pincel.measureText(tituloDoDia(qual)).width + extra,
-    };
-    if (!montado) dia.remove();
-    return medida;
-  }
-
-  const altura = (bloco) => (medidas ? alturaDoBloco(bloco.linhas, medidas) : bloco.fotos * 40);
+  const altura = (bloco) => (medidas ? alturaDoBloco(bloco.linhas, medidas) - (bloco.continua ? medidas.alturaDoTitulo + medidas.vao : 0) : bloco.fotos * 40);
+  const quadrosEm = (no) => [...no.querySelectorAll(quadros)];
+  const secoesMontadas = () => [...grade.querySelectorAll('[data-grupo]')];
+  const blocoDaFoto = ({ id, dia }) => {
+    const doDia = porDia.get(dia) ?? [];
+    return doDia.length < 2 ? doDia[0] : doDia.find(({ grupos: partes }) => partes.some((grupo) => grupo.dia === dia && grupo.fotos.some((foto) => foto.id === id)));
+  };
   const reservar = (bloco) => (bloco.no.style.height = bloco.montado ? '' : `${bloco.altura}px`);
 
   function montar(bloco, aproveitar) {
-    arrumarFilhos(bloco.no, bloco.grupos.map((grupo) => desenharGrupo(grupo, aproveitar)));
+    arrumarFilhos(bloco.no, bloco.grupos.map((grupo) => {
+      const secao = desenharGrupo(grupo, aproveitar);
+      secao.dataset.grupo = grupo.chave;
+      return secao;
+    }));
     bloco.montado = true;
     reservar(bloco);
   }
 
   function soltar(bloco) {
     bloco.altura = bloco.no.getBoundingClientRect().height || bloco.altura;
-    soltarQuadros([...bloco.no.querySelectorAll('.grade__quadro')]);
+    soltarQuadros(quadrosEm(bloco.no));
     bloco.montado = false;
     bloco.no.replaceChildren();
     reservar(bloco);
@@ -134,7 +127,7 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
 
   function ajustar() {
     marcado = false;
-    if (estaNaPista() || blocos.length === 0 || grade.getClientRects().length === 0) return;
+    if (blocos.length === 0 || grade.getClientRects().length === 0) return;
     const agora = performance.now();
     const entram = [];
     const saem = [];
@@ -149,6 +142,7 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
     if (entram.length > 0) montarSemPular(entram);
     if (saem.length > podemSair.length) agendarVolta();
     if (entram.length + podemSair.length > 0) aoMudar();
+    if (grade.getBoundingClientRect().width === larguraVista) guardarAncora();
   }
 
   function crescerParaBaixo() {
@@ -194,7 +188,7 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
   }
 
   function recentrar() {
-    if (blocos.length === 0 || estaNaPista() || estaVoltando() || grade.getClientRects().length === 0 || document.querySelector('dialog[open]')) return;
+    if (blocos.length === 0 || estaVoltando() || grade.getClientRects().length === 0 || document.querySelector('dialog[open]')) return;
     if (estaTocando()) {
       esperarParada();
       return;
@@ -225,7 +219,8 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
   function medirPercurso() {
     const vao = medidas?.vaoDaLinha ?? 0;
     let y = 0;
-    const comecos = blocos.map(({ altura: alto }) => {
+    const comecos = blocos.map(({ altura: alto, continua }) => {
+      if (continua) y += (medidas?.vao ?? 0) - vao;
       const comeco = y;
       y += alto + vao;
       return comeco;
@@ -235,7 +230,7 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
 
   function percurso() {
     const { comecos, total } = medirPercurso();
-    const marcos = blocos.flatMap(({ altura: alto, grupos: dias }, bloco) => dias.map(({ dia }, qual) => ({ y: comecos[bloco] + (alto * qual) / dias.length, texto: mesDoDia(dia) })));
+    const marcos = blocos.flatMap(({ altura: alto, grupos: dias }, bloco) => dias.flatMap((grupo, qual) => marcosDo(grupo).map(({ parte, texto }) => ({ y: comecos[bloco] + (alto * (qual + parte)) / dias.length, texto }))));
     return { marcos, total };
   }
 
@@ -246,10 +241,12 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
     const { top, height } = blocos[qual].no.getBoundingClientRect();
     const dentro = Math.min(1, Math.max(0, -top / Math.max(1, height)));
     const { grupos: dias, altura: alto } = blocos[qual];
+    const daVez = Math.min(dias.length - 1, Math.floor(dentro * dias.length));
+    const marcos = marcosDo(dias[daVez]);
     return {
       total,
       fracao: Math.min(1, (comecos[qual] + dentro * alto) / total),
-      texto: mesDoDia(dias[Math.min(dias.length - 1, Math.floor(dentro * dias.length))].dia),
+      texto: (marcos.findLast(({ parte }) => parte <= dentro * dias.length - daVez) ?? marcos[0]).texto,
     };
   }
 
@@ -287,8 +284,8 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
     return atual + passo <= 0 ? 0 : anos[Math.min(anos.length - 1, atual + passo)].fracao;
   }
 
-  function trazerDia(dia) {
-    const qual = blocos.indexOf(porDia.get(dia));
+  function trazerFoto(foto) {
+    const qual = blocos.indexOf(blocoDaFoto(foto));
     if (qual < 0) return false;
     const estavaFora = qual < inicio || qual >= fim;
     if (estavaFora) trocarFaixa(...faixaEmVolta(qual));
@@ -307,14 +304,14 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
     requestAnimationFrame(ajustar);
   }
 
-  function diasPorPerto() {
+  function gruposPorPerto() {
     const acima = [];
     const daqui = [];
-    for (const secao of grade.querySelectorAll('.dia')) {
-      const { dia } = secao.querySelector('.dia__cabeca').dataset;
-      if (secao.contains(document.activeElement)) daqui.unshift(dia);
-      else if (secao.getBoundingClientRect().bottom < 0) acima.unshift(dia);
-      else daqui.push(dia);
+    for (const secao of secoesMontadas()) {
+      const { grupo } = secao.dataset;
+      if (secao.contains(document.activeElement)) daqui.unshift(grupo);
+      else if (secao.getBoundingClientRect().bottom < 0) acima.unshift(grupo);
+      else daqui.push(grupo);
     }
     return [...daqui, ...acima];
   }
@@ -322,36 +319,42 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
   function redesenhar(novos, aproveitar = {}, { recortar = false } = {}) {
     grupos = novos;
     medidas = medir() ?? medidas;
-    const diasMontados = diasPorPerto();
+    const quadrosDeAntes = quadrosEm(grade);
+    const montados = gruposPorPerto();
     const noComeco = inicio === 0;
-    const diaVisto = [...grade.querySelectorAll('.dia')].find((secao) => secao.getBoundingClientRect().bottom > 0)?.querySelector('.dia__cabeca').dataset.dia;
-    const cortes = new Set(recortar ? [] : blocos.map((bloco) => bloco.grupos[0].dia));
+    const visivelAntes = secoesMontadas().find((secao) => secao.getBoundingClientRect().bottom > 0)?.dataset.grupo;
+    const cortes = new Set(recortar ? [] : blocos.map((bloco) => bloco.grupos[0].chave));
     const usados = new Set();
-    const antigos = porDia;
+    const antigos = porChave;
     const provisorias = { largura: 1000, colunas: 6, vao: 8, vaoDoDia: 16, umPorLinha: true, larguraDoTitulo: () => 0 };
-    blocos = separarEmBlocos(grupos, medidas ?? provisorias, { cortes, limite: cortes.size > 0 ? ALVO * 2 : ALVO });
+    blocos = separarEmBlocos(partirGrupos(grupos, (medidas ?? provisorias).colunas), medidas ?? provisorias, { cortes, limite: cortes.size > 0 ? ALVO * 2 : ALVO });
+    porChave = new Map();
     porDia = new Map();
     let primeiras = 0;
     for (const bloco of blocos) {
-      const antigo = bloco.grupos.map(({ dia }) => antigos.get(dia)).find((candidato) => candidato && !usados.has(candidato.no));
+      const antigo = bloco.grupos.map(({ chave }) => antigos.get(chave)).find((candidato) => candidato && !usados.has(candidato.no));
       bloco.no = antigo?.no ?? document.createElement('div');
-      bloco.no.className = 'bloco';
+      bloco.no.className = bloco.continua ? 'bloco bloco--continua' : 'bloco';
       bloco.usadoEm = antigo?.usadoEm;
       bloco.altura = altura(bloco);
       usados.add(bloco.no);
-      for (const { dia } of bloco.grupos) porDia.set(dia, bloco);
-      bloco.montado = diasMontados.length === 0 && Boolean(medidas) && primeiras < PRIMEIRAS;
+      for (const { chave, dia } of bloco.grupos) {
+        porChave.set(chave, bloco);
+        porDia.set(dia, [...(porDia.get(dia) ?? []), bloco]);
+      }
+      bloco.montado = montados.length === 0 && Boolean(medidas) && primeiras < PRIMEIRAS;
       primeiras += bloco.fotos;
     }
     let mantidas = 0;
-    for (const dia of diasMontados) {
-      const bloco = porDia.get(dia);
+    for (const chave of montados) {
+      const bloco = porChave.get(chave);
       if (!bloco || bloco.montado) continue;
       if (mantidas >= LIMITE_AO_REDESENHAR) break;
       bloco.montado = true;
       mantidas += bloco.fotos;
     }
-    const visto = diaVisto === undefined ? 0 : Math.max(0, blocos.indexOf(porDia.get(diaVisto)) >= 0 ? blocos.indexOf(porDia.get(diaVisto)) : blocos.findIndex((bloco) => bloco.grupos.at(-1).dia <= diaVisto));
+    const mesmo = blocos.indexOf(porChave.get(visivelAntes));
+    const visto = visivelAntes === undefined ? 0 : Math.max(0, mesmo >= 0 ? mesmo : blocos.findIndex((bloco) => bloco.grupos.at(-1).dia <= visivelAntes.split(' ')[0]));
     const doComeco = blocos.length > 0 ? faixaEmVolta(0) : [0, 0];
     const sobraEmbaixo = doComeco[1] === blocos.length || somar(blocos.slice(visto, doComeco[1])) > FOTOS_DE_SOBRA;
     [inicio, fim] = blocos.length === 0 || (noComeco && visto < doComeco[1] && sobraEmbaixo) ? doComeco : faixaEmVolta(visto);
@@ -365,6 +368,7 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
       }
     }
     arrumarFilhos(grade, presentes().map(({ no }) => no));
+    soltarQuadros(quadrosDeAntes.filter((quadro) => !quadro.isConnected));
     avisarSalto();
   }
 
@@ -401,52 +405,72 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
     for (const bloco of perto) usar(bloco);
   }
 
-  let larguraVista = 0;
-  let visivel = false;
+  function conferirLargura({ sempre = true } = {}) {
+    const largura = grade.getBoundingClientRect().width;
+    const reapareceu = largura > 0 && !visivel;
+    visivel = largura > 0;
+    if ((reapareceu || sempre) && largura === larguraVista) ajustar();
+    if (!visivel || largura === larguraVista) return;
+    larguraVista = largura;
+    if (blocos.length === 0) return;
+    const lugar = reapareceu ? null : ancora;
+    redesenhar(grupos, aproveitarMontados(), { recortar: true });
+    if (lugar) voltarAAncora(lugar);
+    ajustar();
+    aoMudar();
+  }
+
+  function guardarAncora() {
+    ancora = null;
+    if (scrollY <= 0) return;
+    const bloco = presentes().find(({ montado, no }) => montado && no.getBoundingClientRect().bottom > 0);
+    const quadro = bloco && quadrosEm(bloco.no).find((cada) => cada.getBoundingClientRect().bottom > 0);
+    if (quadro) ancora = { id: chaveDoQuadro(quadro), topo: quadro.getBoundingClientRect().top };
+  }
+
+  function voltarAAncora({ id, topo }) {
+    const grupo = grupos.find(({ fotos }) => fotos.some((foto) => foto.id === id));
+    if (!grupo) return;
+    trazerFoto({ id, dia: grupo.dia });
+    for (let vez = 0; vez < 2; vez++) {
+      const quadro = quadrosEm(grade).find((cada) => chaveDoQuadro(cada) === id);
+      if (quadro) scrollBy({ top: quadro.getBoundingClientRect().top - topo, behavior: 'instant' });
+      ajustar();
+    }
+  }
+
   new ResizeObserver(() => {
     try {
-      const largura = grade.getBoundingClientRect().width;
-      const reapareceu = largura > 0 && !visivel;
-      visivel = largura > 0;
-      if (reapareceu && largura === larguraVista) ajustar();
-      if (!visivel || largura === larguraVista) return;
-      larguraVista = largura;
-      if (blocos.length === 0) return;
-      const ancora = blocos.find((bloco) => bloco.montado && bloco.no.getBoundingClientRect().bottom > 0);
-      const quadro = ancora && [...ancora.no.querySelectorAll('.grade__quadro')].find((cada) => cada.getBoundingClientRect().bottom > 0);
-      const topo = scrollY > 0 ? quadro?.getBoundingClientRect().top : undefined;
-      redesenhar(grupos, aproveitarMontados(), { recortar: true });
-      if (topo !== undefined && quadro.isConnected) scrollBy({ top: quadro.getBoundingClientRect().top - topo, behavior: 'instant' });
-      ajustar();
-      aoMudar();
+      conferirLargura({ sempre: false });
     } catch (erro) {
       console.error(erro);
     }
   }).observe(regua);
-  registrarLista(grade, ajustar, () => presentes().map(({ no, grupos: dias }) => ({ no, textos: dias.map(({ dia }) => mesDoDia(dia)) })), { noInicio: () => inicio === 0, irAoInicio });
+  registrarLista({ casa: grade, ajustar, noInicio: () => inicio === 0, irAoInicio });
   addEventListener('scroll', pedirAjuste, { passive: true });
   addEventListener('scroll', esperarParada, { passive: true });
 
   function aproveitarMontados() {
     return {
-      quadros: new Map([...grade.querySelectorAll('.grade__quadro')].map((quadro) => [quadro.dataset.id, quadro])),
-      secoes: new Map([...grade.querySelectorAll('.dia')].map((secao) => [secao.querySelector('.dia__cabeca').dataset.dia, secao])),
+      quadros: new Map(quadrosEm(grade).map((quadro) => [chaveDoQuadro(quadro), quadro])),
+      secoes: new Map(secoesMontadas().map((secao) => [secao.dataset.grupo, secao])),
     };
   }
 
   return {
     redesenhar: (novos) => redesenhar(novos, aproveitarMontados()),
     ajustar,
+    conferirLargura,
     remedir,
     noInicio: () => inicio === 0,
     irAoInicio,
-    trazerDia,
+    trazerFoto,
     percurso,
     ondeEsta,
     irParaFracao,
     anoVizinho,
-    usarDia(dia) {
-      const bloco = porDia.get(dia);
+    usarFoto(foto) {
+      const bloco = blocoDaFoto(foto);
       if (bloco?.no.isConnected) usar(bloco);
     },
     usarEmVolta,
@@ -461,10 +485,13 @@ export function criarJanela({ grade, regua, desenharGrupo, soltarQuadros, titulo
       clearTimeout(parada);
       inicio = 0;
       fim = 0;
+      ancora = null;
       blocos = [];
       grupos = [];
+      porChave = new Map();
       porDia = new Map();
       grade.replaceChildren();
+      aoTrocarDeFaixa(true);
     },
   };
 }

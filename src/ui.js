@@ -2,7 +2,7 @@ import { analisar, diaEmTexto, fmtTamanho } from './foto.js';
 import { abrirAjuda, agendarTutorial, avisarTutorial, ehMac, garantirParadaNaGrade, ligarAtalhos, seguirFoco, temTeclado } from './atalhos.js';
 import { ligarGestos } from './gestos.js';
 import { arrumarFilhos, criarJanela } from './janela-da-grade.js';
-import { rostinhoDaFoto } from './janela-de-rostinhos.js';
+import * as rostinhos from './janela-de-rostinhos.js';
 import { ligarBarraDeAnos } from './barra-de-anos.js';
 import { animarOQueAparece, avisarSalto, estaTocando, voltarAoInicio } from './volta-ao-inicio.js';
 import { BASE_DE_TESTES, REPO_DADOS, lerToken } from './github.js';
@@ -297,26 +297,31 @@ let distantes = [];
 let atalhoDeRepetidas = false;
 let voo = null;
 let fotosPorId = new Map();
+let idsDoDia = new Map();
 let baixarAtual = null;
 
 const quadroDe = (id) => {
   const seletor = `[data-id="${id}"]`;
   const quadro = $('grade').querySelector(seletor);
   if (!fotosPorId.has(id)) return quadro;
-  janela.usarDia(fotosPorId.get(id).dia);
+  janela.usarFoto(fotosPorId.get(id));
   return $('grade').querySelector(seletor);
 };
 
+const naTelaPessoas = () => !$('tela-pessoas').hidden;
+
 function centralizar(id) {
   for (let vez = 0; vez < 2; vez++) {
-    quadroDe(id)?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    janela.ajustar();
+    const daPessoa = naTelaPessoas();
+    (daPessoa ? rostinhos.rostinhoDaFoto(id) : quadroDe(id))?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    (daPessoa ? rostinhos : janela).ajustar();
   }
   avisarSalto();
 }
 
 function trazerParaALista(id) {
-  if ($('tela-principal').hidden || !fotosPorId.has(id) || !janela.trazerDia(fotosPorId.get(id).dia)) return false;
+  const estavaFora = naTelaPessoas() ? rostinhos.trazerRostinho(id) : !$('tela-principal').hidden && fotosPorId.has(id) && janela.trazerFoto(fotosPorId.get(id));
+  if (!estavaFora) return false;
   centralizar(id);
   return true;
 }
@@ -338,7 +343,7 @@ function rolarAoLugar({ y, id, topo, noInicio }) {
     janela.ajustar();
     return;
   }
-  janela.trazerDia(fotosPorId.get(id).dia);
+  janela.trazerFoto(fotosPorId.get(id));
   for (let vez = 0; vez < 2; vez++) {
     scrollBy({ top: (quadroDe(id)?.getBoundingClientRect().top ?? topo) - topo, behavior: 'instant' });
     janela.ajustar();
@@ -658,9 +663,16 @@ function atualizarQuadro(quadro, foto) {
   if (imagem) marcarGiro(imagem, giroDe(foto));
 }
 
+function marcarCaixaDoDia(caixa, dia, ids) {
+  const doDia = idsDoDia.get(dia) ?? [];
+  const marcadas = doDia.filter((id) => ids.has(id)).length;
+  caixa.checked = doDia.length > 0 && marcadas === doDia.length;
+  caixa.indeterminate = marcadas > 0 && marcadas < doDia.length;
+}
+
 function desenharGrupo(grupo, { secoes = new Map(), quadros = new Map() } = {}) {
   const selecao = selecaoNaGrade;
-  const secao = secoes.get(grupo.dia) ?? novaSecao(grupo);
+  const secao = secoes.get(grupo.chave) ?? novaSecao(grupo);
   const titulo = secao.querySelector('.dia__titulo');
   const caixaDia = secao.querySelector('.dia__selecao input');
   if (titulo.textContent !== tituloDoDia(grupo.dia)) {
@@ -680,9 +692,7 @@ function desenharGrupo(grupo, { secoes = new Map(), quadros = new Map() } = {}) 
     return quadro;
   });
   arrumarFilhos(secao.querySelector('.grade'), doGrupo);
-  const marcadas = grupo.fotos.filter((foto) => selecao.ids.has(foto.id)).length;
-  caixaDia.checked = marcadas === grupo.fotos.length;
-  caixaDia.indeterminate = marcadas > 0 && marcadas < grupo.fotos.length;
+  marcarCaixaDoDia(caixaDia, grupo.dia, selecao.ids);
   return secao;
 }
 
@@ -700,25 +710,60 @@ function soltarQuadros(quadros) {
   quadrosComMiniatura = quadrosComMiniatura.filter((quadro) => !saem.has(quadro));
 }
 
+const pincel = document.createElement('canvas').getContext('2d');
+
+function amostraDeDia() {
+  const amostra = document.createElement('div');
+  amostra.className = 'dia';
+  amostra.innerHTML = '<div class="dia__cabeca"><h3 class="dia__titulo">Hoje</h3><label class="dia__selecao"><input type="checkbox"></label></div><ul class="grade"></ul>';
+  return amostra;
+}
+
+function medirGrade() {
+  const grade = $('grade');
+  const largura = grade.getBoundingClientRect().width;
+  if (largura === 0) return null;
+  const montado = grade.querySelector('.dia');
+  const dia = montado ?? amostraDeDia();
+  if (!montado) grade.append(dia);
+  const estilo = getComputedStyle(grade);
+  const cabeca = dia.querySelector('.dia__cabeca');
+  const letra = getComputedStyle(dia.querySelector('.dia__titulo'));
+  const selecionando = grade.classList.contains('grade--selecao');
+  const extra = selecionando ? dia.querySelector('.dia__selecao').getBoundingClientRect().width + parseFloat(getComputedStyle(cabeca).columnGap) : 0;
+  pincel.font = `${letra.fontWeight} ${letra.fontSize} ${letra.fontFamily}`;
+  const medida = {
+    largura,
+    colunas: Number(estilo.getPropertyValue('--colunas')),
+    vao: parseFloat(getComputedStyle(dia.querySelector('.grade')).columnGap),
+    vaoDaLinha: parseFloat(estilo.rowGap),
+    vaoDoDia: parseFloat(estilo.columnGap),
+    umPorLinha: !matchMedia('(min-width: 900px)').matches,
+    alturaDoTitulo: cabeca.getBoundingClientRect().height,
+    larguraDoTitulo: (qual) => pincel.measureText(tituloDoDia(qual)).width + extra,
+  };
+  if (!montado) dia.remove();
+  return medida;
+}
+
 const janela = criarJanela({
   grade: $('grade'),
   regua: document.querySelector('.cabeca-da-grade'),
+  quadros: '.grade__quadro',
+  chaveDoQuadro: (quadro) => quadro.dataset.id,
+  medir: medirGrade,
   desenharGrupo,
   soltarQuadros,
-  tituloDoDia,
-  mesDoDia,
+  marcosDo: ({ dia }) => [{ parte: 0, texto: mesDoDia(dia) }],
   emUso: (no) => no.contains(document.activeElement) || (quadroEscondido !== null && no.contains(quadroEscondido)),
   aoMudar: garantirParadaNaGrade,
   aoTrocarDeFaixa: (noInicio) => $('tela-principal').classList.toggle('longe-do-inicio', !noInicio),
 });
 
-const barraDeAnos = ligarBarraDeAnos({ tela: $('tela-principal'), lista: janela });
-new MutationObserver(() => barraDeAnos.atualizar()).observe($('tela-principal'), { attributes: true, attributeFilter: ['hidden'] });
+const barraDeAnos = ligarBarraDeAnos({ telas: [$('tela-principal')], lista: janela });
 
 function redesenharGrade(grupos) {
-  const quadros = [...$('grade').querySelectorAll('.grade__quadro')];
   janela.redesenhar(grupos);
-  soltarQuadros(quadros.filter((quadro) => !quadro.isConnected));
   garantirParadaNaGrade();
 }
 
@@ -904,7 +949,7 @@ function posicoesVisiveis() {
   if (!podeAnimar()) return posicoes;
   for (const no of $('grade').querySelectorAll('[data-id], [data-dia]')) {
     const caixa = no.getBoundingClientRect();
-    if (caixa.bottom < -innerHeight || caixa.top > innerHeight * 2) continue;
+    if (caixa.height === 0 || caixa.bottom < -innerHeight || caixa.top > innerHeight * 2) continue;
     posicoes.set(no.dataset.id ?? `dia:${no.dataset.dia}`, caixa);
   }
   return posicoes;
@@ -915,6 +960,7 @@ function deslizarDe(posicoes) {
     const de = posicoes.get(no.dataset.id ?? `dia:${no.dataset.dia}`);
     if (!de) continue;
     const para = no.getBoundingClientRect();
+    if (para.height === 0) continue;
     const dx = de.left - para.left;
     const dy = de.top - para.top;
     if (dx || dy) animar(no, [{ transform: `translate(${dx}px, ${dy}px)` }, { transform: 'none' }], { duration: 300 });
@@ -951,6 +997,7 @@ export function renderPrincipal(grupos, { total, espaco }, baixar, selecao = { a
   const posicoes = posicoesVisiveis();
   baixarAtual = baixar;
   fotosPorId = new Map(grupos.flatMap((grupo) => grupo.fotos).map((foto) => [foto.id, foto]));
+  idsDoDia = new Map(grupos.map(({ dia, fotos }) => [dia, fotos.map(({ id }) => id)]));
   $('principal-vazia').hidden = total > 0;
 
   $('uso').hidden = total === 0;
@@ -1012,11 +1059,7 @@ export function atualizarSelecao(ativa, ids, total, todasFavoritas = false) {
     else botao.removeAttribute('aria-pressed');
   }
   for (const cabeca of $('grade').querySelectorAll('.dia__cabeca')) {
-    const caixas = [...cabeca.closest('.dia').querySelectorAll('.grade__quadro')];
-    const quantidade = caixas.filter((quadro) => ids.has(quadro.dataset.id)).length;
-    const caixaDia = cabeca.querySelector('input');
-    caixaDia.checked = caixas.length > 0 && quantidade === caixas.length;
-    caixaDia.indeterminate = quantidade > 0 && quantidade < caixas.length;
+    marcarCaixaDoDia(cabeca.querySelector('input'), cabeca.dataset.dia, ids);
   }
 }
 
@@ -1223,7 +1266,7 @@ function trocarAmbiente(url) {
 let abertoPelaFaixa = false;
 
 const quadroDoVisor = (id) => {
-  if (!$('tela-pessoas').hidden) return rostinhoDaFoto(id) ?? $('tela-pessoas').querySelector(`[data-foto="${id}"]`);
+  if (!$('tela-pessoas').hidden) return rostinhos.rostinhoDaFoto(id) ?? $('tela-pessoas').querySelector(`[data-foto="${id}"]`);
   return (abertoPelaFaixa && $('favoritas-faixa')?.querySelector(`[data-id="${id}"]`)) || quadroDe(id);
 };
 
@@ -1232,7 +1275,7 @@ let trazendo = null;
 const estaNaFaixaDeFavoritas = (id) => abertoPelaFaixa && Boolean($('favoritas-faixa')?.querySelector(`[data-id="${id}"]`));
 
 function trazerAberta(id) {
-  if (estaNaFaixaDeFavoritas(id) || !$('tela-pessoas').hidden) return;
+  if (estaNaFaixaDeFavoritas(id)) return;
   if (trazerParaALista(id)) tirarDaGrade(id);
 }
 
@@ -1889,8 +1932,7 @@ function ligarVisor(acoes) {
   $('grade').addEventListener('change', (evento) => {
     const caixa = evento.target.closest('.dia__selecao input');
     if (!caixa) return;
-    const ids = [...caixa.closest('.dia').querySelectorAll('.grade__quadro')].map((quadro) => quadro.dataset.id);
-    acoes.definirSelecaoDoDia(ids, caixa.checked);
+    acoes.definirSelecaoDoDia(idsDoDia.get(caixa.closest('.dia__cabeca').dataset.dia) ?? [], caixa.checked);
   });
   $('visor-fechar').addEventListener('click', () => fecharComEfeito());
   $('visor-info').addEventListener('click', alternarPainel);
@@ -2742,7 +2784,7 @@ function ligarIrAoInicio() {
   let conferindo = false;
   const conferir = () => {
     conferindo = false;
-    botao.hidden = scrollY < innerHeight * TELAS_ATE_O_BOTAO_DE_INICIO && ($('tela-principal').hidden || janela.noInicio());
+    botao.hidden = scrollY < innerHeight * TELAS_ATE_O_BOTAO_DE_INICIO && ($('tela-principal').hidden ? rostinhos.noInicio() : janela.noInicio());
   };
   addEventListener(
     'scroll',
@@ -2758,7 +2800,7 @@ function ligarIrAoInicio() {
   });
   new IntersectionObserver(([{ isIntersecting: noRodape }]) => $('uso').classList.toggle('uso--no-rodape', noRodape), { rootMargin: '0px 0px -24px 0px' }).observe(document.querySelector('.rodape'));
   botao.addEventListener('click', () => {
-    const perto = scrollY < innerHeight * TELAS_COM_ROLAGEM_SUAVE && $('tela-principal').hidden;
+    const perto = scrollY < innerHeight * TELAS_COM_ROLAGEM_SUAVE && $('tela-principal').hidden && rostinhos.noInicio();
     if (perto) scrollTo({ top: 0, behavior: semMovimento.matches ? 'auto' : 'smooth' });
     else {
       voltarAoInicio().then(

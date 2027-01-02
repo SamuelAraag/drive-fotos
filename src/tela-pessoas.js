@@ -12,7 +12,8 @@ import { giroDe, marcarGiro, porConferir } from './giros.js';
 import * as posicao from './posicao-das-fotos.js';
 import { marcarEspera, marcarFalha, mostrarQuandoAbrir } from './imagem.js';
 import { entrarNoPar, esperarNoPar, ligarDeslize, sairDoPar, vestirPar } from './deslize-de-duvida.js';
-import { animarOQueAparece } from './volta-ao-inicio.js';
+import { ligarBarraDeAnos } from './barra-de-anos.js';
+import { animarOQueAparece, avisarSalto } from './volta-ao-inicio.js';
 
 const $ = (id) => document.getElementById(id);
 const ROTA = '#pessoas';
@@ -60,6 +61,8 @@ let rostosDoFim = '';
 let nomeando = null;
 let salvando = false;
 let rolagemDaLista = 0;
+let barraDeAnos = null;
+const ESPERA_DA_TROCA = 100;
 let abertaPelaLista = null;
 let marcadaSozinha = null;
 let parteAtual = null;
@@ -348,6 +351,7 @@ function anosDe(rostos) {
 
 const resumoDe = (pessoa) => `${contar(fotosDe(pessoa), 'foto', 'fotos')}, ${anosDe(rostosDe(pessoa))}`;
 
+const MES_POR_EXTENSO = new Intl.DateTimeFormat('pt-BR', { month: 'long', year: 'numeric' });
 const DIA_POR_EXTENSO = new Intl.DateTimeFormat('pt-BR', { day: 'numeric', month: 'long', year: 'numeric' });
 const dataDe = ({ dia }) => DIA_POR_EXTENSO.format(new Date(Number(dia.slice(0, 4)), Number(dia.slice(4, 6)) - 1, Number(dia.slice(6, 8))));
 
@@ -974,7 +978,20 @@ function rostoNaPessoa({ rosto, capa }) {
 
 function itemDaPessoa(pessoa, rosto) {
   const capa = rosto.id === pessoa.capa?.rosto;
-  return { chave: rosto.id, foto: rosto.foto.id, versao: `${rosto.foto.id} ${rosto.foto.miniatura} ${capa}`, rosto, capa };
+  return { id: rosto.id, foto: rosto.foto.id, versao: `${rosto.foto.id} ${rosto.foto.miniatura} ${capa}`, rosto, capa };
+}
+
+function mesesDoAno({ fotos }) {
+  const marcos = [];
+  let anterior = null;
+  for (const [qual, { rosto }] of fotos.entries()) {
+    const mes = rosto.foto.dia.slice(0, 6);
+    if (mes === anterior) continue;
+    anterior = mes;
+    const texto = MES_POR_EXTENSO.format(new Date(Number(mes.slice(0, 4)), Number(mes.slice(4)) - 1, 1));
+    marcos.push({ parte: qual / fotos.length, texto: texto.charAt(0).toUpperCase() + texto.slice(1) });
+  }
+  return marcos;
 }
 
 const rostosEmOrdem = (pessoa) => rostosDe(pessoa).sort((a, b) => (a.foto.id < b.foto.id ? 1 : a.foto.id > b.foto.id ? -1 : 0));
@@ -1000,11 +1017,15 @@ function desenharPessoa(pessoa) {
     porAno.get(ano).push(rosto);
   }
   rostinhos.mostrar(
+    pessoa.id,
     [...porAno].map(([ano, lista]) => {
-      const titulo = criar('h3', 'pessoa__ano', String(ano));
       const idade = ano - pessoa.nascimento;
-      if (pessoa.nascimento && idade >= 0) titulo.append(criar('span', 'texto-suave', idade === 0 ? '(ano em que nasceu)' : `(${contar(idade, 'ano', 'anos')})`));
-      return { chave: `${pessoa.id} ${ano}`, titulo, itens: lista.map((rosto) => itemDaPessoa(pessoa, rosto)) };
+      const titulo = () => {
+        const linha = criar('h3', 'pessoa__ano', String(ano));
+        if (pessoa.nascimento && idade >= 0) linha.append(criar('span', 'texto-suave', idade === 0 ? '(ano em que nasceu)' : `(${contar(idade, 'ano', 'anos')})`));
+        return linha;
+      };
+      return { dia: String(ano), titulo, fotos: lista.map((rosto) => itemDaPessoa(pessoa, rosto)) };
     }),
   );
 }
@@ -1190,7 +1211,9 @@ const GESTOS_DE_ROLAGEM = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
 export function irParaOTopo() {
   const rota = location.hash;
   const relogios = ESPERAS_DO_TOPO.map((espera) => setTimeout(protegido(() => {
-    if (location.hash === rota && scrollY !== 0) scrollTo(0, 0);
+    if (location.hash !== rota || scrollY === 0) return;
+    scrollTo(0, 0);
+    avisarSalto(ESPERA_DA_TROCA);
   }), espera));
   const parar = () => {
     for (const espera of relogios) clearTimeout(espera);
@@ -1223,6 +1246,7 @@ export function desenhar() {
   if (pessoa) {
     papel.desenhar(pessoa);
     rostinhos.ajustar();
+    barraDeAnos.atualizar();
   } else rostinhos.limpar();
   if (mesmaParte) {
     deslizar(antes);
@@ -1230,7 +1254,10 @@ export function desenhar() {
   }
   parteAtual = chave;
   const naLista = parte === 'pessoas-lista';
-  requestAnimationFrame(() => scrollTo(0, naLista ? rolagemDaLista : 0));
+  requestAnimationFrame(() => {
+    scrollTo(0, naLista ? rolagemDaLista : 0);
+    avisarSalto(ESPERA_DA_TROCA);
+  });
   (pessoa ? $('pessoa-nome') : naLista ? $('pessoas-titulo') : tituloDaDuvida()).focus({ preventScroll: true });
   if (document.documentElement.classList.contains('levando-rosto')) return;
   animarOQueAparece($(parte), [{ opacity: 0, transform: 'translateY(12px)' }, { opacity: 1, transform: 'none' }], { duration: 200, easing: CURVA });
@@ -2307,7 +2334,16 @@ function ligarTela() {
 
 export function ligar(dependencias) {
   deps = dependencias;
-  rostinhos.ligar({ casa: $('pessoa-anos'), criarItem: rostoNaPessoa, aoSoltar: (item) => soltarDaLista(item.querySelector('img')), aproveitar: aproveitarNaLista });
+  const lista = rostinhos.ligar({
+    casa: $('pessoa-anos'),
+    regua: $('pessoa-corpo'),
+    criarItem: rostoNaPessoa,
+    aoSoltar: (item) => soltarDaLista(item.querySelector('img')),
+    aproveitar: aproveitarNaLista,
+    marcosDo: mesesDoAno,
+    aoTrocarDeFaixa: (noInicio) => $('pessoas-uma').classList.toggle('longe-do-inicio', !noInicio),
+  });
+  barraDeAnos = ligarBarraDeAnos({ telas: [$('tela-pessoas'), $('pessoas-uma')], lista });
   acervo.ligar({ ...dependencias, aoTrocarRostos: esquecerRecortes });
   papel.ligar({ protegido, comTrava, animar, avisar, fecharRecado, abrirEscolha, nomeDe, rostosParaEscolher, enderecoDaMiniatura: deps.enderecoDaMiniatura, enderecoDoOriginal: deps.enderecoDoOriginal });
   ligarTela();

@@ -37,20 +37,19 @@ muda conforme o aparelho. Não medimos em Android.
 3. Evitar `will-change`, `filter`, `backdrop-filter` e `transform` permanente em itens de
    lista.
 4. A página precisa ser curta. Montar só o que está perto da tela não basta, porque a altura
-   continua a mesma. No celular, a tela Fotos tem cerca de 600 fotos por vez, em dias inteiros
-   (`src/janela-da-grade.js`). Essa faixa anda quando a rolagem para. Para ir a uma foto fora
-   dela, trocar a faixa com `trazerDia` antes de rolar.
-5. Lista longa nova passa por `registrarLista`. A página de uma pessoa ainda tem a altura
-   inteira, então dois gestos ficam protegidos por ela:
-   * toque no topo: a página encurta e mostra logo o início;
-   * barra lateral: a página vira uma pista de 12 telas e, ao parar, a lista volta no ponto
-     escolhido.
-   Essa proteção reage ao gesto e pode chegar tarde. Na lista inteira de fotos, fechou 7 vezes
-   em 11. Ela não substitui a página curta.
-   Rolagem suave do próprio app até um item distante também percorre tudo. Nesse caso, saltar.
-6. Endereço criado com `URL.createObjectURL` precisa ser descartado quando a foto sai da tela,
+   continua a mesma. No celular, a tela Fotos e a página de uma pessoa têm cerca de 600 fotos
+   por vez (`src/janela-da-grade.js`). Essa faixa anda quando a rolagem para. Para ir a uma foto
+   fora dela, trocar a faixa com `trazerFoto` antes de rolar.
+5. O limite conta fotos. Um dia ou ano com mais de 90 fotos é dividido em partes de cerca de 60
+   por `partirGrupos`, e a faixa pode começar no meio dele. O título aparece na primeira parte
+   e no começo da faixa.
+6. Lista longa nova usa `criarJanela`. Rolagem suave do próprio app até um item distante
+   percorre tudo. Nesse caso, saltar.
+7. Não esconder a barra de rolagem com `scrollbar-width` na página. No iPhone, ela não voltou ao
+   sair da tela Fotos.
+8. Endereço criado com `URL.createObjectURL` precisa ser descartado quando a foto sai da tela,
    mesmo se ela ainda estava baixando.
-7. O Safari não informa à página quanta memória ela usa. Um limite precisa contar outra coisa,
+9. O Safari não informa à página quanta memória ela usa. Um limite precisa contar outra coisa,
    como a distância percorrida.
 
 ## Como testar
@@ -59,8 +58,8 @@ Testar num iPhone de verdade, com a base cheia, e repetir pelo menos cinco vezes
 
 1. Ir até uma foto antiga e tocar no topo da tela.
 2. Rolar com o dedo e tocar no topo antes de a rolagem parar.
-3. Arrastar o botão do ano até o final, até o meio e de volta. Na página de uma pessoa, a barra
-   lateral.
+3. Arrastar o botão do ano até o final, até o meio e de volta. Repetir na página da pessoa com
+   mais fotos.
 4. Rolar rápido para cima e para baixo. A tela não pode pular sozinha para o início.
 
 Passar no computador não prova que o problema acabou.

@@ -943,10 +943,6 @@ body > .rodape {
   display: none;
 }
 
-.na-pista > * {
-  display: none;
-}
-
 @media (max-width: 760px) {
   .uso {
     transition: opacity var(--rapido), visibility var(--rapido);
@@ -1841,6 +1837,14 @@ body:has(#tela-carregando:not([hidden])) .rodape {
   align-content: flex-start;
   gap: var(--e5) var(--e4);
   min-width: 0;
+}
+
+.bloco--continua:not(:first-child) {
+  margin-top: calc(var(--e2) - var(--e5));
+}
+
+.bloco--continua:not(:first-child) :is(.dia__cabeca, .pessoa__ano) {
+  display: none;
 }
 
 .dia {
@@ -5078,8 +5082,9 @@ html:has(#corrigir[open]) {
   }
 }
 
-.rostinhos__vazio {
-  grid-column: 1 / -1;
+.pessoa__secao {
+  flex: 0 0 100%;
+  min-width: 0;
 }
 
 .rostinho {
@@ -6062,7 +6067,9 @@ body:has(.faixa--com) {
 }
 
 .longe-do-inicio > .envio,
-.longe-do-inicio > .favoritas {
+.longe-do-inicio > .favoritas,
+.longe-do-inicio > .faixa,
+.longe-do-inicio > .pessoa__corpo > .pessoa__topo {
   display: none;
 }
 
@@ -6115,8 +6122,3 @@ body:has(.faixa--com) {
   cursor: grabbing;
 }
 
-@media (pointer: coarse) {
-  html:has(#tela-principal:not([hidden])) {
-    scrollbar-width: none;
-  }
-}
