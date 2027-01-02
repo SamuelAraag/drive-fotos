@@ -51,12 +51,13 @@ muda conforme o aparelho. Não medimos em Android.
    mesmo se ela ainda estava baixando.
 9. O Safari não informa à página quanta memória ela usa. Um limite precisa contar outra coisa,
    como a distância percorrida.
-10. O toque no topo não gera evento de toque na página. `src/volta-ao-inicio.js` o reconhece pela
-    distância: a lista andou mais do que o embalo do dedo alcança. Não usar o tempo entre eventos de
-    rolagem, porque a tela engasga ao montar fotos e a pausa parece uma parada.
-11. Trocar a faixa só com a lista parada de verdade: a posição não muda em 4 conferências seguidas,
-    sem atraso entre elas. No meio do embalo, o iPhone segue a posição antiga e a tela pula centenas
-    de fotos.
+10. O toque no topo não gera evento de toque na página. `src/volta-ao-inicio.js` só o aceita quando a
+    lista estava parada e ninguém encostou na tela. Não tentar reconhecê-lo durante o embalo do
+    dedo: no iPhone, rolagens fortes andaram 20 mil pixels em 2 segundos, e a tela engasga até 0,3 s
+    ao montar fotos.
+11. Parada quer dizer posição igual por cerca de 0,4 s, sem atraso entre as conferências. A faixa
+    também só troca nessa hora. No meio do embalo, o iPhone segue a posição antiga e a tela pula
+    centenas de fotos.
 
 ## Como testar
 

@@ -62,88 +62,77 @@ export async function voltarAoInicio({ chegou = false } = {}) {
 export const estaTocando = () => tocando;
 export const estaVoltando = () => voltando;
 
-const ALCANCE_DO_EMBALO = 1500;
-const MENOR_VELOCIDADE = 4;
-const TRECHO_DO_DEDO = 50;
-const DEDOS_SEGUIDOS = 1000;
-const EMBALO_FRACO = 1000;
-const PAUSA_DA_LISTA = 400;
-const TELAS_SEM_DEDO = 3;
+const CONFERE_A_CADA = 60;
+const CONFERENCIAS_PARADA = 7;
+const MAIOR_ATRASO = 120;
 const ESPERA_DA_TROCA = 200;
 let yAnterior = 0;
-let ultimoEm = -Infinity;
 let ignorarAte = 0;
-let velocidade = 0;
-let passosDoDedo = [];
-let partidas = { solto: 0, fraco: null, parado: null, virou: null };
+let descansou = false;
+let subiuDe = null;
+let conferencia = null;
 
-function recomecar(y) {
-  partidas = { solto: y, fraco: null, parado: null, virou: null };
+function esperarParar() {
+  clearTimeout(conferencia);
+  descansou = false;
+  let y = scrollY;
+  let em = performance.now();
+  let paradas = 0;
+  const conferir = () => {
+    try {
+      const agora = performance.now();
+      const naPonta = scrollY <= 0 || scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
+      const quieta = scrollY === y && !tocando && (naPonta || agora - em < MAIOR_ATRASO);
+      paradas = quieta ? paradas + 1 : 0;
+      y = scrollY;
+      em = agora;
+      if (paradas < CONFERENCIAS_PARADA) {
+        conferencia = setTimeout(conferir, CONFERE_A_CADA);
+        return;
+      }
+      descansou = true;
+      subiuDe = null;
+      listaNaTela()?.aoParar();
+    } catch (erro) {
+      console.error(erro);
+    }
+  };
+  conferencia = setTimeout(conferir, CONFERE_A_CADA);
 }
 
 export function avisarSalto(espera = 0) {
   yAnterior = scrollY;
-  recomecar(scrollY);
+  subiuDe = null;
   ignorarAte = Math.max(ignorarAte, performance.now() + espera);
+  esperarParar();
 }
 
 export function rolarSemContar(quanto, antes, { trocou = false } = {}) {
   if (Math.abs(quanto) > 0.5) scrollBy({ top: quanto, behavior: 'instant' });
   const andou = scrollY - antes;
   yAnterior += andou;
-  partidas = Object.fromEntries(Object.entries(partidas).map(([nome, y]) => [nome, y === null ? null : y + andou]));
-  passosDoDedo = passosDoDedo.map(({ em, y }) => ({ em, y: y + andou }));
+  if (subiuDe !== null) subiuDe += andou;
   if (trocou) ignorarAte = Math.max(ignorarAte, performance.now() + ESPERA_DA_TROCA);
-}
-
-function medirDedo(agora) {
-  const antes = passosDoDedo.findLast(({ em }) => agora.em - em >= TRECHO_DO_DEDO);
-  if (antes) velocidade = Math.max(velocidade, Math.abs(antes.y - agora.y) / (agora.em - antes.em));
-  passosDoDedo = [...passosDoDedo.slice(-20), agora];
-}
-
-function anotarPartidas(agora, de, pausa) {
-  const embaloFraco = agora.em - tocouEm >= EMBALO_FRACO;
-  if (agora.y > de) {
-    const longeDoFim = document.documentElement.scrollHeight - innerHeight - agora.y > innerHeight;
-    recomecar(agora.y);
-    partidas.virou = longeDoFim ? agora.y : null;
-    return;
-  }
-  if (embaloFraco) partidas.fraco ??= de;
-  if (embaloFraco && pausa >= PAUSA_DA_LISTA) partidas.parado = de;
-}
-
-function subiuSemDedo({ y }, lista) {
-  const { solto, fraco, parado, virou } = partidas;
-  if (solto - y > Math.max(MENOR_VELOCIDADE, velocidade) * ALCANCE_DO_EMBALO) return true;
-  if (fraco !== null && fraco - y > innerHeight * TELAS_SEM_DEDO) return true;
-  if (virou !== null && virou - y > innerHeight * TELAS_SEM_DEDO) return true;
-  return parado !== null && (parado - y >= innerHeight || (y <= 1 && parado > y && !lista.noInicio()));
 }
 
 function vigiarToqueNoTopo() {
   addEventListener(
     'scroll',
     () => {
-      const agora = { em: performance.now(), y: scrollY };
+      const y = scrollY;
       const de = yAnterior;
-      const pausa = agora.em - ultimoEm;
-      yAnterior = agora.y;
-      ultimoEm = agora.em;
+      const estavaParada = descansou;
+      yAnterior = y;
+      esperarParar();
       const lista = listaNaTela();
-      if (!lista || voltando || !soToque.matches || agora.em < ignorarAte || document.querySelector('dialog[open]')) {
-        recomecar(agora.y);
+      if (!lista || voltando || tocando || !soToque.matches || performance.now() < ignorarAte || document.querySelector('dialog[open]')) {
+        subiuDe = null;
         return;
       }
-      if (tocando) {
-        medirDedo(agora);
-        recomecar(agora.y);
-        return;
-      }
-      anotarPartidas(agora, de, pausa);
-      if (!subiuSemDedo(agora, lista)) return;
-      recomecar(agora.y);
+      if (y > de) subiuDe = null;
+      else if (estavaParada && y < de) subiuDe = de;
+      if (subiuDe === null || (subiuDe - y < innerHeight && (y > 1 || lista.noInicio()))) return;
+      subiuDe = null;
       voltarAoInicio({ chegou: true }).catch((erro) => console.error(erro));
     },
     { passive: true },
@@ -152,16 +141,12 @@ function vigiarToqueNoTopo() {
 
 function vigiarDedo() {
   const aoTocar = ({ type, target, touches }) => {
-    const agora = performance.now();
-    if (type === 'touchstart') {
-      for (const evento of ['touchend', 'touchcancel']) target.addEventListener(evento, aoTocar, { once: true, passive: true });
-      if (agora - tocouEm > DEDOS_SEGUIDOS) velocidade = 0;
-      passosDoDedo = [{ em: agora, y: scrollY }];
-    }
+    if (type === 'touchstart') for (const evento of ['touchend', 'touchcancel']) target.addEventListener(evento, aoTocar, { once: true, passive: true });
     tocando = touches.length > 0;
-    tocouEm = agora;
+    tocouEm = performance.now();
     yAnterior = scrollY;
-    recomecar(scrollY);
+    subiuDe = null;
+    esperarParar();
   };
   addEventListener('touchstart', aoTocar, { passive: true });
 }

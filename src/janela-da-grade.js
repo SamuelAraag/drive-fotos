@@ -1,4 +1,4 @@
-import { avisarSalto, rolarSemContar, estaTocando, estaVoltando, registrarLista } from './volta-ao-inicio.js';
+import { avisarSalto, rolarSemContar, estaVoltando, registrarLista } from './volta-ao-inicio.js';
 
 const ALVO = 60;
 const PRIMEIRAS = 150;
@@ -11,9 +11,6 @@ const soToque = matchMedia('(pointer: coarse)');
 const fotosNaFaixa = () => (soToque.matches ? 600 : Infinity);
 const maiorFaixa = () => (soToque.matches ? 900 : Infinity);
 const FOTOS_DE_SOBRA = 150;
-const CONFERE_A_CADA = 60;
-const CONFERENCIAS_PARADA = 4;
-const MAIOR_ATRASO = 120;
 
 export function arrumarFilhos(pai, filhos) {
   const ficam = new Set(filhos);
@@ -84,7 +81,6 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
   let marcado = false;
   let inicio = 0;
   let fim = 0;
-  let parada = null;
   let ancora = null;
   let larguraVista = 0;
   let visivel = false;
@@ -197,27 +193,6 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
     if (!falta && somar(presentes()) < maiorFaixa()) return;
     trocarSemPular(...faixaEmVolta(meio));
     ajustar();
-  }
-
-  function esperarParada() {
-    clearTimeout(parada);
-    let y = scrollY;
-    let em = performance.now();
-    let paradas = 0;
-    const conferir = () => {
-      try {
-        const agora = performance.now();
-        const quieta = scrollY === y && agora - em < MAIOR_ATRASO && !estaTocando();
-        paradas = quieta ? paradas + 1 : 0;
-        y = scrollY;
-        em = agora;
-        if (paradas < CONFERENCIAS_PARADA) parada = setTimeout(conferir, CONFERE_A_CADA);
-        else recentrar();
-      } catch (erro) {
-        console.error(erro);
-      }
-    };
-    parada = setTimeout(conferir, CONFERE_A_CADA);
   }
 
   function irAoInicio() {
@@ -454,9 +429,8 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
       console.error(erro);
     }
   }).observe(regua);
-  registrarLista({ casa: grade, ajustar, noInicio: () => inicio === 0, irAoInicio });
+  registrarLista({ casa: grade, ajustar, aoParar: recentrar, noInicio: () => inicio === 0, irAoInicio });
   addEventListener('scroll', pedirAjuste, { passive: true });
-  addEventListener('scroll', esperarParada, { passive: true });
 
   function aproveitarMontados() {
     return {
@@ -490,7 +464,6 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
     },
     limpar() {
       clearTimeout(espera);
-      clearTimeout(parada);
       inicio = 0;
       fim = 0;
       ancora = null;
