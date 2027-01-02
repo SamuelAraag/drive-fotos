@@ -58,6 +58,11 @@ muda conforme o aparelho. Não medimos em Android.
 11. Parada quer dizer posição igual por cerca de 0,4 s, sem atraso entre as conferências. A faixa
     também só troca nessa hora. No meio do embalo, o iPhone segue a posição antiga e a tela pula
     centenas de fotos.
+12. Não usar `scrollbar-width: none` na página inteira. O Safari do iPhone desliga a barra naquela aba
+    e não a liga de novo, nem quando a regra sai ou a página recarrega. Só uma aba nova resolve.
+13. No celular, `scrollY` vale só dentro da faixa. Para guardar um lugar, guardar a foto e a altura
+    dela na tela. Para ir ao começo da lista, chamar `voltarAoInicio` ou `irAoInicio` da janela;
+    `scrollTo(0, 0)` sozinho para no começo da faixa.
 
 ## Como testar
 
@@ -92,6 +97,7 @@ dados do aparelho: não publicar nem guardar no repositório.
 ## Estado
 
 Na tela Fotos, a lista curta foi testada no iPhone com 8 toques no topo, sem queda e sem aviso
-de memória. Com a lista inteira, foram 2 quedas em 2 toques no mesmo dia. A barra de anos e a
-página de uma pessoa com muitas fotos ainda não tiveram a memória medida no iPhone. As tarefas
+de memória. Com a lista inteira, foram 2 quedas em 2 toques no mesmo dia. Em outro teste, com
+8 toques no topo e a página de uma pessoa, também não houve queda nem aviso crítico. O pico de memória
+ao arrastar a barra de anos ainda não foi medido. As tarefas
 são a #85 e a #86.

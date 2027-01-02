@@ -336,7 +336,15 @@ export function irAoLugar(lugar) {
   avisarSalto();
 }
 
-function rolarAoLugar({ y, id, topo, noInicio }) {
+function maisPertoDe(id) {
+  if (!id || fotosPorId.has(id)) return id;
+  let perto = null;
+  for (const outro of fotosPorId.keys()) if (outro < id && (perto === null || outro > perto)) perto = outro;
+  return perto;
+}
+
+function rolarAoLugar({ y, id: idDeAntes, topo, noInicio }) {
+  const id = maisPertoDe(idDeAntes);
   if ((noInicio && y < innerHeight * 2) || !fotosPorId.has(id)) {
     janela.irAoInicio();
     scrollTo({ top: y, behavior: 'instant' });
@@ -348,6 +356,16 @@ function rolarAoLugar({ y, id, topo, noInicio }) {
     scrollBy({ top: (quadroDe(id)?.getBoundingClientRect().top ?? topo) - topo, behavior: 'instant' });
     janela.ajustar();
   }
+}
+
+export function irAoInicio() {
+  voltarAoInicio().then(
+    (voltou) => !voltou && scrollTo({ top: 0, behavior: 'instant' }),
+    (erro) => {
+      console.error(erro);
+      scrollTo({ top: 0, behavior: 'instant' });
+    },
+  );
 }
 
 export function mostrarComecoDaLista() {
@@ -2802,15 +2820,7 @@ function ligarIrAoInicio() {
   botao.addEventListener('click', () => {
     const perto = scrollY < innerHeight * TELAS_COM_ROLAGEM_SUAVE && $('tela-principal').hidden && rostinhos.noInicio();
     if (perto) scrollTo({ top: 0, behavior: semMovimento.matches ? 'auto' : 'smooth' });
-    else {
-      voltarAoInicio().then(
-        (voltou) => !voltou && scrollTo({ top: 0, behavior: 'auto' }),
-        (erro) => {
-          console.error(erro);
-          scrollTo({ top: 0, behavior: 'auto' });
-        },
-      );
-    }
+    else irAoInicio();
     document.querySelector('.tela:not([hidden]) h2')?.focus({ preventScroll: true });
   });
 }

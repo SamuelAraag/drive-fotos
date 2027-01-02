@@ -1523,7 +1523,7 @@ async function nomesDasFotos() {
 
 function irPara(rota) {
   if (location.hash !== rota) location.hash = rota;
-  else scrollTo({ top: 0, behavior: 'instant' });
+  else ui.irAoInicio();
 }
 
 async function separarRepetidas(arquivos) {
@@ -1923,6 +1923,7 @@ async function sairDaFotoPara(rota, rosto, grande) {
       }
       indoParaPessoa = ui.visorAberto();
       aplicarRota();
+      pessoas.mostrarComecoDaPessoa();
       scrollTo(0, 0);
       await pessoas.capaPronta();
       ui.fecharVisor();

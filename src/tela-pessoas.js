@@ -1208,6 +1208,8 @@ export async function capaPronta() {
 const ESPERAS_DO_TOPO = [0, 80, 200, 400];
 const GESTOS_DE_ROLAGEM = ['touchstart', 'wheel', 'keydown', 'pointerdown'];
 
+export const mostrarComecoDaPessoa = () => rostinhos.irAoInicio();
+
 export function irParaOTopo() {
   const rota = location.hash;
   const relogios = ESPERAS_DO_TOPO.map((espera) => setTimeout(protegido(() => {
@@ -1234,6 +1236,7 @@ export function desenhar() {
   const chave = `${parte} ${pessoa?.id ?? ''}`;
   const mesmaParte = parteAtual === chave;
   const antes = mesmaParte ? posicoes() : new Map();
+  const voltarAoLugar = mesmaParte && pessoa ? rostinhos.guardarLugar() : () => {};
   if (!mesmaParte) {
     perguntaMantida = null;
     avisoDaDuvida = '';
@@ -1246,6 +1249,7 @@ export function desenhar() {
   if (pessoa) {
     papel.desenhar(pessoa);
     rostinhos.ajustar();
+    voltarAoLugar();
     barraDeAnos.atualizar();
   } else rostinhos.limpar();
   if (mesmaParte) {

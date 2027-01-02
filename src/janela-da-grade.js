@@ -263,8 +263,10 @@ export function criarJanela({ grade, regua, quadros, chaveDoQuadro, medir, desen
       if (anos.at(-1)?.ano !== dia.slice(0, 4)) anos.push({ ano: dia.slice(0, 4), fracao: Math.min(1, (comecos[bloco] + (alto * qual) / dias.length + 1) / total) });
     }));
     const { fracao } = ondeEsta();
-    const atual = Math.max(0, anos.findLastIndex((cada) => cada.fracao <= fracao + 0.0005));
-    return atual + passo <= 0 ? 0 : anos[Math.min(anos.length - 1, atual + passo)].fracao;
+    if (passo > 0) return (anos.find((cada) => cada.fracao > fracao + 0.0005) ?? anos.at(-1)).fracao;
+    const atual = anos.findLast((cada) => cada.fracao <= fracao + 0.0005) ?? anos[0];
+    const anterior = anos.findLastIndex((cada) => cada.fracao < atual.fracao - 0.0005);
+    return anterior <= 0 ? 0 : anos[anterior].fracao;
   }
 
   function trazerFoto(foto) {

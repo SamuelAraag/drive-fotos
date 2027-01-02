@@ -1,4 +1,5 @@
 import { arrumarFilhos, criarJanela } from './janela-da-grade.js';
+import { avisarSalto } from './volta-ao-inicio.js';
 
 let casa = null;
 let criarItem = null;
@@ -55,6 +56,7 @@ function medir() {
 }
 
 export const ajustar = () => janela.conferirLargura();
+export const irAoInicio = () => janela.irAoInicio();
 export const noInicio = () => janela === null || janela.noInicio();
 
 export function mostrar(deQuem, grupos) {
@@ -71,6 +73,26 @@ export function limpar() {
   dono = null;
 }
 
+const rostinho = (id) => casa.querySelector(`[data-foto="${id}"]`);
+
+export function guardarLugar() {
+  if (scrollY <= 0 || !visivel()) return () => {};
+  const naTela = [...casa.querySelectorAll('[data-foto]')]
+    .map((no) => ({ id: no.dataset.foto, caixa: no.getBoundingClientRect() }))
+    .filter(({ caixa }) => caixa.bottom > 0 && caixa.top < innerHeight);
+  return () => {
+    const ficou = naTela.find(({ id }) => porFoto.has(id));
+    if (!ficou) return;
+    janela.trazerFoto(porFoto.get(ficou.id));
+    for (let vez = 0; vez < 2; vez++) {
+      const no = rostinho(ficou.id);
+      if (no) scrollBy({ top: no.getBoundingClientRect().top - ficou.caixa.top, behavior: 'instant' });
+      janela.ajustar();
+    }
+    avisarSalto();
+  };
+}
+
 export function trazerRostinho(id) {
   return visivel() && porFoto.has(id) && janela.trazerFoto(porFoto.get(id));
 }
@@ -78,7 +100,7 @@ export function trazerRostinho(id) {
 export function rostinhoDaFoto(id) {
   if (!visivel() || !porFoto.has(id)) return null;
   janela.usarFoto(porFoto.get(id));
-  return casa.querySelector(`[data-foto="${id}"]`);
+  return rostinho(id);
 }
 
 export function ligar({ marcosDo, regua, aoTrocarDeFaixa, ...opcoes }) {

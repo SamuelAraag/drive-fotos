@@ -10,6 +10,7 @@ const soToque = matchMedia('(pointer: coarse)');
 let voltando = false;
 let tocando = false;
 let tocouEm = -Infinity;
+let rolouSemDedoEm = -Infinity;
 
 const listaNaTela = () => listas.find(({ casa }) => casa.getClientRects().length > 0);
 const quadro = () => new Promise((pronto) => requestAnimationFrame(pronto));
@@ -30,7 +31,7 @@ export function animarOQueAparece(no, quadros, opcoes) {
 async function chegar() {
   const comeco = performance.now();
   let noTopoDesde = comeco;
-  while (performance.now() - noTopoDesde < TEMPO_NO_TOPO && performance.now() - comeco < MAIOR_ESPERA && tocouEm < comeco) {
+  while (performance.now() - noTopoDesde < TEMPO_NO_TOPO && performance.now() - comeco < MAIOR_ESPERA && Math.max(tocouEm, rolouSemDedoEm) < comeco) {
     await quadro();
     if (scrollY > 1) noTopoDesde = performance.now();
   }
@@ -66,6 +67,7 @@ const CONFERE_A_CADA = 60;
 const CONFERENCIAS_PARADA = 7;
 const MAIOR_ATRASO = 120;
 const ESPERA_DA_TROCA = 200;
+const EFEITO_DA_RODA = 400;
 let yAnterior = 0;
 let ignorarAte = 0;
 let descansou = false;
@@ -130,7 +132,7 @@ function vigiarToqueNoTopo() {
         return;
       }
       if (y > de) subiuDe = null;
-      else if (estavaParada && y < de) subiuDe = de;
+      else if (estavaParada && y < de && performance.now() - rolouSemDedoEm > EFEITO_DA_RODA) subiuDe = de;
       if (subiuDe === null || (subiuDe - y < innerHeight && (y > 1 || lista.noInicio()))) return;
       subiuDe = null;
       voltarAoInicio({ chegou: true }).catch((erro) => console.error(erro));
@@ -141,7 +143,7 @@ function vigiarToqueNoTopo() {
 
 function vigiarDedo() {
   const aoTocar = ({ type, target, touches }) => {
-    if (type === 'touchstart') for (const evento of ['touchend', 'touchcancel']) target.addEventListener(evento, aoTocar, { once: true, passive: true });
+    if (type === 'touchstart' || touches.length > 0) for (const evento of ['touchend', 'touchcancel']) target.addEventListener(evento, aoTocar, { once: true, passive: true });
     tocando = touches.length > 0;
     tocouEm = performance.now();
     yAnterior = scrollY;
@@ -149,6 +151,8 @@ function vigiarDedo() {
     esperarParar();
   };
   addEventListener('touchstart', aoTocar, { passive: true });
+  addEventListener('pointerdown', () => (tocouEm = performance.now()), { passive: true });
+  for (const evento of ['wheel', 'keydown']) addEventListener(evento, () => (rolouSemDedoEm = performance.now()), { passive: true, capture: true });
 }
 
 export function registrarLista(lista) {
